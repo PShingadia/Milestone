@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milestone route planner</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, outdoorsy, calm — a tool you use at the trailhead
+   IDEA: an Ordnance Survey Explorer map cover and its legend
+   PICTURE: the live map with the planned route drawn in magenta
+   COLOUR and TYPE: OS orange, paper white, route magenta, woodland green; Barlow Semi Condensed + Barlow
+   LAYOUT: controls panel + map side by side on wide screens; stacked title, controls, map, results on phones */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf6,#111613);--panel:light-dark(#ffffff,#18201b);--ink:light-dark(#1c2620,#e8ede9);
+--mute:light-dark(#5d6a62,#9fb0a6);--line:light-dark(#e3e0d6,#2a352e);--os:#f39200;--route:#d4146b;--wood:light-dark(#2f7d4f,#5cc28a);
+--chip:light-dark(#f2efe6,#222c25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+header{background:var(--os);color:#1a1205;padding:14px max(4vw,16px);display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header h1{font-size:32px;letter-spacing:-.01em}
+header p{margin:0;font-weight:500}
+.wrap{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);min-height:calc(100vh - 62px)}
+.panel{background:var(--panel);border-right:1px solid var(--line);padding:20px max(3vw,16px);display:flex;flex-direction:column;gap:18px}
+.mapcol{position:relative;display:flex;flex-direction:column}
+#map{flex:1;min-height:420px;background:var(--chip)}
+label.h{display:block;font-weight:600;font-size:14px;margin-bottom:6px;color:var(--mute)}
+.row{display:flex;gap:8px}
+input[type=text],input[type=number]{width:100%;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible,.seg label:focus-within{outline:3px solid var(--os);outline-offset:2px}
+button{font:inherit;font-weight:600;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 14px;cursor:pointer}
+button.go{background:var(--route);color:#fff;border-color:var(--route);font-size:18px;width:100%}
+button:disabled{opacity:.55;cursor:wait}
+.icon{width:44px;padding:0;display:grid;place-items:center;flex:none}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--chip);padding:4px;border-radius:12px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:grid;place-items:center;text-align:center;min-height:42px;border-radius:9px;font-weight:600;font-size:15px;cursor:pointer;padding:2px 4px;line-height:1.15}
+.seg input:checked+span{display:contents}
+.seg label:has(input:checked){background:var(--panel);box-shadow:0 1px 3px #0003;color:var(--route)}
+.dist{display:flex;align-items:center;gap:10px}
+.dist input[type=range]{flex:1;accent-color:var(--route);height:44px}
+.dist input[type=number]{width:84px;text-align:right}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+#status{font-size:15px;color:var(--mute);min-height:22px;margin:0}
+#status.err{color:#c62828}
+.results{padding:18px max(3vw,16px);border-top:1px solid var(--line);background:var(--panel);display:none}
+.results.on{display:block}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.stat{background:var(--chip);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:"Barlow Semi Condensed";font-size:clamp(22px,4vw,30px);line-height:1.1;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts a,.acts button{text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-weight:600}
+.back h3{font-size:22px;margin:20px 0 8px}
+.back ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.back li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.back li b{display:block}
+.back li small{color:var(--mute)}
+.back a{color:var(--route);font-weight:600}
+.back .links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px}
+.note{font-size:14px;color:var(--mute);margin-top:10px}
+.leaflet-container{font:inherit}
+.you{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e855}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{border-right:0;border-bottom:1px solid var(--line)}#map{min-height:58vh}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Milestone</h1><p>Pick a start, pick the miles, go.</p></header>
+<div class="wrap">
+<section class="panel">
+  <div>
+    <label class="h" for="startIn">Start point</label>
+    <div class="row">
+      <input id="startIn" type="text" placeholder="Postcode, town or place" autocomplete="off">
+      <button class="icon" id="locBtn" title="Use my location" aria-label="Use my location"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    </div>
+    <p class="hint">Or tap the map to drop your start.</p>
+  </div>
+  <div>
+    <label class="h">Activity</label>
+    <div class="seg" id="act">
+      <label><input type="radio" name="act" value="hike" checked><span>Hike</span></label>
+      <label><input type="radio" name="act" value="road"><span>Road bike</span></label>
+      <label><input type="radio" name="act" value="trail"><span>Trail bike</span></label>
+    </div>
+  </div>
+  <div>
+    <label class="h" for="miles">Total distance (miles)</label>
+    <div class="dist"><input type="range" id="milesR" min="1" max="100" value="10" aria-label="Distance slider"><input type="number" id="miles" min="1" max="150" value="10"></div>
+  </div>
+  <div>
+    <label class="h">Trip type</label>
+    <div class="seg" id="trip">
+      <label><input type="radio" name="trip" value="round" checked><span>Round</span></label>
+      <label><input type="radio" name="trip" value="half"><span>Half way &amp; back</span></label>
+      <label><input type="radio" name="trip" value="full"><span>Full distance</span></label>
+    </div>
+    <p class="hint" id="tripHint"></p>
+  </div>
+  <div id="retBox" hidden>
+    <label class="h">Getting home</label>
+    <div class="seg">
+      <label><input type="radio" name="ret" value="train" checked><span>Finish at a station</span></label>
+      <label><input type="radio" name="ret" value="any"><span>Finish anywhere</span></label>
+    </div>
+  </div>
+  <div>
+    <label class="h">Head roughly</label>
+    <div class="seg">
+      <label><input type="radio" name="dir" value="any" checked><span>Any</span></label>
+      <label><input type="radio" name="dir" value="0"><span>N</span></label>
+      <label><input type="radio" name="dir" value="90"><span>E</span></label>
+      <label><input type="radio" name="dir" value="180"><span>S</span></label>
+      <label><input type="radio" name="dir" value="270"><span>W</span></label>
+    </div>
+  </div>
+  <button class="go" id="goBtn">Plan my route</button>
+  <p id="status" role="status"></p>
+</section>
+<section class="mapcol">
+  <div id="map" aria-label="Route map"></div>
+  <div class="results" id="results">
+    <h2 id="resTitle" style="font-size:28px"></h2>
+    <div class="stats" id="stats"></div>
+    <div class="acts">
+      <button id="againBtn">Try another route</button>
+      <button id="gpxBtn">Download GPX</button>
+      <button id="followBtn">Follow me</button>
+      <a id="gmapsLink" target="_blank" rel="noopener">Open in Google Maps</a>
+    </div>
+    <div class="back" id="back"></div>
+  </div>
+</section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const val=n=>document.querySelector(`input[name=${n}]:checked`).value;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KM=1.609344, R=6371, rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+let start=null, last=null, followId=null, youMarker=null;
+
+/* ---------- map ---------- */
+const map=L.map('map',{zoomControl:true}).setView([54.4,-2.9],6);
+const base={
+  'Standard':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),
+  'Topo (hills)':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'}),
+  'Cycle':L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap | CyclOSM'})
+};
+base['Standard'].addTo(map);L.control.layers(base).addTo(map);
+const routeLayer=L.layerGroup().addTo(map);
+let startMarker=null;
+const pin=c=>L.divIcon({className:'',html:`<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c};border:3px solid #fff;box-shadow:0 1px 4px #0006"></div>`,iconSize:[22,22],iconAnchor:[11,22]});
+
+function setStart(p,label){
+  start={lat:p.lat,lon:p.lon};
+  if(label) $('#startIn').value=label;
+  if(startMarker) startMarker.setLatLng([p.lat,p.lon]); else startMarker=L.marker([p.lat,p.lon],{icon:pin('#2f7d4f'),title:'Start'}).addTo(map);
+  if(!last) map.setView([p.lat,p.lon],12);
+}
+map.on('click',e=>{setStart({lat:e.latlng.lat,lon:e.latlng.lng},`Pinned: ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`);status('Start set. Now plan your route.')});
+
+/* ---------- geo helpers ---------- */
+function dest(p,brg,km){const d=km/R,t=rad(brg),f1=rad(p.lat),l1=rad(p.lon);
+  const f2=Math.asin(Math.sin(f1)*Math.cos(d)+Math.cos(f1)*Math.sin(d)*Math.cos(t));
+  const l2=l1+Math.atan2(Math.sin(t)*Math.sin(d)*Math.cos(f1),Math.cos(d)-Math.sin(f1)*Math.sin(f2));
+  return{lat:deg(f2),lon:deg(l2)}}
+function hav(a,b){const df=rad(b.lat-a.lat),dl=rad(b.lon-a.lon);const h=Math.sin(df/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function brgTo(a,b){const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat)),x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));return(deg(Math.atan2(y,x))+360)%360}
+const angDiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* ---------- network ---------- */
+async function getJSON(url,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+  try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw new Error((await r.text()).slice(0,140)||r.status);return await r.json()}finally{clearTimeout(t)}}
+function status(m,err){const s=$('#status');s.textContent=m;s.className=err?'err':''}
+
+async function geocode(q){
+  q=q.trim();
+  if(/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(q)){
+    const j=await getJSON('https://api.postcodes.io/postcodes/'+encodeURIComponent(q.replace(/\s+/g,'')));
+    return{lat:j.result.latitude,lon:j.result.longitude,label:j.result.postcode}}
+  const j=await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=gb&q='+encodeURIComponent(q));
+  if(!j.length)throw new Error('Couldn’t find that place in the UK');
+  return{lat:+j[0].lat,lon:+j[0].lon,label:j[0].display_name.split(',').slice(0,2).join(',')}}
+
+const PROFILES={hike:['hiking-mountain','shortest'],road:['fastbike-lowtraffic','fastbike','trekking'],trail:['mtb-zossebart','trekking']};
+async function route(pts,act){
+  const ll=pts.map(p=>p.lon.toFixed(5)+','+p.lat.toFixed(5));let lastErr;
+  for(const prof of PROFILES[act]){
+    try{const j=await getJSON(`https://brouter.de/brouter?lonlats=${ll.join('|')}&profile=${prof}&alternativeidx=0&format=geojson`);
+      const f=j.features[0];return{coords:f.geometry.coordinates.map(c=>[c[1],c[0],c[2]]),km:+f.properties['track-length']/1000,ascent:+f.properties['filtered ascend']||0}}
+    catch(e){lastErr=e;if(/position|not mapped|no track|target island/i.test(e.message))throw e}
+  }
+  try{const svc=act==='hike'?'routed-foot':'routed-bike';
+    const j=await getJSON(`https://routing.openstreetmap.de/${svc}/route/v1/driving/${ll.join(';')}?overview=full&geometries=geojson`);
+    const r=j.routes[0];return{coords:r.geometry.coordinates.map(c=>[c[1],c[0]]),km:r.distance/1000,ascent:null}}
+  catch(e){throw lastErr||e}
+}
+async function overpass(q){
+  const body='data='+encodeURIComponent('[out:json][timeout:25];'+q);
+  return getJSON('https://overpass-api.de/api/interpreter',{method:'POST',body,headers:{'Content-Type':'application/x-www-form-urlencoded'}})}
+const pt=e=>({lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,tags:e.tags||{}});
+
+/* ---------- planners ---------- */
+async function fit(make,target,act,label){
+  let s=1,off=0,best=null,fails=0;
+  for(let i=0;i<6;i++){
+    status(`${label} — attempt ${i+1}…`);
+    let r;try{r=await route(make(s,off),act)}catch(e){if(++fails>3)throw e;off+=40;continue}
+    const err=Math.abs(r.km-target)/target;
+    if(!best||err<best.err)best={...r,err};
+    if(err<0.05)break;
+    s*=clamp(target/r.km,0.55,1.8);
+  }
+  if(!best)throw new Error('No route found here. Try another start point.');
+  return best}
+
+async function planRound(T,act,brg){
+  const r0=T/(2*Math.PI*1.25);
+  return fit((s,off)=>{const b=brg+off,c=dest(start,b,r0*s);
+    return[start,dest(c,b-90,r0*s),dest(c,b,r0*s),dest(c,b+90,r0*s),start]},T,act,'Drawing your loop')}
+
+async function planLine(T,act,brg){
+  const d0=T/1.3;let end;
+  const r=await fit((s,off)=>{end=dest(start,brg+off,d0*s);return[start,end]},T,act,'Finding a turnaround');
+  return r}
+
+async function planToStation(T,act,brg,anyDir){
+  status('Looking for stations around the right distance…');
+  const j=await overpass(`nwr["railway"~"^(station|halt)$"]["usage"!="tourism"]["railway:preserved"!="yes"](around:${Math.round(T*1000)},${start.lat},${start.lon});out center tags;`);
+  let st=j.elements.map(pt).filter(s=>s.lat&&s.tags.name).map(s=>({...s,d:hav(start,s)})).filter(s=>s.d>T/1.9&&s.d<T/1.05);
+  if(!st.length)return null;
+  st.forEach(s=>s.score=Math.abs(s.d*1.3-T)+(anyDir?0:angDiff(brgTo(start,s),brg)/180*T*0.8)+Math.random()*T*0.15);
+  st.sort((a,b)=>a.score-b.score);
+  let best=null;
+  for(const s of st.slice(0,4)){
+    status(`Checking route to ${s.tags.name}…`);
+    try{const r=await route([start,s],act);const err=Math.abs(r.km-T)/T;if(!best||err<best.err)best={...r,err,station:s}}catch(e){}
+    if(best&&best.err<0.06)break}
+  return best}
+
+/* ---------- getting home ---------- */
+async function gettingHome(end,act,station){
+  const box=$('#back');box.innerHTML='<h3>Getting back to the start</h3><p class="note">Looking up stations and taxis near the finish…</p>';
+  const transit=`https://www.google.com/maps/dir/?api=1&origin=${end.lat},${end.lon}&destination=${start.lat},${start.lon}&travelmode=transit`;
+  const drive=`https://www.google.com/maps/dir/?api=1&origin=${end.lat},${end.lon}&destination=${start.lat},${start.lon}&travelmode=driving`;
+  let els=[];try{els=(await overpass(`(nwr["railway"~"^(station|halt)$"]["usage"!="tourism"](around:6000,${end.lat},${end.lon});nwr["amenity"="taxi"](around:10000,${end.lat},${end.lon});nwr["office"="taxi"](around:20000,${end.lat},${end.lon});nwr["shop"="taxi"](around:20000,${end.lat},${end.lon}););out center tags;`)).elements.map(pt).filter(e=>e.lat)}catch(e){}
+  els.forEach(e=>e.d=hav(end,e));
+  const stations=els.filter(e=>/station|halt/.test(e.tags.railway||'')&&e.tags.name).sort((a,b)=>a.d-b.d).slice(0,3);
+  const taxis=els.filter(e=>e.tags.amenity==='taxi'||e.tags.office==='taxi'||e.tags.shop==='taxi').filter(e=>e.tags.name||e.tags.phone||e.tags['contact:phone']).sort((a,b)=>(!!(b.tags.phone||b.tags['contact:phone'])-!!(a.tags.phone||a.tags['contact:phone']))||a.d-b.d).slice(0,5);
+  let roadKm=hav(end,start)*1.3;
+  try{const j=await getJSON(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${end.lon},${end.lat};${start.lon},${start.lat}?overview=false`);roadKm=j.routes[0].distance/1000}catch(e){}
+  const fare=3+1.45*roadKm, mi=roadKm/KM;
+  const stHtml=stations.length?stations.map(s=>{const crs=s.tags['ref:crs'];
+    return`<li><b>${esc(s.tags.name)}${crs?' ('+esc(crs)+')':''}</b><small>${(s.d/KM).toFixed(1)} miles from the finish</small><div class="links">
+    ${crs?`<a href="https://www.nationalrail.co.uk/live-trains/departures/${encodeURIComponent(crs)}/" target="_blank" rel="noopener">Live departures</a>`:''}
+    <a href="https://www.google.com/maps/dir/?api=1&origin=${s.lat},${s.lon}&destination=${start.lat},${start.lon}&travelmode=transit" target="_blank" rel="noopener">Train times back to start</a></div></li>`}).join(''):'<li><small>No railway stations within about 4 miles of the finish.</small></li>';
+  const txHtml=taxis.length?taxis.map(t=>{const ph=t.tags.phone||t.tags['contact:phone'];
+    return`<li><b>${esc(t.tags.name||'Taxi rank')}</b><small>${(t.d/KM).toFixed(1)} miles away${t.tags.amenity==='taxi'?' · taxi rank':''}</small>${ph?`<div class="links"><a href="tel:${esc(ph.replace(/[^\d+]/g,''))}">Call ${esc(ph)}</a></div>`:''}</li>`}).join(''):'<li><small>No taxi firms with contact details are mapped nearby. Use the search link below.</small></li>';
+  box.innerHTML=`<h3>Getting back to the start</h3>
+  ${station?`<p>You finish at <b>${esc(station.tags.name)}</b> station.</p>`:''}
+  <div class="acts"><a href="${transit}" target="_blank" rel="noopener">Train &amp; bus options</a><a href="https://www.nationalrail.co.uk/journey-planner/" target="_blank" rel="noopener">National Rail planner</a></div>
+  <h3>Rail links near the finish</h3><ul>${stHtml}</ul>
+  <h3>Taxis</h3><p>A taxi back is about ${mi.toFixed(0)} miles by road, so roughly <b>£${Math.round(fare*0.85/5)*5}–£${Math.round(fare*1.2/5)*5}</b> (a rough guide; local fares vary).</p>
+  <ul>${txHtml}</ul>
+  <div class="acts" style="margin-top:8px"><a href="https://www.google.com/maps/search/taxi/@${end.lat},${end.lon},13z" target="_blank" rel="noopener">Find more taxis near the finish</a><a href="${drive}" target="_blank" rel="noopener">Driving route home</a></div>
+  ${act!=='hike'?'<p class="note">Taking a bike on the train: many operators need a free bike reservation, and space is limited at peak times. Book ahead where you can.</p>':''}`;
+}
+
+/* ---------- main ---------- */
+const tripHints={round:'A loop that brings you back to your start.',half:'Go out half the distance, turn round, come back the same way.',full:'Go the whole distance one way, then get a train or taxi home.'};
+function syncUI(){const t=val('trip');$('#tripHint').textContent=tripHints[t];$('#retBox').hidden=t!=='full';save()}
+function save(){try{localStorage.setItem('milestone',JSON.stringify({act:val('act'),trip:val('trip'),ret:val('ret'),miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('milestone')||'null');if(!s)return;
+  for(const n of['act','trip','ret']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
+  if(s.miles){$('#miles').value=s.miles;$('#milesR').value=Math.min(100,s.miles)}
+  if(s.start)setStart(s.start,s.label)}catch(e){}}
+
+function fmtTime(h){const m=Math.round(h*60/5)*5;return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')}
+
+async function plan(){
+  const btn=$('#goBtn');btn.disabled=true;$('#againBtn').disabled=true;
+  try{
+    const q=$('#startIn').value.trim();
+    if(q&&!start){status('Finding your start…');const g=await geocode(q);setStart(g,g.label)}
+    if(!start)throw new Error('Choose a start point first: type a place, tap the map, or use your location.');
+    const miles=clamp(+$('#miles').value||10,1,150),T=miles*KM,act=val('act'),trip=val('trip'),dir=val('dir');
+    const brg=dir==='any'?Math.random()*360:+dir;
+    let res,end,station=null,pts;
+    if(trip==='round'){res=await planRound(T,act,brg);end=start}
+    else if(trip==='half'){res=await planLine(T/2,act,brg)}
+    else{if(val('ret')==='train'){res=await planToStation(T,act,brg,dir==='any');if(res)station=res.station;else status('No station at the right distance, so finishing anywhere instead…')}
+      if(!res)res=await planLine(T,act,brg)}
+    const c=res.coords;end=end||{lat:c[c.length-1][0],lon:c[c.length-1][1]};
+    let coords=c,km=res.km,asc=res.ascent;
+    if(trip==='half'){coords=c.concat(c.slice().reverse());km*=2;asc=asc==null?null:asc*2}
+    last={coords,km,asc,act,trip,end,label:$('#startIn').value};save();
+    routeLayer.clearLayers();
+    L.polyline(c.map(x=>[x[0],x[1]]),{color:'#fff',weight:9,opacity:.9}).addTo(routeLayer);
+    L.polyline(c.map(x=>[x[0],x[1]]),{color:'#d4146b',weight:5}).addTo(routeLayer);
+    if(trip!=='round')L.marker([end.lat,end.lon],{icon:pin(trip==='half'?'#f39200':'#d4146b'),title:trip==='half'?'Turn round here':'Finish'}).addTo(routeLayer).bindPopup(trip==='half'?'Turn round here':(station?esc(station.tags.name)+' station':'Finish'));
+    map.fitBounds(L.polyline(c.map(x=>[x[0],x[1]])).getBounds(),{padding:[30,30]});
+    const speed={hike:4.8,road:24,trail:14}[act],climb={hike:600,road:1000,trail:700}[act];
+    const hours=km/speed+(asc||0)/climb;
+    const names={round:'Round route',half:'Half way & back',full:station?'One way to '+station.tags.name:'One way'};
+    $('#resTitle').textContent=names[trip];
+    $('#stats').innerHTML=[[`${(km/KM).toFixed(1)} mi`,'Total distance'],[asc==null?'—':`${Math.round(asc*3.281).toLocaleString()} ft`,'Climbing'],[fmtTime(hours),'Moving time (est.)'],[trip==='half'?`${(km/2/KM).toFixed(1)} mi`:trip==='round'?'Loop':`${(hav(end,start)/KM).toFixed(1)} mi`,trip==='half'?'Turnaround at':trip==='round'?'Ends at start':'From start, as the crow flies']].map(s=>`<div class="stat"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('');
+    const g=coords.filter((_,i)=>i%Math.ceil(coords.length/20)===0).slice(1,-1).slice(0,8).map(x=>x[0].toFixed(5)+','+x[1].toFixed(5)).join('|');
+    $('#gmapsLink').href=`https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lon}&destination=${end.lat},${end.lon}&travelmode=${act==='hike'?'walking':'bicycling'}${g?'&waypoints='+encodeURIComponent(g):''}`;
+    $('#results').classList.add('on');$('#back').innerHTML='';
+    const off=Math.abs(km-T)/T;
+    status(off>0.1?`Closest I could get: ${(km/KM).toFixed(1)} miles. Try another route for a closer match.`:'Route ready.');
+    if(trip==='full')gettingHome(end,act,station);
+  }catch(e){status(e.name==='AbortError'?'The routing service took too long. Try again.':(e.message||'Something went wrong.'),true)}
+  finally{btn.disabled=false;$('#againBtn').disabled=false}
+}
+
+function gpx(){
+  if(!last)return;
+  const name=`Milestone ${(last.km/KM).toFixed(1)} mi ${last.act}`;
+  const pts=last.coords.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null?`<ele>${(+c[2]).toFixed(1)}</ele>`:''}</trkpt>`).join('\n');
+  const x=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=name.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+
+function follow(){
+  const b=$('#followBtn');
+  if(followId!=null){navigator.geolocation.clearWatch(followId);followId=null;b.textContent='Follow me';return}
+  if(!navigator.geolocation){status('Location isn’t available in this browser.',true);return}
+  b.textContent='Stop following';
+  followId=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
+    if(!youMarker)youMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="you"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);else youMarker.setLatLng(ll);
+    map.setView(ll,Math.max(map.getZoom(),15))},e=>{status('Couldn’t get your location: '+e.message,true);b.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000});
+}
+
+$('#locBtn').addEventListener('click',()=>{if(!navigator.geolocation)return status('Location isn’t available here.',true);status('Finding you…');
+  navigator.geolocation.getCurrentPosition(p=>{setStart({lat:p.coords.latitude,lon:p.coords.longitude},'My location');map.setView([p.coords.latitude,p.coords.longitude],13);status('Start set to your location.')},e=>status('Couldn’t get your location: '+e.message,true),{enableHighAccuracy:true,timeout:15000})});
+$('#milesR').addEventListener('input',e=>{$('#miles').value=e.target.value;save()});
+$('#miles').addEventListener('input',e=>{$('#milesR').value=Math.min(100,+e.target.value||1);save()});
+document.querySelectorAll('input[type=radio]').forEach(r=>r.addEventListener('change',syncUI));
+$('#startIn').addEventListener('keydown',e=>{if(e.key==='Enter'){start=null;plan()}});
+$('#startIn').addEventListener('change',()=>{if(!$('#startIn').value.startsWith('Pinned')&&$('#startIn').value!=='My location')start=null});
+$('#goBtn').addEventListener('click',plan);$('#againBtn').addEventListener('click',plan);
+$('#gpxBtn').addEventListener('click',gpx);$('#followBtn').addEventListener('click',follow);
+load();syncUI();
+}
+</script>
+</body>
+</html>
