@@ -65,7 +65,7 @@ button:disabled{opacity:.55;cursor:wait}
 .note{font-size:14px;color:var(--mute);margin-top:10px}
 .leaflet-container{font:inherit}
 .you{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e855}
-@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{border-right:0;border-bottom:1px solid var(--line)}#map{min-height:58vh}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.mapcol{flex-direction:column-reverse}.results{border-top:0;border-bottom:1px solid var(--line)}.wrap{grid-template-columns:minmax(0,1fr)}.panel{border-right:0;border-bottom:1px solid var(--line)}#map{min-height:58vh}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -129,6 +129,7 @@ button:disabled{opacity:.55;cursor:wait}
     <div class="stats" id="stats"></div>
     <div class="acts">
       <button id="againBtn">Try another route</button>
+      <button id="shareBtn" hidden>Send to Komoot / other app</button>
       <button id="gpxBtn">Download GPX</button>
       <button id="followBtn">Follow me</button>
       <a id="gmapsLink" target="_blank" rel="noopener">Open in Google Maps</a>
@@ -316,18 +317,27 @@ async function plan(){
     $('#gmapsLink').href=`https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lon}&destination=${end.lat},${end.lon}&travelmode=${act==='hike'?'walking':'bicycling'}${g?'&waypoints='+encodeURIComponent(g):''}`;
     $('#results').classList.add('on');$('#back').innerHTML='';
     const off=Math.abs(km-T)/T;
-    status(off>0.1?`Closest I could get: ${(km/KM).toFixed(1)} miles. Try another route for a closer match.`:'Route ready.');
+    const sum=`${(km/KM).toFixed(1)} miles${asc!=null?', '+Math.round(asc*3.281).toLocaleString()+' ft of climbing':''}, about ${fmtTime(hours)}.`;
+    status(off>0.1?`Closest I could get: ${sum} Try another route for a closer match.`:`Route ready: ${sum} Scroll down for GPX and Komoot.`);
+    try{$('#shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[gpxFile()]}))}catch(e){$('#shareBtn').hidden=true}
+    if(innerWidth<=820)$('#results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
     if(trip==='full')gettingHome(end,act,station);
   }catch(e){status(e.name==='AbortError'?'The routing service took too long. Try again.':(e.message||'Something went wrong.'),true)}
   finally{btn.disabled=false;$('#againBtn').disabled=false}
 }
 
+function gpxFile(){const {name,x}=gpxData();return new File([x],fname(name),{type:'application/gpx+xml'})}
+const fname=n=>n.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';
+async function shareGpx(){try{await navigator.share({files:[gpxFile()],title:'Milestone route'})}catch(e){if(e.name!=='AbortError')gpx()}}
 function gpx(){
   if(!last)return;
+  const {name,x}=gpxData();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=fname(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function gpxData(){
   const name=`Milestone ${(last.km/KM).toFixed(1)} mi ${last.act}`;
   const pts=last.coords.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null?`<ele>${(+c[2]).toFixed(1)}</ele>`:''}</trkpt>`).join('\n');
   const x=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=name.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+  return{name,x}}
 
 function follow(){
   const b=$('#followBtn');
@@ -347,7 +357,7 @@ document.querySelectorAll('input[type=radio]').forEach(r=>r.addEventListener('ch
 $('#startIn').addEventListener('keydown',e=>{if(e.key==='Enter'){start=null;plan()}});
 $('#startIn').addEventListener('change',()=>{if(!$('#startIn').value.startsWith('Pinned')&&$('#startIn').value!=='My location')start=null});
 $('#goBtn').addEventListener('click',plan);$('#againBtn').addEventListener('click',plan);
-$('#gpxBtn').addEventListener('click',gpx);$('#followBtn').addEventListener('click',follow);
+$('#gpxBtn').addEventListener('click',gpx);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
 load();syncUI();
 }
 </script>
