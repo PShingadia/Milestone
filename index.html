@@ -127,10 +127,28 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:16px;background:var(--soft);border:0;color:var(--ink);font:600 12px Inter,sans-serif;text-decoration:none;cursor:pointer;text-align:center;line-height:1.2;min-height:72px;justify-content:center}
 .act.on{background:var(--tint);color:var(--route)}
 .primary{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:16px;border:0;background:var(--route);color:#111;font:600 16px Inter,sans-serif;margin-top:14px;cursor:pointer}
+.hours{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+.item.first{border:1.5px solid rgba(61,219,176,.45)}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border-radius:12px;padding:4px;margin-bottom:8px}
+.seg2 button{min-height:38px;border:0;border-radius:9px;background:none;color:var(--mute);font:600 13px Inter,sans-serif;cursor:pointer}
+.seg2 button.on{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--time)}
+.live{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.livehead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.livehead>b{font:800 20px 'Barlow Condensed',sans-serif}.livehead span{font-size:13px;color:var(--mute)}.livehead span b{color:var(--ink)}
+.deps{display:grid;gap:4px}
+.dep{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--card)}
+.dep .t{font:800 22px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.dep .info{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dep .info i{font-style:normal;color:#0b1512;background:var(--time);border-radius:999px;padding:1px 8px;font-weight:700;margin-left:4px;font-size:11px}
+.dep .st{font-size:12px;font-weight:700;white-space:nowrap}.st.good{color:var(--green)}.st.warn{color:#ffc46b}.st.bad{color:#ff8fb1}
+.dep.mine{outline:1.5px solid var(--time)}.dep.gone .t{text-decoration:line-through;color:var(--mute)}
+.tok{margin-top:10px}.tok summary{cursor:pointer;color:var(--mute);font-size:13px;min-height:32px}
+.tok .row{display:flex;gap:8px;margin-top:8px}.tok input{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font:inherit;font-size:16px}
 .trip{border:1.5px solid rgba(61,219,176,.45);border-radius:20px;padding:16px;background:radial-gradient(100% 120% at 100% 0%,rgba(61,219,176,.12),transparent 60%),var(--soft)}
 .leg{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
 .leg small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
-.leg b{display:block;font:800 24px/1.05 'Barlow Condensed',sans-serif;margin:2px 0}
+.leg b{display:block;font:800 clamp(18px,5.4vw,24px)/1.05 'Barlow Condensed',sans-serif;margin:2px 0;overflow-wrap:anywhere;hyphens:auto}
+.leg .arrow{align-self:start;margin-top:14px}
 .leg span{display:block;font-size:12px;color:var(--mute);line-height:1.35}
 .leg>div:last-child{text-align:right}
 .leg .arrow{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--time);color:#0b1512}
@@ -195,6 +213,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-cafe" viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></symbol>
+<symbol id="i-pub" viewBox="0 0 24 24"><path d="M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5ZM5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
 </svg>
 
@@ -267,6 +287,20 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
       <label class="switch"><span><b>Prefer countryside</b><small>Favour tracks, bridleways and quiet lanes over town streets and main roads</small></span><input type="checkbox" id="country" role="switch"><i></i></label>
     </div>
     <div class="blk">
+      <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-cafe"/></svg>Food &amp; drink stop</p>
+      <div class="dirs four">
+        <label class="opt"><input type="radio" name="stop" value="none" checked><span>None</span></label>
+        <label class="opt"><input type="radio" name="stop" value="cafe"><span>Café</span></label>
+        <label class="opt"><input type="radio" name="stop" value="pub"><span>Pub</span></label>
+        <label class="opt"><input type="radio" name="stop" value="both"><span>Either</span></label>
+      </div>
+      <div class="opts two" id="whereBox" hidden style="margin-top:8px">
+        <label class="opt row"><input type="radio" name="where" value="half" checked><span>Halfway</span></label>
+        <label class="opt row"><input type="radio" name="where" value="end"><span>At the end</span></label>
+      </div>
+      <p class="hint" id="stopHint"></p>
+    </div>
+    <div class="blk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-compass"/></svg>Head roughly</p>
       <div class="dirs">
         <label class="opt"><input type="radio" name="dir" value="any" checked><span>Any</span></label>
@@ -296,6 +330,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
       <a class="act" id="gmapsLink" target="_blank" rel="noopener"><svg class="ic"><use href="#i-ext"/></svg>Google</a>
     </div>
   </div></section>
+
+  <section id="stopSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-cafe"/></svg>Food &amp; drink</p>
+  <div class="card home" id="stopCard"></div></section>
 
   <section id="homeSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-home"/></svg>Getting home</p>
   <div class="card home" id="homeCard"></div></section>
@@ -432,6 +469,38 @@ async function planToEnd(T,act,brg,anyDir,kind){
   if(best&&best.err<0.2&&(P.diff==='any'&&!P.country||k>0))break}
  return best}
 
+/* ---------- food & drink ---------- */
+const STOPQ={cafe:'^cafe$',pub:'^(pub|bar)$',both:'^(cafe|pub|bar)$'},STOPN={cafe:'café',pub:'pub',both:'café or pub'};
+function pointAt(c,f){let tot=0;const seg=[];for(let i=1;i<c.length;i++){const d=hav({lat:c[i-1][0],lon:c[i-1][1]},{lat:c[i][0],lon:c[i][1]});seg.push(d);tot+=d}
+ let want=tot*f;for(let i=0;i<seg.length;i++){if(want<=seg[i])return{lat:c[i+1][0],lon:c[i+1][1]};want-=seg[i]}return{lat:c[c.length-1][0],lon:c[c.length-1][1]}}
+async function findStops(p,kind,rad){const j=await overpass(`nwr["amenity"~"${STOPQ[kind]}"]["name"](around:${rad},${p.lat},${p.lon});out center tags;`);
+ return j.elements.map(pt).filter(e=>e.lat&&e.tags.name&&e.tags.access!=='private'&&e.tags.disused!=='yes').map(e=>({name:e.tags.name,lat:e.lat,lon:e.lon,type:e.tags.amenity==='cafe'?'cafe':'pub',hours:e.tags.opening_hours||'',phone:e.tags.phone||e.tags['contact:phone']||'',web:e.tags.website||e.tags['contact:website']||'',d:hav(p,e)})).sort((a,b)=>a.d-b.d)}
+const rc=r=>r.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])]);
+async function applyStop(d){
+ const kind=d.stopKind,where=d.stopWhere;if(!kind||kind==='none')return d;
+ const c=d.c,last_=c.length?{lat:c[c.length-1][0],lon:c[c.length-1][1]}:d.start;
+ const finish=d.trip==='full'?last_:d.start;
+ const anchor=where==='end'?finish:d.trip==='half'?last_:pointAt(c,0.5);
+ status(`Looking for a ${STOPN[kind]} ${where==='end'?'near the end':'about halfway'}…`,'busy');
+ let list;try{list=await findStops(anchor,kind,where==='end'?1600:d.act==='hike'?2000:3000)}catch(e){return{...d,stop:{kind,where,anchor,failed:true,list:[]}}}
+ const stop={kind,where,anchor,list:list.slice(0,4),pick:list[0]||null};
+ if(!stop.pick||where==='end')return{...d,stop};
+ const P={lat:stop.pick.lat,lon:stop.pick.lon};
+ const via=d.trip==='round'?[d.start,pointAt(c,0.25),P,pointAt(c,0.75),d.start]:d.trip==='half'?[d.start,P]:[d.start,P,last_];
+ status(`Routing via ${stop.pick.name}…`,'busy');
+ try{const r=await route(via,d.act);return{...d,c:rc(r),km:r.km,asc:r.ascent,rural:r.rural,fp:fpm(r),stop:{...stop,via:true}}}
+ catch(e){return{...d,stop:{...stop,via:false}}}}
+function renderStop(d){const s=d.stop,sec=$('#stopSec'),box=$('#stopCard');
+ if(!s){sec.hidden=true;return}sec.hidden=false;
+ const where=s.where==='end'?(d.trip==='full'?'near the finish':'back near your start'):(d.trip==='half'?'at the turnaround':'about halfway');
+ if(s.pick)L.marker([s.pick.lat,s.pick.lon],{icon:pin('#3ddbb0',s.pick.type==='pub'?'P':'C'),title:s.pick.name}).addTo(routeLayer).bindPopup(esc(s.pick.name));
+ const item=(p,i)=>`<div class="item${i===0?' first':''}"><div class="dot">${ic(p.type==='pub'?'pub':'cafe')}</div><div><b>${esc(p.name)}</b><small>${p.type==='pub'?'Pub':'Café'} · ${i===0&&s.via?'on your route':(p.d/KM).toFixed(1)+' mi from '+(s.where==='end'?'the end':'the halfway point')}</small>${p.hours?`<span class="hours">Hours: ${esc(p.hours)}</span>`:'<span class="hours">Opening hours not listed. Check before you go.</span>'}
+  <div class="pills"><a class="pill${i===0?' hot':''}" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${last?.act==='hike'?'walking':'bicycling'}" target="_blank" rel="noopener">${ic('nav')}Directions</a>${p.phone?`<a class="pill" href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${ic('phone')}Call</a>`:''}${/^https?:\/\//.test(p.web)?`<a class="pill" href="${esc(p.web)}" target="_blank" rel="noopener">Website</a>`:''}</div></div></div>`;
+ if(s.failed){box.innerHTML=`<div class="item"><div class="dot">${ic('cafe')}</div><div><b>Couldn’t load cafés and pubs</b><small>The map data service didn’t respond.</small><div class="pills"><button type="button" class="pill hot" id="stopRetry">${ic('shuffle')}Retry</button></div></div></div>`;
+  $('#stopRetry').addEventListener('click',async()=>{const nd=await applyStop({...d,stop:null});render(nd,true)});return}
+ if(!s.pick){box.innerHTML=`<p class="note" style="margin:0">No ${STOPN[s.kind]} found ${where}. Try "Either", "At the end", or another route.</p>`;return}
+ box.innerHTML=`<p class="note" style="margin:0 0 12px">${s.where==='half'&&s.via?`Your route now goes past <b style="color:var(--ink)">${esc(s.pick.name)}</b>, ${where}.`:s.where==='half'?`Nearest ${STOPN[s.kind]} ${where}. I couldn’t route through it, so it’s a short detour.`:`Places ${where}:`}</p>${s.list.map(item).join('')}`}
+
 /* ---------- getting home ---------- */
 const slug=n=>n.toLowerCase().replace(/&/g,'and').replace(/['’.,()]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function gettingHome(end,act){
@@ -450,6 +519,7 @@ function gettingHome(end,act){
   if(i===0)return`<div class="trip"><div class="leg"><div><small>From</small><b>${esc(s.name)}</b><span>${esc(s.crs)} · ${where}</span></div>
    <div class="arrow">${ic('train')}</div>
    <div><small>To</small><b>${esc(homeName)}</b><span>${home?esc(home.crs)+' · '+(home.d/KM).toFixed(1)+' mi from your start':'Nearest to your start'}</span></div></div>
+   ${home&&home.crs!==s.crs?'<div class="live" id="liveDeps"></div>':''}
    <div class="pills"><a class="pill hot" href="${tl}" target="_blank" rel="noopener">${ic('ticket')}Trainline</a><a class="pill" href="${nr}" target="_blank" rel="noopener">National Rail</a><a class="pill" href="${transit(s)}" target="_blank" rel="noopener">Full route home</a></div></div>
    ${ends.length>1?'<p class="lbl" style="margin-top:16px">Other stations near the finish</p>':''}`;
   return`<div class="item"><div class="dot">${ic('train')}</div><div><b>${esc(s.name)} → ${esc(homeName)}</b><small>${where}</small>
@@ -457,7 +527,45 @@ function gettingHome(end,act){
  box.innerHTML=` <section><p class="lbl">${ic('train')}Train home</p>${home?'':'<p class="note" style="margin:-4px 0 12px">No station within 6 miles of your start, so use Full route home for buses.</p>'}${stHtml||'<p class="note">No stations found.</p>'}
  ${act!=='hike'?'<p class="note">Bikes on trains: many operators need a free bike reservation, and space is limited at busy times. Book ahead where you can.</p>':''}</section>
  <section id="taxiSec"></section>`;
- loadTaxis(end)}
+ loadTaxis(end);
+ if(home&&ends[0]&&home.crs!==ends[0].crs)loadDeps(ends[0],home)}
+/* live departures (Huxley 2 proxy for National Rail Darwin) */
+const HUX='https://huxley2.azurewebsites.net';
+const hhmm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+let depMode='now',depTimer=null;
+async function loadDeps(from,to,quiet){
+ const box=$('#liveDeps');if(!box){clearInterval(depTimer);return}
+ clearInterval(depTimer);depTimer=setInterval(()=>{if(document.visibilityState==='visible')loadDeps(from,to,true)},60000);
+ const finMin=Math.round((last?.hours||0)*60),finish=new Date(Date.now()+finMin*60000);
+ const off=depMode==='now'?0:clamp(finMin-20,0,119);
+ const tabs=`<div class="seg2"><button type="button" data-m="now" class="${depMode==='now'?'on':''}">Leaving now</button><button type="button" data-m="finish" class="${depMode==='finish'?'on':''}">When I finish (~${hhmm(finish)})</button></div>`;
+ const bind=()=>{box.querySelectorAll('.seg2 button').forEach(b=>b.addEventListener('click',()=>{depMode=b.dataset.m;loadDeps(from,to)}));const r=$('#depRefresh');if(r)r.addEventListener('click',()=>loadDeps(from,to))};
+ if(quiet&&box.querySelector('.deps')){/* keep current list while refreshing */}
+ if(!quiet)box.innerHTML=`<div class="livehead"><b>Live trains</b></div>${tabs}<div class="status"><span class="spin"></span><span>Checking live departures…</span></div>`;
+ let tok='';try{tok=localStorage.getItem('milestone-nre')||''}catch(e){}
+ try{
+  const j=await getJSON(`${HUX}/departures/${encodeURIComponent(from.crs)}/to/${encodeURIComponent(to.crs)}/8?expand=true&timeOffset=${off}&timeWindow=120${tok?'&accessToken='+encodeURIComponent(tok):''}`,{},15000);
+  const sv=(j.trainServices||[]).map(t=>{
+   const [h,m]=(t.std||'00:00').split(':').map(Number),dep=new Date();dep.setHours(h,m,0,0);if(dep-Date.now()<-6*3600e3)dep.setDate(dep.getDate()+1);
+   const cps=(t.subsequentCallingPoints||[]).flatMap(x=>x.callingPoint||[]),cp=cps.find(c=>c.crs===to.crs);
+   const late=/^\d/.test(t.etd||'')?t.etd:null;
+   return{std:t.std,etd:t.etd||'',plat:t.platform||'',cancelled:t.isCancelled||/cancel/i.test(t.etd||''),arr:cp?(/^\d/.test(cp.et||'')?cp.et:cp.st):'',dep,late,op:t.operator||''}});
+  const ok=sv.filter(x=>!x.cancelled);const mine=depMode==='finish'?ok.find(x=>x.dep>=finish):ok[0];
+  const msg=(j.nrccMessages||[]).map(m=>(m.value||'').replace(/<[^>]+>/g,'')).filter(Boolean)[0];
+  box.innerHTML=`<div class="livehead"><b>Live trains</b><span>Updated ${hhmm(new Date())} · refreshes every minute</span></div>${tabs}`+
+   (sv.length?`<div class="deps">${sv.map(x=>`<div class="dep${x===mine?' mine':''}${x.cancelled?' gone':''}"><span class="t">${esc(x.std)}</span><span class="info">${x.arr?'arrives '+esc(x.arr):esc(x.op)}${x.plat?' · Plat '+esc(x.plat):''}${x===mine?(depMode==='finish'?' <i>Your train</i>':' <i>Next</i>'):''}</span><span class="st ${x.cancelled?'bad':x.late?'warn':'good'}">${x.cancelled?'Cancelled':x.late?'Exp '+esc(x.late):esc(x.etd||'')}</span></div>`).join('')}</div>`
+   :`<p class="note" style="margin:6px 0 0">No direct trains to ${esc(to.name)} around then. You may need to change; check National Rail.</p>`)+
+   (msg?`<p class="note" style="margin:8px 0 0">${esc(msg.slice(0,220))}</p>`:'')+
+   `<div class="pills"><button type="button" class="pill" id="depRefresh">${ic('shuffle')}Refresh</button></div>`+
+   (depMode==='finish'&&finMin>140?`<p class="note" style="margin:8px 0 0">Live times only reach about 4 hours ahead, so check again on the way.</p>`:'');
+ }catch(e){
+  if(quiet&&box.querySelector('.deps'))return;
+  box.innerHTML=`<div class="livehead"><b>Live trains</b></div>${tabs}
+  <p class="note" style="margin:6px 0 0">Live train times aren’t available right now.</p>
+  <div class="pills"><button type="button" class="pill hot" id="depRefresh">${ic('shuffle')}Retry</button></div>
+  <details class="tok"><summary>Use your own free National Rail key</summary><p class="note">If live times keep failing, get a free key from the National Rail Data Portal (Live Departure Board web service), paste it here and tap Save. It stays on this phone.</p><div class="row"><input id="tokIn" type="text" placeholder="Paste your key" value="${esc(tok)}"><button type="button" class="pill hot" id="tokSave">Save</button></div></details>`;
+  const ts=$('#tokSave');if(ts)ts.addEventListener('click',()=>{try{localStorage.setItem('milestone-nre',$('#tokIn').value.trim())}catch(e){}loadDeps(from,to)})}
+ bind()}
 async function loadTaxis(end){
  const sec=$('#taxiSec');if(!sec)return;
  sec.innerHTML=`<p class="lbl">${ic('taxi')}Taxi</p><div class="status"><span class="spin"></span><span>Looking up local taxi firms…</span></div>`;
@@ -498,18 +606,18 @@ $('#presets').innerHTML=PRE.map(n=>`<button type="button" data-m="${n}">${n} mi<
 function setMiles(m){m=clamp(Math.round(+m||1),1,150);$('#miles').value=m;$('#milesR').value=Math.min(100,m);summary();save()}
 const diffHints={any:'No preference: just the best match for distance.',easy:'Flattest route I can find.',mod:'Some hills, nothing too steep for long.',hard:'Hilliest route I can find for the distance.'};
 function summary(){const n={hike:'Hike',road:'Road bike',trail:'Trail bike'},t={round:'Round',half:'Half way & back',full:'Full distance'},d={any:'',easy:'Easy',mod:'Moderate',hard:'Challenging'};
- $('#planSum').textContent=[($('#miles').value||10)+' mi',n[val('act')],t[val('trip')],d[val('diff')],$('#country').checked?'Countryside':''].filter(Boolean).join(' · ')}
-function syncUI(){summary();const t=val('trip');$('#tripHint').textContent=tripHints[t];const d=val('diff'),b=BANDS[val('act')][d];$('#diffHint').textContent=diffHints[d]+(d!=='any'?` Aiming for ${d==='hard'?'over '+b[0]:d==='easy'?'under '+b[1]:b[0]+'–'+b[1]} ft of climbing per mile.`:'');$('#retBox').hidden=t!=='full';save()}
-function save(){try{localStorage.setItem('milestone',JSON.stringify({act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}}
+ $('#planSum').textContent=[($('#miles').value||10)+' mi',n[val('act')],t[val('trip')],d[val('diff')],$('#country').checked?'Countryside':'',val('stop')!=='none'?({cafe:'Café',pub:'Pub',both:'Café/pub'}[val('stop')]+(val('where')==='half'?' halfway':' at end')):''].filter(Boolean).join(' · ')}
+function syncUI(){summary();const st=val('stop');$('#whereBox').hidden=st==='none';$('#stopHint').textContent=st==='none'?'':val('where')==='half'?(val('trip')==='half'?'Your turnaround will be at the '+STOPN[st]+'.':'Your route will go past a '+STOPN[st]+' about halfway.'):(val('trip')==='full'?'Shows places near your finish.':'Shows places near your start, for when you get back.');const t=val('trip');$('#tripHint').textContent=tripHints[t];const d=val('diff'),b=BANDS[val('act')][d];$('#diffHint').textContent=diffHints[d]+(d!=='any'?` Aiming for ${d==='hard'?'over '+b[0]:d==='easy'?'under '+b[1]:b[0]+'–'+b[1]} ft of climbing per mile.`:'');$('#retBox').hidden=t!=='full';save()}
+function save(){try{localStorage.setItem('milestone',JSON.stringify({act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),stop:val('stop'),where:val('where'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem('milestone')||'null');if(!s)return;
- if(s.country)$('#country').checked=true;for(const n of['act','trip','ret','diff']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
+ if(s.country)$('#country').checked=true;for(const n of['act','trip','ret','diff','stop','where']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
  if(s.miles)setMiles(s.miles);if(s.start)setStart(s.start,s.label)}catch(e){}}
 function fmtTime(h){const m=Math.round(h*60/5)*5;return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
 
 /* ---------- main ---------- */
 async function plan(){
  const btn=$('#goBtn');btn.disabled=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
- routeLayer.clearLayers();$('#resCard').hidden=true;$('#homeSec').hidden=true;last=null;drawElev();
+ routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;last=null;drawElev();
  try{
   const q=$('#startIn').value.trim();
   if(q&&!start){status('Finding your start…','busy');const g=await geocode(q);setStart(g,g.label)}
@@ -525,7 +633,15 @@ async function plan(){
    if(res)place=res.place;else note='I couldn’t find a station or village at that distance, so this ends at the best point I found. ';
    if(!res)res=await planLine(T,act,brg,'Finding a finish point')}
   const pl=place?{name:place.name,type:place.type,lat:place.lat,lon:place.lon}:null;
-  render({c:res.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])]),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now()},true);
+  let d={c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stopKind:val('stop'),stopWhere:val('where')};
+  if(d.stopKind!=='none'){d=await applyStop(d);
+   const eff=x=>x.trip==='half'?x.km*2:x.km;
+   if(d.stop?.via&&trip!=='full'&&eff(d)>T*1.1){
+    const T2=T*T/eff(d);status('Shortening the route so the stop still fits your distance…','busy');
+    try{const r2=trip==='round'?await best((b,q)=>planRound(T2,act,b,q),T2,brg,fixed):await best((b,q)=>planLine(T2/2,act,b,'Finding a turnaround point',q),T2/2,brg,fixed);
+     const d2=await applyStop({...d,c:rc(r2),km:r2.km,asc:r2.ascent,rural:r2.rural,fp:fpm(r2),stop:null});
+     if(d2.stop?.via&&Math.abs(eff(d2)-T)<Math.abs(eff(d)-T))d=d2}catch(e){}}}
+  render(d,true);
  }catch(e){status(e.name==='AbortError'?'The routing service took too long. Please try again.':/not mapped|position/i.test(e.message||'')?'Your start isn’t near any roads or paths (maybe it’s in the sea?). Pick a spot on land.':(e.message||'Something went wrong.'),'err')}
  finally{btn.disabled=false;btn.lastChild.textContent='Plan my route';$('#againBtn').disabled=false}}
 
@@ -541,6 +657,7 @@ function render(d,fresh){
   L.polyline(ll,{color:'#ff9a1f',weight:6}).addTo(routeLayer);
   if(trip!=='round')L.marker([end.lat,end.lon],{icon:pin(trip==='half'?'#3ddbb0':'#ff9a1f',trip==='half'?'↺':'F'),title:'Finish'}).addTo(routeLayer).bindPopup(trip==='half'?'Turn round here':(place?esc(place.name)+(place.type==='station'?' station':''):'Finish'));
   map.fitBounds(L.polyline(ll).getBounds(),{padding:[70,40]});
+  renderStop(d);
   const speed={hike:4.8,road:24,trail:14}[act],climb={hike:600,road:1000,trail:700}[act];
   const hours=km/speed+(asc||0)/climb;
   const titles={round:'Round route',half:'Half way & back',full:place?'To '+place.name+(place.type==='station'?' station':''):'One way'};
@@ -562,6 +679,7 @@ function render(d,fresh){
   else status(note+(off>0.12?`This is the closest match I found (${(km/KM).toFixed(1)} mi). Tap "Another route" to try again.`:'Route ready.'));
   if(fresh&&off<=0.12&&!note)setTimeout(()=>{if($('#status').textContent==='Route ready.')status('')},3000);
   if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  last.hours=hours;
   if(trip==='full')gettingHome(end,act);
 }
 
@@ -569,7 +687,7 @@ function render(d,fresh){
 const fname=n=>n.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';
 function gpxData(){const name=`Milestone ${(last.km/KM).toFixed(1)} mi ${last.act}`;
  const pts=last.coords.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null?`<ele>${(+c[2]).toFixed(1)}</ele>`:''}</trkpt>`).join('\n');
- return{name,x:`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`}}
+ return{name,x:`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${last.data?.stop?.pick?`<wpt lat="${last.data.stop.pick.lat}" lon="${last.data.stop.pick.lon}"><name>${esc(last.data.stop.pick.name)}</name></wpt>\n`:''}<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`}}
 function gpxFile(){const{name,x}=gpxData();return new File([x],fname(name),{type:'application/gpx+xml'})}
 function gpx(){if(!last)return;const{name,x}=gpxData();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=fname(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function shareGpx(){if(!last)return;try{await navigator.share({files:[gpxFile()],title:'Milestone route'})}catch(e){if(e.name!=='AbortError')gpx()}}
@@ -584,8 +702,8 @@ function follow(){const b=$('#followBtn');
 /* ---------- clear, reset, saved ---------- */
 function clearAll(){start=null;$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
- $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#planCard').classList.remove('collapsed');status('');save();map.setView([54.4,-2.9],6)}
-function resetOpts(){for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
+ $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#planCard').classList.remove('collapsed');status('');save();map.setView([54.4,-2.9],6)}
+function resetOpts(){for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['stop','none'],['where','half']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
  $('#country').checked=false;setMiles(10);syncUI();status('Options reset.')}
 const SKEY='milestone-saved';
 const getSaved=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch(e){return[]}};
