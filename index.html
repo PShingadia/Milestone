@@ -2,11 +2,15 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milestone</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Milestone">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0c0e10">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +29,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,.num{font-family:'Barlow Condensed',Inter,sans-serif;line-height:1.1;margin:0}
 .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.top{height:64px;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--bg);position:relative;z-index:600}
+.top{min-height:64px;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 8px) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--bg);position:relative;z-index:600}
 .top h1{font-size:28px;font-weight:800;letter-spacing:.01em;line-height:1}
 .top small{display:block;color:var(--mute);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:2px}
 .top span{color:var(--mute);font-size:14px;margin-left:auto}
@@ -53,6 +57,8 @@ h1,h2,h3,.num{font-family:'Barlow Condensed',Inter,sans-serif;line-height:1.1;ma
 .pill.warn{border-color:#ff5d8f;color:#ff8fb1}
 .leaflet-popup-content{margin:14px 16px}
 .fab{width:52px;height:52px;border-radius:16px;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 8px #0006,0 10px 30px #0008;border:1px solid var(--line);cursor:pointer}
+.offline{position:sticky;top:0;z-index:900;display:flex;gap:10px;align-items:center;padding:10px 16px;background:#3a2a0c;color:#ffc46b;font-size:14px;font-weight:600}
+.offline .ic{width:18px;height:18px;flex:none}
 .seclbl{display:flex;align-items:center;gap:8px;font:600 13px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;margin:10px 6px 10px;color:var(--mute)}
 .seclbl .ic{width:18px;height:18px;color:var(--route)}
 section{display:block}
@@ -238,6 +244,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
   <div><small id="greet"></small><h1>Milestone</h1></div><span>Hike &amp; bike routes, any distance, anywhere in the UK</span>
 </header>
 
+<div class="offline" id="offline" hidden><svg class="ic"><use href="#i-x"/></svg><span>You’re offline. Saved routes and map areas you’ve already viewed still work; planning a new route needs signal.</span></div>
 <div class="app">
 <main class="mapwrap">
   <div id="map" aria-label="Route map"></div>
@@ -355,6 +362,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 </aside>
 </div>
 
+<script>
+{const o=document.getElementById('offline'),net=()=>{o.hidden=navigator.onLine};addEventListener('online',net);addEventListener('offline',net);net();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -682,6 +693,7 @@ async function plan(){
  const btn=$('#goBtn');btn.disabled=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
  routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;last=null;drawElev();
  try{
+  if(!navigator.onLine)throw new Error('You’re offline. Planning a route needs signal, but your saved routes below still work.');
   const q=$('#startIn').value.trim();
   if(q&&!start){status('Finding your start…','busy');const g=await geocode(q);setStart(g,g.label)}
   if(!start)throw new Error('Choose a start first: search for a place, tap the map, or use your location.');
@@ -753,8 +765,10 @@ function gpxData(){const name=`Milestone ${(last.km/KM).toFixed(1)} mi ${last.ac
  const pts=last.coords.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null?`<ele>${(+c[2]).toFixed(1)}</ele>`:''}</trkpt>`).join('\n');
  return{name,x:`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${(last.data?.stopRes||(last.data?.stop?[last.data.stop]:[])).filter(o=>o.pick).map(o=>`<wpt lat="${o.pick.lat}" lon="${o.pick.lon}"><name>${esc(o.pick.name)}</name></wpt>\n`).join('')}<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`}}
 function gpxFile(){const{name,x}=gpxData();return new File([x],fname(name),{type:'application/gpx+xml'})}
-function gpx(){if(!last)return;const{name,x}=gpxData();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=fname(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
-async function shareGpx(){if(!last)return;try{await navigator.share({files:[gpxFile()],title:'Milestone route'})}catch(e){if(e.name!=='AbortError')gpx()}}
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function gpx(){if(!last)return;if(standalone&&navigator.canShare){try{if(navigator.canShare({files:[gpxFile()]}))return shareGpx()}catch(e){}}dl()}
+function dl(){const{name,x}=gpxData();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=fname(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+async function shareGpx(){if(!last)return;try{await navigator.share({files:[gpxFile()],title:'Milestone route'})}catch(e){if(e.name!=='AbortError')dl()}}
 function follow(){const b=$('#followBtn');
  if(followId!=null){navigator.geolocation.clearWatch(followId);followId=null;b.classList.remove('on');b.lastChild.textContent='Follow me';return}
  if(!navigator.geolocation)return status('Location isn’t available in this browser.','err');
