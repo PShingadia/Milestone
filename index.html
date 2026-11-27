@@ -45,6 +45,13 @@ h1,h2,h3,.num{font-family:'Barlow Condensed',Inter,sans-serif;line-height:1.1;ma
 .sugg b{display:block;font-weight:600;line-height:1.25}
 .sugg small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
 .sugg .empty{padding:14px;color:var(--mute);font-size:14px}
+.clr{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--mute);display:grid;place-items:center;cursor:pointer;flex:none}
+.clr .ic{width:18px;height:18px;color:var(--ink)}
+.link{display:block;margin:18px auto 0;background:none;border:0;color:var(--mute);font:600 14px Inter,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;padding:0 12px}
+.act.on .ic{fill:currentColor}
+.saved+.saved{margin-top:8px}
+.pill.warn{border-color:#ff5d8f;color:#ff8fb1}
+.leaflet-popup-content{margin:14px 16px}
 .fab{width:52px;height:52px;border-radius:16px;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 8px #0006,0 10px 30px #0008;border:1px solid var(--line);cursor:pointer}
 .seclbl{display:flex;align-items:center;gap:8px;font:600 13px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;margin:10px 6px 10px;color:var(--mute)}
 .seclbl .ic{width:18px;height:18px;color:var(--route)}
@@ -116,7 +123,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .elev{margin-top:14px;position:relative}
 .elev svg{width:100%;height:84px;display:block}
 .elev .ax{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
-.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
 .act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:16px;background:var(--soft);border:0;color:var(--ink);font:600 12px Inter,sans-serif;text-decoration:none;cursor:pointer;text-align:center;line-height:1.2;min-height:72px;justify-content:center}
 .act.on{background:var(--tint);color:var(--route)}
 .primary{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:16px;border:0;background:var(--route);color:#111;font:600 16px Inter,sans-serif;margin-top:14px;cursor:pointer}
@@ -186,6 +193,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></symbol>
 <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
 <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
 </svg>
 
@@ -198,7 +207,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 <main class="mapwrap">
   <div id="map" aria-label="Route map"></div>
   <div class="search">
-    <form id="searchForm"><svg class="ic"><use href="#i-search"/></svg><input id="startIn" type="text" placeholder="Start: postcode, town or place" autocomplete="off" enterkeyhint="search" role="combobox" aria-controls="sugg" aria-expanded="false"></form>
+    <form id="searchForm"><svg class="ic"><use href="#i-search"/></svg><input id="startIn" type="text" placeholder="Start: postcode, town or place" autocomplete="off" enterkeyhint="search" role="combobox" aria-controls="sugg" aria-expanded="false"><button type="button" class="clr" id="clrBtn" aria-label="Clear start and route" hidden><svg class="ic"><use href="#i-x"/></svg></button></form>
     <button class="fab" id="locBtn" type="button" aria-label="Use my location"><svg class="ic"><use href="#i-locate"/></svg></button>
     <div class="sugg" id="sugg" role="listbox" hidden></div>
   </div>
@@ -267,6 +276,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
         <label class="opt"><input type="radio" name="dir" value="270"><span>W</span></label>
       </div>
     </div>
+    <button type="button" class="link" id="resetBtn">Reset all options</button>
     </div>
     <div class="dock"><div class="status" id="status" role="status"></div>
     <button class="go" id="goBtn"><svg class="ic"><use href="#i-route"/></svg><span>Plan my route</span></button></div>
@@ -279,15 +289,19 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
     <div class="elev" id="elevBox"><svg id="elev"></svg><div class="ax"><span id="elevLo"></span><span>Elevation</span><span id="elevHi"></span></div></div>
     <button class="primary" id="shareBtn" hidden><svg class="ic"><use href="#i-share"/></svg>Send to Komoot or another app</button>
     <div class="acts">
-      <button class="act" id="againBtn"><svg class="ic"><use href="#i-shuffle"/></svg>Another route</button>
-      <button class="act" id="gpxBtn"><svg class="ic"><use href="#i-dl"/></svg>Save GPX</button>
+      <button class="act" id="againBtn"><svg class="ic"><use href="#i-shuffle"/></svg>Another</button>
+      <button class="act" id="saveBtn"><svg class="ic"><use href="#i-save"/></svg><span>Save</span></button>
+      <button class="act" id="gpxBtn"><svg class="ic"><use href="#i-dl"/></svg>GPX</button>
       <button class="act" id="followBtn"><svg class="ic"><use href="#i-nav"/></svg><span>Follow me</span></button>
-      <a class="act" id="gmapsLink" target="_blank" rel="noopener"><svg class="ic"><use href="#i-ext"/></svg>Google Maps</a>
+      <a class="act" id="gmapsLink" target="_blank" rel="noopener"><svg class="ic"><use href="#i-ext"/></svg>Google</a>
     </div>
   </div></section>
 
   <section id="homeSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-home"/></svg>Getting home</p>
   <div class="card home" id="homeCard"></div></section>
+
+  <section id="savedSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-save"/></svg>Saved routes</p>
+  <div class="card" id="savedList"></div></section>
 
 
   <p class="note" style="padding:0 6px">Maps, places and taxis © OpenStreetMap contributors. Routing by BRouter. Search by Photon. Station data from UK Railway Stations (ODbL).</p>
@@ -322,7 +336,11 @@ function setStart(p,label){
   start={lat:p.lat,lon:p.lon};if(label)$('#startIn').value=label;
   if(startMarker)startMarker.setLatLng([p.lat,p.lon]);else startMarker=L.marker([p.lat,p.lon],{icon:pin('#ff5d8f','S'),title:'Start'}).addTo(map);
   if(!last)map.setView([p.lat,p.lon],12);save()}
-map.on('click',e=>{setStart({lat:e.latlng.lat,lon:e.latlng.lng},`Pinned ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`);status('Start set. Choose your options and plan.')});
+const inUK=p=>p.lat>49.8&&p.lat<60.95&&p.lon>-8.7&&p.lon<1.85;
+map.on('click',e=>{const p={lat:e.latlng.lat,lon:e.latlng.lng},el=document.createElement('div');
+ el.innerHTML=inUK(p)?`<p style="margin:0 0 10px;font-weight:600">Start from here?</p><button type="button" class="pill hot">${ic('nav')}Set as start</button>`:'<p style="margin:0;font-weight:600">Milestone only plans routes in the UK.</p>';
+ const b=el.querySelector('button');if(b)b.addEventListener('click',()=>{map.closePopup();setStart(p,'Pinned on map');$('#clrBtn').hidden=false;status('Start set. Choose your options and plan.')});
+ L.popup().setLatLng(e.latlng).setContent(el).openOn(map)});
 
 /* ---------- geo ---------- */
 function dest(p,brg,km){const d=km/R,t=rad(brg),f1=rad(p.lat),l1=rad(p.lon);
@@ -506,10 +524,18 @@ async function plan(){
    try{res=await planToEnd(T,act,brg,dir==='any',val('ret'))}catch(e){res=null}
    if(res)place=res.place;else note='I couldn’t find a station or village at that distance, so this ends at the best point I found. ';
    if(!res)res=await planLine(T,act,brg,'Finding a finish point')}
-  const c=res.coords;end=end||{lat:c[c.length-1][0],lon:c[c.length-1][1]};
-  let coords=c,km=res.km,asc=res.ascent;const gr=grade(res,act),rural=res.rural;
+  const pl=place?{name:place.name,type:place.type,lat:place.lat,lon:place.lon}:null;
+  render({c:res.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])]),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now()},true);
+ }catch(e){status(e.name==='AbortError'?'The routing service took too long. Please try again.':/not mapped|position/i.test(e.message||'')?'Your start isn’t near any roads or paths (maybe it’s in the sea?). Pick a spot on land.':(e.message||'Something went wrong.'),'err')}
+ finally{btn.disabled=false;btn.lastChild.textContent='Plan my route';$('#againBtn').disabled=false}}
+
+function render(d,fresh){
+  const{c,act,trip,place,rural,miles,note}=d,T=miles*KM,fp=d.fp;
+  const end=trip==='round'?d.start:{lat:c[c.length-1][0],lon:c[c.length-1][1]};
+  let coords=c,km=d.km,asc=d.asc;const gb=BANDS[act],gr=fp==null?null:fp<gb.easy[1]?'easy':fp<gb.mod[1]?'mod':'hard';
+  routeLayer.clearLayers();
   if(trip==='half'){coords=c.concat(c.slice().reverse());km*=2;asc=asc==null?null:asc*2}
-  last={coords,km,asc,act,trip,end,prof:profile(coords)};
+  last={coords,km,asc,act,trip,end,prof:profile(coords),data:d};
   const ll=c.map(x=>[x[0],x[1]]);
   L.polyline(ll,{color:'#0c0e10',weight:11,opacity:.9}).addTo(routeLayer);
   L.polyline(ll,{color:'#ff9a1f',weight:6}).addTo(routeLayer);
@@ -522,8 +548,8 @@ async function plan(){
   const actName={hike:'Hike',road:'Road bike',trail:'Trail bike'}[act];
   $('#resBadge').innerHTML=ic(icons[trip]);$('#resTitle').textContent=titles[trip];
   $('#resSub').textContent=`${actName} · you asked for ${miles} miles`+(trip==='full'&&place&&Math.abs(km-T)/T>0.05?` · ${km<T?'a bit shorter':'a bit longer'} so you finish in ${place.name}`:'');
-  const P=prefs(),gname={easy:'Easy',mod:'Moderate',hard:'Challenging'};
-  $('#chips').innerHTML=(gr?`<span class="chip ${gr}">${ic('up')}${gname[gr]} · ${Math.round(fpm(res))} ft per mile</span>`:'')+(rural!=null?`<span class="chip ${rural>0.55?'green':''}">${Math.round(rural*100)}% countryside</span>`:'')+(P.diff!=='any'&&gr&&gr!==P.diff?`<span class="chip">Closest to ${gname[P.diff].toLowerCase()} I could find here</span>`:'');
+  const P={diff:d.diff},gname={easy:'Easy',mod:'Moderate',hard:'Challenging'};
+  $('#chips').innerHTML=(gr?`<span class="chip ${gr}">${ic('up')}${gname[gr]} · ${Math.round(fp)} ft per mile</span>`:'')+(rural!=null?`<span class="chip ${rural>0.55?'green':''}">${Math.round(rural*100)}% countryside</span>`:'')+(P.diff!=='any'&&gr&&gr!==P.diff?`<span class="chip">Closest to ${gname[P.diff].toLowerCase()} I could find here</span>`:'');
   const mins=Math.round(hours*60/5)*5,tH=mins>=60?`${Math.floor(mins/60)}<small>h</small>${mins%60?' '+mins%60+'<small>m</small>':''}`:`${mins}<small>min</small>`;
   $('#stats').innerHTML=[['route',`${(km/KM).toFixed(1)}<small>mi</small>`,'Distance'],['up',asc==null?'–':`${Math.round(asc*3.281).toLocaleString()}<small>ft</small>`,'Climbing'],['clock',tH,'Time']].map(s=>`<div class="stat">${ic(s[0])}<b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
   const g=coords.filter((_,i)=>i%Math.max(1,Math.ceil(coords.length/20))===0).slice(1,-1).slice(0,8).map(x=>x[0].toFixed(5)+','+x[1].toFixed(5)).join('|');
@@ -531,12 +557,13 @@ async function plan(){
   try{$('#shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[gpxFile()]}))}catch(e){$('#shareBtn').hidden=true}
   $('#resCard').hidden=false;drawElev();$('#planCard').classList.add('collapsed');$('#psum').setAttribute('aria-expanded','false');
   const off=Math.abs(km-T)/T;
-  status(note+(off>0.12?`This is the closest match I found (${(km/KM).toFixed(1)} mi). Tap "Another route" to try again.`:'Route ready.'));
-  if(off<=0.12&&!note)setTimeout(()=>{if($('#status').textContent==='Route ready.')status('')},3000);
+  setSaved();$('#clrBtn').hidden=false;
+  if(!fresh){status('Saved route opened.');setTimeout(()=>{if($('#status').textContent==='Saved route opened.')status('')},3000)}
+  else status(note+(off>0.12?`This is the closest match I found (${(km/KM).toFixed(1)} mi). Tap "Another route" to try again.`:'Route ready.'));
+  if(fresh&&off<=0.12&&!note)setTimeout(()=>{if($('#status').textContent==='Route ready.')status('')},3000);
   if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   if(trip==='full')gettingHome(end,act);
- }catch(e){status(e.name==='AbortError'?'The routing service took too long. Please try again.':(e.message||'Something went wrong.'),'err')}
- finally{btn.disabled=false;btn.lastChild.textContent='Plan my route';$('#againBtn').disabled=false}}
+}
 
 /* ---------- gpx / share / follow ---------- */
 const fname=n=>n.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';
@@ -553,6 +580,29 @@ function follow(){const b=$('#followBtn');
  followId=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
   if(!youMarker)youMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="you"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map);else youMarker.setLatLng(ll);
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{status('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
+
+/* ---------- clear, reset, saved ---------- */
+function clearAll(){start=null;$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+ if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
+ $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#planCard').classList.remove('collapsed');status('');save();map.setView([54.4,-2.9],6)}
+function resetOpts(){for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
+ $('#country').checked=false;setMiles(10);syncUI();status('Options reset.')}
+const SKEY='milestone-saved';
+const getSaved=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch(e){return[]}};
+function putSaved(a){try{localStorage.setItem(SKEY,JSON.stringify(a));return true}catch(e){status('Couldn’t save: your phone’s storage for this site is full. Delete an old saved route.','err');return false}}
+const ACTN={hike:'Hike',road:'Road bike',trail:'Trail bike'},ACTI={hike:'hike',road:'bike',trail:'mtb'};
+function routeName(d){return d.trip==='round'?'Round route':d.trip==='half'?'Half way & back':d.place?'To '+d.place.name:'One way'}
+function setSaved(){const on=!!(last&&getSaved().some(x=>x.t===last.data.t)),b=$('#saveBtn');b.classList.toggle('on',on);b.lastChild.textContent=on?'Saved':'Save'}
+function toggleSave(){if(!last)return;const a=getSaved(),d=last.data,i=a.findIndex(x=>x.t===d.t);
+ if(i>=0)a.splice(i,1);else{const step=Math.max(1,Math.ceil(d.c.length/1500));a.unshift({...d,c:d.c.filter((_,k)=>k%step===0||k===d.c.length-1),name:routeName(d)})}
+ if(putSaved(a)){setSaved();renderSaved();if(i<0)status('Route saved on this phone.')}}
+function renderSaved(){const a=getSaved();$('#savedSec').hidden=!a.length;
+ $('#savedList').innerHTML=a.map((d,i)=>{const km=d.trip==='half'?d.km*2:d.km,asc=d.asc==null?null:(d.trip==='half'?d.asc*2:d.asc);
+  return`<div class="item saved"><div class="dot">${ic(ACTI[d.act])}</div><div style="flex:1"><b>${esc(d.name||routeName(d))}</b><small>${(km/KM).toFixed(1)} mi${asc!=null?' · '+Math.round(asc*3.281).toLocaleString()+' ft':''} · ${ACTN[d.act]} · from ${esc(d.label||'pinned start')} · ${new Date(d.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</small>
+  <div class="pills"><button type="button" class="pill hot" data-open="${i}">${ic('route')}Open</button><button type="button" class="pill" data-del="${i}">${ic('x')}Delete</button></div></div></div>`}).join('')}
+$('#savedList').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-del]');const a=getSaved();
+ if(o){const d=a[+o.dataset.open];if(!d)return;start=null;setStart(d.start,d.label||'Saved start');render(d,false);if(innerWidth>860)return}
+ if(x){if(x.dataset.sure){a.splice(+x.dataset.del,1);putSaved(a);renderSaved();setSaved()}else{x.dataset.sure='1';x.classList.add('warn');x.lastChild.textContent='Tap again to delete'}}});
 
 /* ---------- events ---------- */
 $('#locBtn').addEventListener('click',()=>{if(!navigator.geolocation)return status('Location isn’t available here.','err');status('Finding you…','busy');
@@ -577,7 +627,7 @@ async function suggest(q){
 async function pick(x){hideSug();sIn.blur();
  try{let p=x;if(x.pc){status('Finding your start…','busy');const j=await getJSON('https://api.postcodes.io/postcodes/'+encodeURIComponent(x.pc.replace(/\s+/g,'')));p={lat:j.result.latitude,lon:j.result.longitude}}
   setStart(p,x.label);map.setView([p.lat,p.lon],13);status('Start set. Choose your options and plan.')}catch(e){status('Couldn’t look up that postcode. Try again.','err')}}
-sIn.addEventListener('input',()=>{start=null;clearTimeout(sugT);const q=sIn.value.trim();if(q.length<2){hideSug();return}sugT=setTimeout(()=>suggest(q),250)});
+sIn.addEventListener('input',()=>{start=null;$('#clrBtn').hidden=!sIn.value;clearTimeout(sugT);const q=sIn.value.trim();if(q.length<2){hideSug();return}sugT=setTimeout(()=>suggest(q),250)});
 sIn.addEventListener('focus',()=>{if(sugItems.length&&sIn.value.trim().length>1&&!start){sug.hidden=false}});
 sug.addEventListener('pointerdown',e=>e.preventDefault());
 sug.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(sugItems[+b.dataset.i])});
@@ -591,9 +641,9 @@ $('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if
 document.querySelectorAll('input[type=radio]').forEach(r=>r.addEventListener('change',syncUI));$('#country').addEventListener('change',()=>{summary();save()});
 $('#psum').addEventListener('click',()=>{const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'})});
 $('#goBtn').addEventListener('click',plan);$('#againBtn').addEventListener('click',plan);
-$('#gpxBtn').addEventListener('click',gpx);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
+$('#gpxBtn').addEventListener('click',gpx);$('#saveBtn').addEventListener('click',toggleSave);$('#clrBtn').addEventListener('click',clearAll);$('#resetBtn').addEventListener('click',resetOpts);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
 {const d=new Date(),h=d.getHours();$('#greet').textContent=`${h<12?'Good morning':h<18?'Good afternoon':'Good evening'} · ${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}`}
-load();syncUI();
+load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;
 }
 </script>
 </body>
