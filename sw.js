@@ -3,7 +3,7 @@
    - Libraries, fonts, icons: cached after first use.
    - Map tiles: cached as you view them (no bulk downloading, per OpenStreetMap's tile policy), capped in size.
    - Routing, search, trains, pubs: always live (they need signal). */
-const VERSION = 'milestone-v1';
+const VERSION = 'milestone-v2';
 const SHELL = VERSION + '-shell';
 const TILES = 'milestone-tiles';
 const MAX_TILES = 1500;
@@ -20,7 +20,7 @@ self.addEventListener('activate', e => {
 });
 
 const isTile = u => /tile\.openstreetmap\.org|tile\.opentopomap\.org|tile-cyclosm\.openstreetmap\.fr/.test(u.hostname);
-const isStatic = u => /cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(u.hostname);
+const isStatic = u => /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(u.hostname);
 
 async function trimTiles() {
   const c = await caches.open(TILES);

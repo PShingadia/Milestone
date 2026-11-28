@@ -207,6 +207,24 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
  .top span{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:2s!important}}
+.aibadge{font:800 11px Inter,sans-serif;letter-spacing:.06em;color:#0c0e10;background:#c6f432;border-radius:999px;padding:3px 8px}
+.aicard{border-color:#c6f43255;background:linear-gradient(160deg,#c6f43212,#c6f43203 60%),var(--card)}
+.aiform textarea,.aiauth input{width:100%;box-sizing:border-box;background:var(--soft);border:1px solid var(--line);border-radius:16px;color:var(--ink);font:16px/1.4 Inter,sans-serif;padding:12px 14px;resize:none}
+.aiauth input{margin-bottom:10px;min-height:48px}
+.airow{display:flex;gap:10px;margin-top:10px;justify-content:flex-end}
+.aisend{min-height:48px;padding:0 22px;border:0;border-radius:14px;background:#c6f432;color:#0c0e10;font:700 18px 'Barlow Condensed',Inter,sans-serif;cursor:pointer}
+.aisend:disabled{opacity:.5}
+.aimic{min-width:56px;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:20px;cursor:pointer}
+.aimic.on{background:#c6f432;color:#0c0e10;border-color:transparent}
+.aiex{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.aiex .pill{cursor:pointer;font-family:Inter,sans-serif}
+.aiout{margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--soft);border:1px solid var(--line);font-size:15px;line-height:1.5}
+.aiout p{margin:0 0 6px}.aiout p:last-child{margin:0}.aiout.err{border-color:#ff5d8f80}
+.aiq{color:var(--mute);font-style:italic}.aires{color:#c6f432;font-weight:600}.aires.err{color:#ff8fb1}
+.aivia{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.viachip{background:#c6f4321f;color:#dfff7a}
+.viachip button{border:0;background:none;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 0 0 4px}
+.aifoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.aifoot:empty{display:none}.aitog{display:flex;align-items:center;gap:6px}
+.linkbtn{border:0;background:none;color:var(--mute);text-decoration:underline;font:12px Inter,sans-serif;cursor:pointer;padding:4px}
 </style>
 </head>
 <body>
@@ -256,6 +274,22 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 </main>
 
 <aside class="side">
+  <section id="aiSec"><p class="seclbl"><span class="aibadge">AI</span>Ask Claude</p>
+  <div class="card aicard">
+    <div id="aiAsk">
+      <form id="aiForm" class="aiform"><textarea id="aiIn" rows="2" placeholder="e.g. 6 mile hike from here with a pub halfway" enterkeyhint="send"></textarea>
+        <div class="airow"><button type="button" class="aimic" id="aiMic" aria-label="Speak your request">🎙</button><button type="submit" class="aisend" id="aiSend">Ask</button></div></form>
+      <div class="aiex"><button type="button" class="pill" data-aiex="Plan a 6 mile hike from my location with a pub halfway">6 mi from here + pub</button><button type="button" class="pill" data-aiex="Make it a bit shorter and flatter">Shorter &amp; flatter</button><button type="button" class="pill" data-aiex="30 mile road ride from Hebden Bridge, one way, train home">30 mi ride, train home</button></div>
+      <div id="aiVia" class="aivia" hidden></div>
+      <div id="aiOut" class="aiout" hidden aria-live="polite"></div>
+      <div class="aifoot"><label class="aitog"><input type="checkbox" id="aiSpeak"> Read answers aloud</label><span id="aiUse"></span></div>
+      <div class="aifoot"><span id="aiWho"></span><button type="button" class="linkbtn" id="aiSignOut" hidden>Sign out</button></div>
+    </div>
+    <form id="aiLogin" class="aiauth"><div id="aiAuth" hidden><p id="aiAuthMsg" class="note" style="margin:0 0 10px"></p>
+      <input id="aiEmail" type="email" placeholder="Email" autocomplete="username"><input id="aiPass" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="airow"><button type="button" class="pill" id="aiCancel">Cancel</button><button type="submit" class="aisend">Sign in</button></div></div></form>
+  </div></section>
+
   <section id="planSec"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p>
   <div class="card" id="planCard">
     <button class="psum" id="psum" type="button" aria-expanded="false"><span id="planSum"></span><span class="edit">Edit</span></button>
@@ -688,6 +722,33 @@ function load(){try{const s=JSON.parse(localStorage.getItem('milestone')||'null'
  if(s.miles)setMiles(s.miles);if(s.start)setStart(s.start,s.label)}catch(e){}}
 function fmtTime(h){const m=Math.round(h*60/5)*5;return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
 
+/* ---------- via: named places to pass through (set by the AI assistant) ---------- */
+let AIVIA=[];
+async function geocodeNear(q,p,T){const r=Math.max(0.08,Math.min(1.2,T/111*0.8));
+ try{const j=await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=gb&bounded=1&viewbox=${(p.lon-r*1.6).toFixed(4)},${(p.lat+r).toFixed(4)},${(p.lon+r*1.6).toFixed(4)},${(p.lat-r).toFixed(4)}&q=`+encodeURIComponent(q));
+  if(j.length)return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){}
+ const nm=q.split(',')[0].trim().replace(/^the\s+/i,'').replace(/[^\w\s'’&-]/g,'').replace(/['’]/g,'.');
+ if(nm.length>2){try{const j=await overpass(`nwr["name"~"${nm}",i](around:${Math.round(Math.min(40000,T*800))},${p.lat},${p.lon});out center 5;`);
+  const e=j.elements.map(pt).filter(x=>x.lat).sort((a,b)=>hav(p,a)-hav(p,b))[0];if(e)return{lat:e.lat,lon:e.lon}}catch(e){}}
+ const g=await geocode(q);if(hav(p,g)>Math.max(30,T*1.2))throw new Error('too far');return g}
+async function resolveVias(T){const out=[];let note='';
+ for(const v of AIVIA){if(v.lat!=null){out.push(v);continue}
+  status(`Finding ${v.name}…`,'busy');
+  try{const g=await geocodeNear(v.query||v.name,start,T);v.lat=g.lat;v.lon=g.lon;out.push(v)}catch(e){note+=`I couldn’t find ${v.name} near your start, so the route doesn’t go there. `}}
+ return{vias:out,note}}
+async function planVia(T,act,trip,vias,brg){
+ const lastV=vias[vias.length-1],b0=brgTo(start,lastV);
+ if(trip==='round'){status(`Planning a loop via ${vias.map(v=>v.name).join(' and ')}…`,'busy');
+  const base=await route([start,...vias,start],act);if(base.km>=T*0.9)return base;
+  const mid={lat:(start.lat+lastV.lat)/2,lon:(start.lon+lastV.lon)/2},r0=Math.max(0.3,(T-base.km)/2.4);
+  return fit((s,o)=>[start,...vias,dest(mid,b0+90+o,r0*s),start],T,act,'Stretching the loop to your distance',false)}
+ if(trip==='half'){const H=T/2;status(`Planning out to ${lastV.name}…`,'busy');
+  const base=await route([start,...vias],act);if(base.km>=H*0.85)return base;
+  return fit((s,o)=>[start,...vias,dest(lastV,b0+o,Math.max(0.3,(H-base.km)/1.3)*s)],H,act,'Finding a turnaround point past '+lastV.name,false)}
+ let res=null;try{res=await planToEnd(T,act,b0,false,val('ret'))}catch(e){}
+ if(res){status(`Routing via ${vias.map(v=>v.name).join(' and ')}…`,'busy');try{const r=await route([start,...vias,res.place],act);return{...r,place:res.place}}catch(e){}}
+ return fit((s,o)=>[start,...vias,dest(lastV,b0+o,Math.max(0.3,(T-hav(start,lastV)*1.3)/1.3)*s)],T,act,'Finding a finish point past '+lastV.name,false)}
+
 /* ---------- main ---------- */
 async function plan(){
  const btn=$('#goBtn');btn.disabled=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
@@ -701,14 +762,16 @@ async function plan(){
   const brg=dir==='any'?Math.random()*360:+dir;
   let res=null,end=null,place=null,note='';
   const fixed=dir!=='any';
-  if(trip==='round'){res=await best((b,q)=>planRound(T,act,b,q),T,brg,fixed);end=start}
+  let vias=[];if(AIVIA.length){const rv=await resolveVias(T);vias=rv.vias;note+=rv.note}
+  if(vias.length){res=await planVia(T,act,trip,vias,brg);if(trip==='round')end=start;else if(trip==='full'&&res.place)place=res.place}
+  else if(trip==='round'){res=await best((b,q)=>planRound(T,act,b,q),T,brg,fixed);end=start}
   else if(trip==='half'){res=await best((b,q)=>planLine(T/2,act,b,'Finding a turnaround point',q),T/2,brg,fixed)}
   else{
    try{res=await planToEnd(T,act,brg,dir==='any',val('ret'))}catch(e){res=null}
    if(res)place=res.place;else note='I couldn’t find a station or village at that distance, so this ends at the best point I found. ';
    if(!res)res=await planLine(T,act,brg,'Finding a finish point')}
   const pl=place?{name:place.name,type:place.type,lat:place.lat,lon:place.lon}:null;
-  let d={c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:wantedStops(),leave:+leaveDate()};
+  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:wantedStops(),leave:+leaveDate()};
   const anyVia=x=>(x.stopRes||[]).some(o=>o.via);
   if(d.stops.length){d=await applyStops(d);
    const eff=x=>x.trip==='half'?x.km*2:x.km;
@@ -732,6 +795,7 @@ function render(d,fresh){
   L.polyline(ll,{color:'#0c0e10',weight:11,opacity:.9}).addTo(routeLayer);
   L.polyline(ll,{color:'#ff9a1f',weight:6}).addTo(routeLayer);
   if(trip!=='round')L.marker([end.lat,end.lon],{icon:pin(trip==='half'?'#3ddbb0':'#ff9a1f',trip==='half'?'↺':'F'),title:'Finish'}).addTo(routeLayer).bindPopup(trip==='half'?'Turn round here':(place?esc(place.name)+(place.type==='station'?' station':''):'Finish'));
+  (d.vias||[]).forEach(v=>L.marker([v.lat,v.lon],{icon:pin('#c6f432','★'),title:v.name}).addTo(routeLayer).bindPopup(esc(v.name)));
   map.fitBounds(L.polyline(ll).getBounds(),{padding:[70,40]});
   renderStops(d);
   const speed={hike:4.8,road:24,trail:14}[act],climb={hike:600,road:1000,trail:700}[act];
@@ -740,7 +804,7 @@ function render(d,fresh){
   const icons={round:'loop',half:'back',full:place?.type==='station'?'train':'flag'};
   const actName={hike:'Hike',road:'Road bike',trail:'Trail bike'}[act];
   $('#resBadge').innerHTML=ic(icons[trip]);$('#resTitle').textContent=titles[trip];
-  $('#resSub').textContent=`${actName} · you asked for ${miles} miles`+(trip==='full'&&place&&Math.abs(km-T)/T>0.05?` · ${km<T?'a bit shorter':'a bit longer'} so you finish in ${place.name}`:'');
+  $('#resSub').textContent=`${actName} · you asked for ${miles} miles`+((d.vias||[]).length?' · via '+d.vias.map(v=>v.name).join(' and '):'')+(trip==='full'&&place&&Math.abs(km-T)/T>0.05?` · ${km<T?'a bit shorter':'a bit longer'} so you finish in ${place.name}`:'');
   const P={diff:d.diff},gname={easy:'Easy',mod:'Moderate',hard:'Challenging'};
   $('#chips').innerHTML=(gr?`<span class="chip ${gr}">${ic('up')}${gname[gr]} · ${Math.round(fp)} ft per mile</span>`:'')+(rural!=null?`<span class="chip ${rural>0.55?'green':''}">${Math.round(rural*100)}% countryside</span>`:'')+(P.diff!=='any'&&gr&&gr!==P.diff?`<span class="chip">Closest to ${gname[P.diff].toLowerCase()} I could find here</span>`:'');
   const mins=Math.round(hours*60/5)*5,tH=mins>=60?`${Math.floor(mins/60)}<small>h</small>${mins%60?' '+mins%60+'<small>m</small>':''}`:`${mins}<small>min</small>`;
@@ -763,7 +827,7 @@ function render(d,fresh){
 const fname=n=>n.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';
 function gpxData(){const name=`Milestone ${(last.km/KM).toFixed(1)} mi ${last.act}`;
  const pts=last.coords.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null?`<ele>${(+c[2]).toFixed(1)}</ele>`:''}</trkpt>`).join('\n');
- return{name,x:`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${(last.data?.stopRes||(last.data?.stop?[last.data.stop]:[])).filter(o=>o.pick).map(o=>`<wpt lat="${o.pick.lat}" lon="${o.pick.lon}"><name>${esc(o.pick.name)}</name></wpt>\n`).join('')}<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`}}
+ return{name,x:`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${(last.data?.vias||[]).map(v=>`<wpt lat="${v.lat}" lon="${v.lon}"><name>${esc(v.name)}</name></wpt>\n`).join('')}${(last.data?.stopRes||(last.data?.stop?[last.data.stop]:[])).filter(o=>o.pick).map(o=>`<wpt lat="${o.pick.lat}" lon="${o.pick.lon}"><name>${esc(o.pick.name)}</name></wpt>\n`).join('')}<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`}}
 function gpxFile(){const{name,x}=gpxData();return new File([x],fname(name),{type:'application/gpx+xml'})}
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function gpx(){if(!last)return;if(standalone&&navigator.canShare){try{if(navigator.canShare({files:[gpxFile()]}))return shareGpx()}catch(e){}}dl()}
@@ -778,7 +842,7 @@ function follow(){const b=$('#followBtn');
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{status('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
 
 /* ---------- clear, reset, saved ---------- */
-function clearAll(){start=null;$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+function clearAll(){start=null;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
  $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#planCard').classList.remove('collapsed');status('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
@@ -841,6 +905,118 @@ $('#goBtn').addEventListener('click',plan);$('#againBtn').addEventListener('clic
 $('#gpxBtn').addEventListener('click',gpx);$('#saveBtn').addEventListener('click',toggleSave);$('#clrBtn').addEventListener('click',clearAll);$('#resetBtn').addEventListener('click',resetOpts);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
 {const d=new Date(),h=d.getHours();$('#greet').textContent=`${h<12?'Good morning':h<18?'Good afternoon':'Good evening'} · ${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}`}
 load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;
+/* ---------- Ask Claude: AI route assistant (Claude via the Supabase "coach" function) ---------- */
+const AI={url:'https://ueugtaozmvxwjhdffkib.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVldWd0YW96bXZ4d2poZGZma2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDEwMzEsImV4cCI6MjExMTM3NzAzMX0.aUukdDhqUoJGmU4dtoZphrQ5N_hLP37dCBpcaB8jQCA',client:null,busy:false,used:null,limit:20,hist:[],speak:true};
+try{const s=JSON.parse(localStorage.getItem('milestone-ai')||'{}');AI.hist=s.hist||[];if(s.speak===false)AI.speak=false;if(s.limit)AI.limit=s.limit}catch(e){}
+function aiSave(){try{localStorage.setItem('milestone-ai',JSON.stringify({hist:AI.hist.slice(-16),speak:AI.speak,limit:AI.limit}))}catch(e){}}
+function loadSupabase(){return new Promise((ok,bad)=>{if(window.supabase)return ok();const s=document.createElement('script');
+ s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';s.onload=()=>ok();s.onerror=()=>bad(new Error('Couldn’t load the sign-in library. Check your signal.'));document.head.appendChild(s)})}
+async function aiClient(){if(AI.client)return AI.client;await loadSupabase();
+ AI.client=window.supabase.createClient(AI.url,AI.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'milestone-auth'}});return AI.client}
+async function aiSession(){const c=await aiClient();const{data}=await c.auth.getSession();return data.session}
+function aiShowAuth(show,msg){$('#aiAuth').hidden=!show;$('#aiAsk').hidden=show;if(msg!=null)$('#aiAuthMsg').textContent=msg}
+async function aiAuthState(){try{const s=await aiSession();$('#aiWho').textContent=s?'Signed in as '+s.user.email:'';$('#aiOut').hidden=!$('#aiOut').innerHTML;aiShowAuth(false);$('#aiSignOut').hidden=!s;return s}catch(e){return null}}
+function aiFmt(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\n+/).filter(Boolean).map(l=>'<p>'+l.replace(/^[-•]\s+/,'• ')+'</p>').join('')}
+function aiUsage(){const u=AI.used!=null?Math.max(0,AI.limit-AI.used)+' of '+AI.limit+' AI requests left today':AI.limit+' AI requests a day';$('#aiUse').textContent=u+' · uses your Claude API credit'}
+function aiOut(html,cls){const o=$('#aiOut');o.hidden=false;o.className='aiout'+(cls?' '+cls:'');o.innerHTML=html}
+function aiState(){const S={act:val('act'),trip:val('trip'),finish:val('ret'),difficulty:val('diff'),direction:{any:'any','0':'N','90':'E','180':'S','270':'W'}[val('dir')],
+  countryside:$('#country').checked,cafe:$('#wantCafe').checked?{on:true,where:val('cafeWhere')}:{on:false},pub:$('#wantPub').checked?{on:true,where:val('pubWhere')}:{on:false},miles:+$('#miles').value,leave:$('#leaveIn').value||'now'};
+ const L=last&&last.data?{title:$('#resTitle').textContent,miles:+(last.km/KM).toFixed(1),climb_ft:last.asc==null?null:Math.round(last.asc*3.281),hours:last.hours?+last.hours.toFixed(1):null,
+  finish:last.data.place?last.data.place.name:null,via:(last.data.vias||[]).map(v=>v.name),stops:(last.data.stopRes||[]).filter(o=>o.pick).map(o=>({kind:o.kind,name:o.pick.name}))}:null;
+ return{settings:S,start:start?{label:$('#startIn').value||'set on map',lat:+start.lat.toFixed(4),lon:+start.lon.toFixed(4)}:null,via:AIVIA.map(v=>v.name),last_route:L,location_available:!!navigator.geolocation}}
+function setRadio(n,v){const el=document.querySelector(`input[name=${n}][value="${v}"]`);if(el)el.checked=true}
+function hereNow(){return new Promise((ok,bad)=>{if(!navigator.geolocation)return bad(new Error('Location isn’t available here.'));
+ navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude}),e=>bad(new Error('Couldn’t get your location: '+e.message)),{enableHighAccuracy:true,timeout:15000})})}
+async function aiApply(p){
+ if(p.activity)setRadio('act',p.activity);if(p.trip)setRadio('trip',p.trip);if(p.finish)setRadio('ret',p.finish);if(p.difficulty)setRadio('diff',p.difficulty);
+ if(p.direction)setRadio('dir',{any:'any',N:'0',E:'90',S:'180',W:'270'}[p.direction]);if(typeof p.countryside==='boolean')$('#country').checked=p.countryside;
+ if(p.cafe){$('#wantCafe').checked=p.cafe.on;if(p.cafe.on)setRadio('cafeWhere',p.cafe.where)}if(p.pub){$('#wantPub').checked=p.pub.on;if(p.pub.on)setRadio('pubWhere',p.pub.where)}
+ if(p.leave)$('#leaveIn').value=p.leave;if(p.miles)setMiles(p.miles);
+ if(p.via){AIVIA=p.via.map(v=>({name:v.name,query:v.query}));aiViaChanged()}
+ syncUI();
+ if(p.start&&p.start.use==='here'){status('Finding you…','busy');const g=await hereNow();setStart(g,'My location');$('#clrBtn').hidden=false}
+ else if(p.start&&p.start.use==='query'){status('Finding your start…','busy');const g=await geocode(p.start.query);setStart(g,g.label);$('#clrBtn').hidden=false}}
+function aiViaChanged(){const box=$('#aiVia');if(!box)return;box.innerHTML=AIVIA.map((v,i)=>`<span class="chip viachip">★ Via ${esc(v.name)}<button type="button" data-unvia="${i}" aria-label="Remove ${esc(v.name)}">×</button></span>`).join('');box.hidden=!AIVIA.length}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-unvia]');if(!b)return;AIVIA.splice(+b.dataset.unvia,1);aiViaChanged()});
+/* lost? guide back onto the route, back to the start, or to the finish, from GPS */
+let helpLayer=null;
+const compass=b=>['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((b%360)+360)%360/45)%8];
+function nearestOn(coords,p){let bi=0,bd=1e9;for(let i=0;i<coords.length;i++){const d=hav(p,{lat:coords[i][0],lon:coords[i][1]});if(d<bd){bd=d;bi=i}}return{i:bi,d:bd}}
+const distTxt=km=>km<1?Math.round(km*1000/10)*10+' metres':(km/KM).toFixed(1)+' miles';
+async function aiHelp(kind){
+ if(!last||!last.coords)return'There’s no route loaded yet, so I can’t guide you. Plan or open a saved route first.';
+ status('Finding where you are…','busy');const me=await hereNow();
+ if(!helpLayer)helpLayer=L.layerGroup().addTo(map);helpLayer.clearLayers();
+ if(youMarker)youMarker.setLatLng([me.lat,me.lon]);else youMarker=L.circleMarker([me.lat,me.lon],{radius:8,color:'#fff',weight:3,fillColor:'#3d8bff',fillOpacity:1}).addTo(map);
+ const act=last.act,speed={hike:4.8,road:24,trail:14}[act],c=last.coords,n=nearestOn(c,me);
+ let target,label;
+ if(kind==='back'){target=last.data.start;label='your start'}
+ else if(kind==='finish'){target=last.end;label=last.data.place?last.data.place.name:'the finish'}
+ else{if(n.d<0.05){const ahead=c[Math.min(c.length-1,n.i+12)],b=brgTo(me,{lat:ahead[0],lon:ahead[1]});status('');
+   return`You’re on the route. Keep heading ${compass(b)}; you’ve done about ${Math.round(n.i/Math.max(1,c.length-1)*100)}% of it.`}
+  const j=Math.min(c.length-1,n.i+Math.max(2,Math.round(c.length*0.01)));target={lat:c[j][0],lon:c[j][1]};label='the route'}
+ let r=null;try{r=await route([me,target],act==='hike'?'hike':act)}catch(e){}
+ const pts=r?r.coords.map(x=>[x[0],x[1]]):[[me.lat,me.lon],[target.lat,target.lon]];
+ L.polyline(pts,{color:'#3d8bff',weight:6,dashArray:'8 10'}).addTo(helpLayer);
+ map.fitBounds(L.polyline(pts.concat([[me.lat,me.lon]])).getBounds(),{padding:[60,40],maxZoom:17});
+ const km=r?r.km:hav(me,target)*1.3,step=pts[Math.min(pts.length-1,4)],b=brgTo(me,{lat:step[0],lon:step[1]}),mins=Math.max(1,Math.round(km/speed*60));status('');
+ return(kind==='rejoin'?`You’re about ${distTxt(n.d)} off the route. `:'')+`Head ${compass(b)} for about ${distTxt(km)}, roughly ${mins} minute${mins===1?'':'s'}, to reach ${label}. I’ve drawn the way on the map in blue.`+(kind==='rejoin'?' Tap Follow me to watch your position.':'')}
+function routeSummary(){if(!last||!last.data)return'';const d=last.data,mi=(last.km/KM).toFixed(1),ft=last.asc==null?null:Math.round(last.asc*3.281);
+ const t=last.hours?fmtTime(last.hours):'';const stops=(d.stopRes||[]).filter(o=>o.pick).map(o=>(o.kind==='pub'?'Pub: ':'Café: ')+o.pick.name);
+ return `${$('#resTitle').textContent}: ${mi} miles`+(ft!=null?`, ${ft.toLocaleString()} ft of climbing`:'')+(t?`, about ${t}`:'')+'.'+((d.vias||[]).length?' Via '+d.vias.map(v=>v.name).join(' and ')+'.':'')+(stops.length?' '+stops.join('. ')+'.':'')}
+async function aiSend(text,spoken){
+ text=(text||'').trim();if(!text||AI.busy)return;
+ let s;try{s=await aiSession()}catch(e){aiOut(aiFmt(e.message),'err');return}
+ if(!s){aiShowAuth(true,'Sign in with your Momentum email and password to use Claude in Milestone. You only need to do this once.');AI.pending={text,spoken};return}
+ AI.busy=true;$('#aiSend').disabled=true;$('#aiIn').value='';if(spoken||AI.speak)unlockVoice();
+ aiOut('<p class="aiq">“'+esc(text)+'”</p><p><span class="spin"></span> Thinking…</p>');
+ try{const c=await aiClient();
+  const r=await c.functions.invoke('coach',{body:{mode:'route',text,summary:aiState(),messages:AI.hist.slice(-12),limit:AI.limit,today:new Date().toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}});
+  let data=r.data;
+  if(r.error){let j={};try{j=await r.error.context.json()}catch(e){}if(r.error.context&&r.error.context.status===404)j.message='Claude isn’t set up in Milestone yet (the “coach” function is missing in Supabase).';
+   if(j.error==='limit')AI.used=AI.limit;throw new Error(j.message||'Claude isn’t reachable right now. Try again shortly.')}
+  AI.used=data.used;aiUsage();AI.hist.push({role:'user',text},{role:'assistant',text:data.text+(data.plan?'\n[settings applied: '+JSON.stringify(data.plan)+']':'')});aiSave();
+  aiOut('<p class="aiq">“'+esc(text)+'”</p>'+aiFmt(data.text));
+  const say=[data.text];
+  if(data.plan&&data.plan.help){const h=await aiHelp(data.plan.help).catch(e=>e.message);$('#aiOut').insertAdjacentHTML('beforeend','<p class="aires">'+esc(h)+'</p>');say.push(h)}
+  else if(data.plan){await aiApply(data.plan);
+   if(data.plan.go!==false){await plan();const sum=routeSummary();
+    if(last&&sum){$('#aiOut').insertAdjacentHTML('beforeend','<p class="aires">'+esc(sum)+'</p>');say.push(sum)}
+    else{const st=$('#status').textContent;if(st){$('#aiOut').insertAdjacentHTML('beforeend','<p class="aires err">'+esc(st)+'</p>');say.push(st)}}}}
+  if(spoken||AI.speak)voiceSay(say.join(' '))}
+ catch(e){aiOut('<p class="aiq">“'+esc(text)+'”</p>'+aiFmt(e.message||'Something went wrong.'),'err');if(spoken||AI.speak)voiceSay(e.message||'')}
+ finally{AI.busy=false;$('#aiSend').disabled=false}}
+$('#aiForm').addEventListener('submit',e=>{e.preventDefault();aiSend($('#aiIn').value,false)});
+$('#aiIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#aiForm').requestSubmit()}});
+$('#aiLogin').addEventListener('submit',async e=>{e.preventDefault();const em=$('#aiEmail').value.trim(),pw=$('#aiPass').value;if(!em||!pw)return;
+ $('#aiAuthMsg').textContent='Signing in…';try{const c=await aiClient();const{error}=await c.auth.signInWithPassword({email:em,password:pw});if(error)throw error;
+  $('#aiPass').value='';aiShowAuth(false,'');await aiAuthState();const p=AI.pending;AI.pending=null;if(p)aiSend(p.text,p.spoken)}
+ catch(err){$('#aiAuthMsg').textContent=/invalid/i.test(err.message||'')?'Email or password not recognised. Use the same details as Momentum.':(err.message||'Couldn’t sign in.')}});
+$('#aiCancel').addEventListener('click',()=>{AI.pending=null;aiShowAuth(false,'')});
+$('#aiSignOut').addEventListener('click',async()=>{try{const c=await aiClient();await c.auth.signOut()}catch(e){}$('#aiWho').textContent='';$('#aiSignOut').hidden=true});
+$('#aiSpeak').checked=AI.speak;$('#aiSpeak').addEventListener('change',()=>{AI.speak=$('#aiSpeak').checked;aiSave();if(!AI.speak)voiceStop()});
+document.querySelectorAll('[data-aiex]').forEach(b=>b.addEventListener('click',()=>{$('#aiIn').value=b.dataset.aiex;$('#aiIn').focus()}));
+
+/* voice: speak a request (iPhone speech recognition) and hear the answer (built-in British voice) */
+const V={rec:null,watch:0,fails:0};
+function voiceOk(){return'speechSynthesis'in window&&typeof SpeechSynthesisUtterance!=='undefined'}
+function unlockVoice(){if(!voiceOk())return;try{if(!speechSynthesis.speaking&&!speechSynthesis.pending){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}}
+function voiceStop(){if(voiceOk())try{speechSynthesis.cancel()}catch(e){}}
+function voiceSay(t){if(!voiceOk()||!t)return;voiceStop();const u=new SpeechSynthesisUtterance(String(t).replace(/\*\*/g,'').replace(/(\d)\s?ft\b/g,'$1 feet').replace(/(\d)\s?mi\b/g,'$1 miles').replace(/(\d+)h (\d+)m\b/g,'$1 hours $2 minutes').replace(/(\d+)h\b/g,'$1 hours').replace(/(\d+) min\b/g,'$1 minutes'));
+ const vs=speechSynthesis.getVoices(),gb=vs.filter(v=>/^en[-_]GB/i.test(v.lang)),v=gb.find(x=>/Daniel|Arthur|Serena|Kate/.test(x.name))||gb[0];if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';try{speechSynthesis.speak(u)}catch(e){}}
+function micStop(){const r=V.rec;V.rec=null;clearTimeout(V.watch);if(r){r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}$('#aiMic').classList.remove('on');$('#aiMic').textContent='🎙'}
+$('#aiMic').addEventListener('click',()=>{
+ if(V.rec){micStop();return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R||V.fails>=2){$('#aiIn').focus();status('Tap the 🎤 on your keyboard to speak, then tap Ask.');return}
+ unlockVoice();voiceStop();const rec=new R();V.rec=rec;let heard='';rec.lang='en-GB';rec.interimResults=true;rec.continuous=false;
+ $('#aiMic').classList.add('on');$('#aiMic').textContent='■';status('Listening… say where and how far.');
+ rec.onresult=ev=>{if(V.rec!==rec)return;heard=Array.from(ev.results).map(r=>r[0].transcript).join('');$('#aiIn').value=heard};
+ rec.onerror=ev=>{if(V.rec!==rec)return;if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){micStop();status('Allow the microphone and Speech Recognition for Safari in iPhone Settings.','err')}};
+ rec.onend=()=>{if(V.rec!==rec)return;micStop();const t=heard.trim();if(t){V.fails=0;status('');aiSend(t,true)}else status('Didn’t catch that. Tap 🎙 to try again.')};
+ V.watch=setTimeout(()=>{if(V.rec!==rec)return;const t=heard.trim();micStop();if(t){aiSend(t,true)}else{V.fails++;status(V.fails>=2?'Voice input isn’t working here: use the 🎤 on your keyboard instead.':'Didn’t catch that. Tap 🎙 to try again.')}},12000);
+ setTimeout(()=>{if(V.rec!==rec)return;try{rec.start()}catch(e){micStop();status('Tap 🎙 to try again.')}},0)});
+aiUsage();aiViaChanged();
 }
 </script>
 </body>
