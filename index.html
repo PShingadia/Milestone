@@ -1248,7 +1248,7 @@ function waRender(){const ov=$('#waOv');if(!ov)return;const g=WA.g;
 async function waW3W(g){WA.w3w='';WA.w3wNear='';WA.w3wMsg='';WA.w3wBusy=true;
  try{if(!AI.url||!AI.key)throw new Error('Not available');const ses=await aiSession();if(!ses)throw new Error('Sign in under Ask Claude to show your 3 words');
   const c=await aiClient(),r=await c.functions.invoke('coach',{body:{mode:'w3w',lat:g.lat,lon:g.lon}});
-  if(r.error){let j={};try{j=await r.error.context.json()}catch(e){}throw new Error(j.error==='w3w_not_configured'?'Not set up yet (needs a what3words key in Supabase)':(j.message||'what3words not reachable'))}
+  if(r.error){let j={};try{j=await r.error.context.json()}catch(e){}throw new Error(j.error==='w3w_not_configured'?'Not set up yet (needs a what3words key in Supabase)':/quota|plan/i.test(j.message||'')?'Open your what3words app: it shows your 3 words straight away':'Open your what3words app for your 3 words')}
   WA.w3w=r.data.words;WA.w3wNear=r.data.nearestPlace||''}catch(e){WA.w3wMsg=e.message}
  WA.w3wBusy=false}
 async function waLocate(){WA.g=null;WA.err='';WA.addr='';WA.pc='';WA.grid='';WA.at='';WA.w3w='';waRender();
