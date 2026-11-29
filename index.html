@@ -224,7 +224,22 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .viachip button{border:0;background:none;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 0 0 4px}
 .aifoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--mute);flex-wrap:wrap}
 .aifoot:empty{display:none}.aitog{display:flex;align-items:center;gap:6px}
-.linkbtn{border:0;background:none;color:var(--mute);text-decoration:underline;font:12px Inter,sans-serif;cursor:pointer;padding:4px}
+.linkbtn{border:0;background:none;color:#c6f432;text-decoration:underline;font:12px Inter,sans-serif;cursor:pointer;padding:4px}
+.donebtn{width:100%;margin-top:10px;min-height:52px;border-radius:16px;border:1.5px solid #3ddbb0;background:#3ddbb01a;color:#7ff0cf;font:700 17px Inter,sans-serif;cursor:pointer}
+.dnov{position:fixed;inset:0;z-index:2000;background:#000a;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.dnov[hidden]{display:none}
+.dnsheet{width:100%;max-width:480px;max-height:90vh;overflow:auto;margin:0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.dnhead{display:flex;justify-content:space-between;align-items:center}.dnhead h3{margin:0;font:800 26px 'Barlow Condensed',Inter,sans-serif}
+.dnx{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:22px;cursor:pointer}
+.dnl{display:block;font:600 12px Inter,sans-serif;color:var(--mute);margin:14px 0 6px;letter-spacing:.02em}
+.dnsheet input[type=number],.dnsheet input[type=date],.dnsheet select{width:100%;box-sizing:border-box;min-height:46px;background:var(--soft);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:16px Inter,sans-serif;padding:0 12px}
+.dnrow{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--ink);font:15px Inter,sans-serif}
+.dnchk{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.donebtn.imp{margin-top:0;border-style:dashed;background:transparent;font-size:16px}
+#doneList:not(:empty){margin-top:14px}
+.dntots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.dntot{background:var(--soft);border-radius:16px;padding:12px}.dntot b{display:block;font:800 26px 'Barlow Condensed',Inter,sans-serif;color:#7ff0cf}.dntot small{color:var(--mute);font-size:12px}
+.okp{background:#3ddbb01f;color:#7ff0cf}
 </style>
 </head>
 <body>
@@ -364,6 +379,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
       <button class="act" id="followBtn"><svg class="ic"><use href="#i-nav"/></svg><span>Follow me</span></button>
       <a class="act" id="gmapsLink" target="_blank" rel="noopener"><svg class="ic"><use href="#i-ext"/></svg>Google</a>
     </div>
+    <button class="donebtn" id="doneBtn" type="button">✓ Done it: log this walk</button>
   </div></section>
 
   <section id="stopSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-cafe"/></svg>Food &amp; drink</p>
@@ -374,6 +390,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 
   <section id="savedSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-save"/></svg>Saved routes</p>
   <div class="card" id="savedList"></div></section>
+
+  <section id="doneSec"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Completed</p>
+  <div class="card"><button class="donebtn imp" id="gpxImpBtn" type="button">⤒ Import a finished walk or ride</button>
+  <p class="note" style="margin:8px 2px 0">Use a GPX file from Komoot (Profile › Completed › Download GPX file), Strava or your watch. Milestone reads the distance, climbing, time and date.</p>
+  <input type="file" id="gpxFile" hidden><div id="doneList"></div></div></section>
 
   <section id="aiSec"><p class="seclbl"><span class="aibadge">AI</span>Ask Claude</p>
   <div class="card aicard">
@@ -1032,6 +1053,137 @@ $('#aiMic').addEventListener('click',()=>{
  V.watch=setTimeout(()=>{if(V.rec!==rec)return;const t=heard.trim();micStop();if(t){aiSend(t,true)}else{V.fails++;status(V.fails>=2?'Voice input isn’t working here: use the 🎤 on your keyboard instead.':'Didn’t catch that. Tap 🎙 to try again.')}},12000);
  setTimeout(()=>{if(V.rec!==rec)return;try{rec.start()}catch(e){micStop();status('Tap 🎙 to try again.')}},0)});
 aiUsage();aiViaChanged();
+/* ---------- Done it: record a finished walk/ride, keep a history, send it to Momentum ---------- */
+const DONEKEY='milestone-done',WKEY='milestone-weight';
+const getDone=()=>{try{return JSON.parse(localStorage.getItem(DONEKEY)||'[]')}catch(e){return[]}};
+const putDone=a=>{a=a.slice(0,500).map((r,i)=>i<40||!r.track?r:Object.assign({},r,{track:undefined}));try{localStorage.setItem(DONEKEY,JSON.stringify(a))}catch(e){}};
+const DONE={kcalAuto:true,kg:null,plan:null,session:null,src:null};
+const ACTWORD={hike:'Walk',road:'Cycle Ride',trail:'Trail Ride'};
+function routeTotals(){const d=last.data,half=d.trip==='half';return{mi:+(((half?d.km*2:d.km))/KM).toFixed(1),ft:last.asc==null?0:Math.round((half?last.asc*2:last.asc)*3.281),h:last.hours||estHours(d)}}
+function burn(act,mi,mins,ft,kg){if(!(mi>0)||!(mins>0)||!(kg>0))return null;const h=mins/60,v=mi/h,g=ft/mi;let met;
+ if(act==='road')met=(v<10?4:v<12?6.8:v<14?8:v<16?10:v<20?12:15.8)+Math.min(2,g/50*0.5);
+ else if(act==='trail')met=(v<6?7:8.5)+Math.min(2.5,g/60*0.5);
+ else met=(v<2?2.8:v<2.5?3:v<3?3.5:v<3.5?4.3:v<4?5:6.3)+Math.min(3,g/100*0.8);
+ return{kcal:Math.round(met*kg*h/5)*5,met,intensity:met<4?'light':met<7?'moderate':'intense'}}
+const dayKeyOf=ds=>['sun','mon','tue','wed','thu','fri','sat'][new Date(ds+'T12:00:00').getDay()];
+const todayISO=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+async function momentumInfo(){ // weight and routine from your Momentum account (if signed in)
+ try{const s=await aiSession();DONE.session=s;if(!s)return;const c=await aiClient();
+  const r=await c.from('docs').select('col,id,data').in('col',['weighins','goals','plan']);if(r.error)throw r.error;
+  const rows=r.data||[],w=rows.filter(x=>x.col==='weighins'&&x.data&&+x.data.weightKg>0).sort((a,b)=>a.id<b.id?1:-1)[0],g=rows.find(x=>x.col==='goals'&&x.id==='current');
+  DONE.kg=w?+w.data.weightKg:(g&&+g.data.currentWeight)||DONE.kg;const p=rows.find(x=>x.col==='plan'&&x.id==='weekly');DONE.plan=p?p.data:null}catch(e){}}
+function doneCalc(){const S=DONE.src,mi=$('#dnWhole').checked?S.mi:+$('#dnMiles').value,mins=(+$('#dnH').value||0)*60+(+$('#dnM').value||0),
+  ft=$('#dnWhole').checked?S.ft:Math.round(S.ft*(mi/(S.mi||1))),kg=+$('#dnKg').value||DONE.kg;
+ const b=burn(S.act,mi,mins,ft,kg),hint=$('#dnHint');
+ if(!b){if(DONE.kcalAuto)$('#dnKcal').value='';hint.textContent='Enter the distance, time and your weight to calculate calories.';return null}
+ if(DONE.kcalAuto)$('#dnKcal').value=b.kcal;
+ const h=DONE.kcalAuto?`Calculated from ${mi} mi, ${ft.toLocaleString()} ft of climbing and ${kg} kg. Or type your watch’s number.`:`Using your number. <button type="button" class="linkbtn" id="dnUseCalc">Use calculated ${b.kcal} kcal</button>`;
+ if(hint.innerHTML!==h)hint.innerHTML=h;return{mi,mins,ft,kg,...b}}
+function doneTypeOptions(date){const sel=$('#dnAs'),act=DONE.src.act,planned=(DONE.plan&&DONE.plan[dayKeyOf(date)])||[],word=ACTWORD[act];
+ const rx=act==='hike'?/walk|hike|ramble/i:/cycl|bike|ride/i,match=planned.filter(n=>rx.test(n));
+ sel.innerHTML=match.map(n=>`<option value="${esc(n)}">Your planned “${esc(n)}”</option>`).join('')+`<option value="${word}">An extra ${word.toLowerCase()}</option>`;
+ $('#dnAsRow').hidden=!DONE.session}
+const hm=m=>m>=60?Math.floor(m/60)+'h'+(m%60?' '+Math.round(m%60)+'m':''):Math.round(m)+' min';
+async function openDone(src){
+ if(!src||!src.kind){if(!last||!last.data)return;const t=routeTotals();src={kind:'route',name:$('#resTitle').textContent,act:last.act,mi:t.mi,ft:t.ft,h:t.h}}
+ DONE.src=src;const g=src.kind==='gpx';
+ let ov=$('#doneOv');if(!ov){ov=document.createElement('div');ov.id='doneOv';ov.className='dnov';document.body.appendChild(ov)}
+ DONE.kcalAuto=true;DONE.kg=+localStorage.getItem(WKEY)||DONE.kg||null;
+ const hh=src.h==null?'':Math.floor(src.h),mm=src.h==null?'':Math.round((src.h%1)*60)%60;
+ ov.innerHTML=`<form class="card dnsheet" id="doneForm"><div class="dnhead"><h3>${g?'Imported':'Well done!'}</h3><button type="button" class="dnx" data-dnclose aria-label="Close">×</button></div>
+  <p class="note" style="margin:0 0 4px">${esc(src.name)} · ${src.mi} mi · ${src.ft.toLocaleString()} ft${g?' · from your GPX file':''}</p>
+  ${g?`<p class="note" style="margin:0 0 8px">${src.h==null?'This file has no times in it (it may be a planned route rather than a recording), so enter the time you took.':src.totalMins&&src.totalMins-src.h*60>=5?`Moving time ${hm(src.h*60)} (${hm(src.totalMins)} including stops). Calories use the moving time.`:`Time taken ${hm(src.h*60)}.`}</p>`
+   :`<p style="margin:0 0 4px"><button type="button" class="linkbtn" id="dnImp" style="padding:4px 0">Recorded it in Komoot or on a watch? Import that GPX instead</button></p>`}
+  ${g?`<label class="dnl">Activity</label><select id="dnAct">${['hike','road','trail'].map(k=>`<option value="${k}"${k===src.act?' selected':''}>${{hike:'Walk / hike',road:'Road ride',trail:'Mountain bike / trail ride'}[k]}</option>`).join('')}</select>`:''}
+  <label class="dnl">When</label><input type="date" id="dnDate" value="${src.date||todayISO()}" max="${todayISO()}">
+  <label class="dnl">Distance</label><div class="dnrow"><label class="dnchk"><input type="radio" name="dnDist" id="dnWhole" checked> The whole ${g?'recording':'route'} (${src.mi} mi)</label></div>
+  <div class="dnrow"><label class="dnchk"><input type="radio" name="dnDist" id="dnPart"> Part of it:</label><input type="number" id="dnMiles" step="0.1" min="0.1" inputmode="decimal" placeholder="miles" style="max-width:110px"></div>
+  <label class="dnl">Time taken${g&&src.h!=null?' (moving)':''}</label><div class="dnrow"><input type="number" id="dnH" min="0" max="24" inputmode="numeric" value="${hh}" style="max-width:80px"> h <input type="number" id="dnM" min="0" max="59" inputmode="numeric" value="${g?mm:Math.round(mm/5)*5%60}" style="max-width:80px"> min</div>
+  <label class="dnl">Your weight (kg)</label><input type="number" id="dnKg" step="0.1" min="30" max="250" inputmode="decimal" value="${DONE.kg||''}" placeholder="e.g. 71">
+  <label class="dnl">Calories burned</label><input type="number" id="dnKcal" min="0" inputmode="numeric"><p class="note" id="dnHint" style="margin:6px 0 0"></p>
+  <div id="dnAsRow" hidden><label class="dnl">In Momentum this counts as</label><select id="dnAs"></select></div>
+  <p class="note" id="dnMom" style="margin:12px 0 0"></p>
+  <button type="submit" class="primary" id="dnSave" style="margin-top:14px">Save</button></form>`;
+ ov.hidden=false;doneTypeOptions($('#dnDate').value);doneCalc();
+ $('#dnMom').textContent='Checking your Momentum account…';await momentumInfo();
+ if(DONE.kg&&!$('#dnKg').value)$('#dnKg').value=DONE.kg;doneTypeOptions($('#dnDate').value);doneCalc();
+ $('#dnMom').innerHTML=DONE.session?'It will be added to Momentum’s Exercise tab and counted towards your week.':'Saved here in Milestone. <b>Sign in in Ask Claude</b> (your Momentum email) to also add it to Momentum.';
+ $('#dnSave').textContent=DONE.session?'Save & add to Momentum':'Save'}
+/* ---- GPX import (Komoot, Strava, Garmin, Apple Watch apps) ---- */
+function parseGpx(text){
+ const x=new DOMParser().parseFromString(text,'application/xml');if(x.getElementsByTagName('parsererror').length)throw new Error('That file isn’t a GPX file Milestone can read.');
+ const tag=(el,n)=>{const c=el.getElementsByTagName(n)[0];return c?c.textContent.trim():''};
+ let nodes=[...x.getElementsByTagName('trkpt')];if(nodes.length<2)nodes=[...x.getElementsByTagName('rtept')];
+ const p=nodes.map(n=>({lat:+n.getAttribute('lat'),lon:+n.getAttribute('lon'),ele:tag(n,'ele')===''?null:+tag(n,'ele'),t:tag(n,'time')?Date.parse(tag(n,'time')):null})).filter(q=>isFinite(q.lat)&&isFinite(q.lon));
+ if(p.length<2)throw new Error('No track found in that file.');
+ let km=0,mov=0,gain=0,ref=null;
+ for(let i=1;i<p.length;i++){const d=hav(p[i-1],p[i]);km+=d;const a=p[i-1].t,b=p[i].t;
+  if(a&&b&&b>a){const dt=(b-a)/1000;if(dt<=600&&d/(dt/3600)>=1)mov+=dt}}
+ for(const q of p){if(q.ele==null||!isFinite(q.ele))continue;if(ref==null){ref=q.ele;continue}if(q.ele>ref+3){gain+=q.ele-ref;ref=q.ele}else if(q.ele<ref-3)ref=q.ele}
+ const t0=p.find(q=>q.t)?.t,t1=[...p].reverse().find(q=>q.t)?.t,timed=t0&&t1&&t1>t0;
+ const mi=km/KM,movH=timed?(mov>0?mov:(t1-t0)/1000)/3600:null,mph=movH?mi/movH:0;
+ const typ=(tag(x,'type')||'').toLowerCase(),nm=tag(x.getElementsByTagName('trk')[0]||x,'name')||tag(x,'name');
+ let act=/mtb|mountain|gravel|trail/.test(typ)?'trail':/bik|cycl|ride|road/.test(typ)?'road':/hik|walk|run|foot/.test(typ)?'hike':mph>=10.5?'road':mph>=5.5?'trail':'hike';
+ const d0=t0?new Date(t0):null,date=d0?d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0')+'-'+String(d0.getDate()).padStart(2,'0'):null;
+ const step=Math.ceil(p.length/300),track=p.filter((q,i)=>i%step===0||i===p.length-1).map(q=>[+q.lat.toFixed(5),+q.lon.toFixed(5)]);
+ return{kind:'gpx',name:nm||(act==='hike'?'Imported walk':'Imported ride'),act,mi:+mi.toFixed(1),ft:Math.round(gain*3.281),h:movH,totalMins:timed?Math.round((t1-t0)/60000):null,date:date&&date<=todayISO()?date:null,start:t0||null,track}}
+let trackLayer=null;
+function showTrack(tr,label){if(!tr||tr.length<2)return;if(!trackLayer)trackLayer=L.layerGroup().addTo(map);trackLayer.clearLayers();
+ L.polyline(tr,{color:'#0c0e10',weight:10,opacity:.85}).addTo(trackLayer);L.polyline(tr,{color:'#3ddbb0',weight:5}).addTo(trackLayer);
+ L.circleMarker(tr[0],{radius:7,color:'#0c0e10',weight:2,fillColor:'#3ddbb0',fillOpacity:1}).addTo(trackLayer).bindTooltip(label||'Start');
+ map.fitBounds(L.polyline(tr).getBounds(),{padding:[50,40]});$('#map').scrollIntoView({behavior:'smooth',block:'start'})}
+$('#gpxImpBtn').addEventListener('click',()=>$('#gpxFile').click());
+$('#gpxFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+ try{if(f.size>25e6)throw new Error('That file is too big to be a single walk or ride.');const src=parseGpx(await f.text());
+  if(src.start&&getDone().some(r=>r.start===src.start)){status('You’ve already logged that one: it’s in Completed.','err');return}
+  showTrack(src.track,src.name);openDone(src)}
+ catch(err){status(err.message||'Couldn’t read that file.','err')}});
+document.addEventListener('input',e=>{if(!e.target.closest('#doneForm'))return;
+ if(e.target.id==='dnKcal'){DONE.kcalAuto=!e.target.value;doneCalc();return}
+ if(e.target.id==='dnMiles'&&e.target.value)$('#dnPart').checked=true;
+ if(e.target.id==='dnDate')doneTypeOptions(e.target.value);doneCalc()});
+document.addEventListener('change',e=>{if(!e.target.closest('#doneForm'))return;
+ if(e.target.id==='dnAct'){DONE.src.act=e.target.value;doneTypeOptions($('#dnDate').value);doneCalc()}else if(e.target.name==='dnDist')doneCalc()});
+document.addEventListener('click',e=>{if(e.target.closest('#dnUseCalc')){DONE.kcalAuto=true;doneCalc();return}
+ if(e.target.closest('#dnImp')){$('#gpxFile').click();return}
+ if(e.target.closest('[data-dnclose]')||e.target.id==='doneOv'){$('#doneOv').hidden=true}});
+async function sendToMomentum(rec){
+ const s=await aiSession();if(!s)throw new Error('Not signed in');const c=await aiClient();
+ const data={date:rec.date,type:rec.as,durationMin:rec.mins,intensity:rec.intensity,caloriesBurned:rec.kcal,
+  notes:`Milestone${rec.src==='gpx'?' (GPX)':''}: ${rec.name} · ${rec.mi} mi · ${rec.ft.toLocaleString()} ft`,loggedAt:new Date().toISOString(),source:'milestone',distanceMi:rec.mi,climbFt:rec.ft};
+ const r=await c.from('docs').upsert([{user_id:s.user.id,col:'exercise',id:rec.id,data,updated_at:new Date().toISOString()}],{onConflict:'user_id,col,id'});
+ if(r.error)throw r.error}
+document.addEventListener('submit',async e=>{if(e.target.id!=='doneForm')return;e.preventDefault();
+ const v=doneCalc();if(!v||!(+$('#dnKcal').value>=0)){status('Fill in the distance and time first.','err');return}
+ if(+$('#dnKg').value)try{localStorage.setItem(WKEY,$('#dnKg').value)}catch(x){}
+ const S=DONE.src,rec={id:'ms-'+Date.now().toString(36),date:$('#dnDate').value||todayISO(),name:S.name,act:S.act,mi:v.mi,ft:v.ft,mins:v.mins,
+  kcal:+$('#dnKcal').value||v.kcal,intensity:v.intensity,as:DONE.session?$('#dnAs').value:ACTWORD[S.act],sent:false,at:Date.now()};
+ if(S.kind==='gpx'){rec.src='gpx';rec.start=S.start;rec.track=S.track}
+ $('#dnSave').disabled=true;$('#dnSave').textContent='Saving…';
+ if(DONE.session){try{await sendToMomentum(rec);rec.sent=true}catch(x){rec.sendError=String(x.message||x)}}
+ const a=getDone();a.unshift(rec);a.sort((x,y)=>x.date===y.date?y.at-x.at:x.date<y.date?1:-1);putDone(a);renderDone();$('#doneOv').hidden=true;
+ const msg=rec.sent?`Logged: ${rec.mi} mi, ${rec.kcal} kcal, added to Momentum.`:DONE.session?'Saved here, but couldn’t reach Momentum. Tap “Send” in Completed to try again.':`Logged: ${rec.mi} mi, ${rec.kcal} kcal.`;
+ status(msg,rec.sent||!DONE.session?'':'err');if(AI.speak)voiceSay(msg);
+ const cs=$('#doneSec');if(cs)cs.scrollIntoView({behavior:'smooth',block:'start'})});
+function renderDone(){const a=getDone(),sec=$('#doneSec');if(!sec)return;if(!a.length){$('#doneList').innerHTML='';return}
+ const now=new Date(),d7=new Date(now-6*864e5).toISOString().slice(0,10),m0=todayISO().slice(0,7);
+ const tot=f=>{const x=a.filter(f);return{n:x.length,mi:x.reduce((s,r)=>s+r.mi,0),ft:x.reduce((s,r)=>s+r.ft,0),kcal:x.reduce((s,r)=>s+r.kcal,0)}};
+ const w=tot(r=>r.date>=d7),m=tot(r=>r.date.slice(0,7)===m0);
+ const box=(l,t)=>`<div class="dntot"><small>${l}</small><b>${t.mi.toFixed(1)} mi</b><small>${t.n} trip${t.n===1?'':'s'} · ${t.ft.toLocaleString()} ft · ${t.kcal.toLocaleString()} kcal</small></div>`;
+ $('#doneList').innerHTML=`<div class="dntots">${box('Last 7 days',w)}${box('This month',m)}</div>`+a.slice(0,30).map((r,i)=>{
+  const t=r.mins>=60?Math.floor(r.mins/60)+'h '+(r.mins%60?r.mins%60+'m':''):r.mins+' min';
+  return`<div class="item"><div class="dot">${ic(ACTI[r.act])}</div><div style="flex:1"><b>${esc(r.name)}</b><small>${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${r.mi} mi · ${r.ft.toLocaleString()} ft · ${t.trim()} · ${r.kcal} kcal${r.src==='gpx'?' · GPX':''}</small>
+   <div class="pills">${r.sent?`<span class="pill okp">✓ In Momentum${r.as&&!/^(Walk|Cycle Ride|Trail Ride)$/.test(r.as)?' as '+esc(r.as):''}</span>`:`<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track?`<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>`:''}<button type="button" class="pill" data-dndel="${i}">${ic('x')}Delete</button></div></div></div>`}).join('')}
+$('#doneBtn').addEventListener('click',openDone);
+document.addEventListener('click',async e=>{const s=e.target.closest('[data-dnsend]'),x=e.target.closest('[data-dndel]'),mp=e.target.closest('[data-dnmap]');if(!s&&!x&&!mp)return;const a=getDone();
+ if(mp){const r=a[+mp.dataset.dnmap];if(r)showTrack(r.track,r.name);return}
+ if(s){const r=a[+s.dataset.dnsend];if(!r)return;s.textContent='Sending…';
+  try{if(!(await aiSession()))throw new Error('Sign in in Ask Claude first (your Momentum email).');if(!r.as)r.as=ACTWORD[r.act];await sendToMomentum(r);r.sent=true;putDone(a);renderDone();status('Added to Momentum.')}
+  catch(err){s.textContent='Send to Momentum';status(err.message||'Couldn’t reach Momentum.','err')}}
+ if(x){if(!x.dataset.sure){x.dataset.sure='1';x.classList.add('warn');x.lastChild.textContent=a[+x.dataset.dndel]&&a[+x.dataset.dndel].sent?'Tap again (also removes it from Momentum)':'Tap again to delete';return}
+  const r=a.splice(+x.dataset.dndel,1)[0];putDone(a);renderDone();
+  if(r&&r.sent)try{const ss=await aiSession();if(ss){const c=await aiClient();await c.from('docs').delete().match({user_id:ss.user.id,col:'exercise',id:r.id})}}catch(err){}}});
+renderDone();
 }
 </script>
 </body>
