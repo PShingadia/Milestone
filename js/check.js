@@ -45,7 +45,7 @@ function wxSummary(j,from,hours){const h=j.hourly,t0=+from,t1=t0+Math.max(1,hour
  const past=h.time.map((t,i)=>[Date.parse(t),h.precipitation[i]]).filter(([ms])=>ms<t0&&ms>=t0-48*3600e3).reduce((s,[,v])=>s+(v||0),0);
  const day=new Date(t0).toISOString().slice(0,10),di=j.daily.time.indexOf(day);
  return{tMin:Math.round(pick(h.temperature_2m,Math.min)),tMax:Math.round(pick(h.temperature_2m,Math.max)),feels:Math.round(pick(h.apparent_temperature,Math.min)),
-  rain:pick(h.precipitation_probability,Math.max),wind:Math.round(pick(h.wind_speed_10m,Math.max)),gust:Math.round(pick(h.wind_gusts_10m,Math.max)),uv:pick(h.uv_index,Math.max),
+  rain:pick(h.precipitation_probability,Math.max),dir:(()=>{let a=0,b=0;idx.forEach(i=>{const r=(h.wind_direction_10m[i]||0)*Math.PI/180,v=h.wind_speed_10m[i]||0;a+=Math.sin(r)*v;b+=Math.cos(r)*v});return a||b?(Math.atan2(a,b)*180/Math.PI+360)%360:null})(),wind:Math.round(pick(h.wind_speed_10m,Math.max)),gust:Math.round(pick(h.wind_gusts_10m,Math.max)),uv:pick(h.uv_index,Math.max),
   wet48:Math.round(past*10)/10,sunset:di>=0?Date.parse(j.daily.sunset[di]):null,sunrise:di>=0?Date.parse(j.daily.sunrise[di]):null}}
 /* ---- the card ---- */
 let CHK_LAYER=null;
@@ -84,7 +84,7 @@ function kitHtml(d,w,hours,from,j){const act=d.act,walk=act==='hike',ck=d.check,
  const mon=new Date(from).getMonth(),winter=mon>=9||mon<=2,wet=w?w.wet48>=5||w.rain>=50:winter,finish=from+hours*3600e3,items=[];
  const add=(icon,text)=>items.push(`<li><span>${icon}</span>${esc(text)}</li>`);
  let wx='';if(w){const when=new Date(from).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'});
-  wx=`<div class="wxline"><b>${w.tMin===w.tMax?w.tMax:w.tMin+'–'+w.tMax}°C</b><span>feels ${w.feels}°C</span><span>${w.rain}% rain</span><span>wind ${w.wind} mph${w.gust>=w.wind+10?' (gusts '+w.gust+')':''}</span>${w.sunset?`<span>sunset ${new Date(w.sunset).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>`:''}</div><p class="note" style="margin:2px 2px 8px">For ${when}, about ${fmtTime(hours)} out${w.wet48>=1?` · ${w.wet48} mm of rain in the last 2 days`:''}</p>`}
+  wx=`<div class="wxline"><b>${w.tMin===w.tMax?w.tMax:w.tMin+'–'+w.tMax}°C</b><span>feels ${w.feels}°C</span><span>${w.rain}% rain</span><span class="wxwind">${w.dir!=null?`<svg class="warrow" viewBox="0 0 24 24" style="transform:rotate(${Math.round(w.dir+180)}deg)" aria-hidden="true"><path d="M12 3v18M5 10l7-7 7 7"/></svg>`:''}wind ${w.wind} mph${w.dir!=null?' from the '+compass8(w.dir):''}${w.gust>=w.wind+10?' (gusts '+w.gust+')':''}</span>${w.sunset?`<span>sunset ${new Date(w.sunset).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>`:''}</div><p class="note" style="margin:2px 2px 8px">For ${when}, about ${fmtTime(hours)} out${w.wet48>=1?` · ${w.wet48} mm of rain in the last 2 days`:''}</p>`}
  else wx='<p class="note" style="margin:2px 2px 8px">Forecast not available right now, so this list uses the time of year.</p>';
  // feet
  if(walk){if(rough>0.25)add('🥾',wet?'Waterproof walking boots: expect mud on the '+Math.round(rough*100)+'% that’s dirt, grass or mud':'Walking boots or trail shoes for the rough sections');
