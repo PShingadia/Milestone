@@ -162,7 +162,7 @@ function btnUi(){const b=$('#goBtn'),nb=$('#newBtn');if(!b)return;
  if(b.dataset.mode!==t)dockShow();b.lastChild.textContent=t;b.className='go'+(cls?' '+cls:'');b.dataset.mode=t;
  const ic0=b.querySelector('use');if(ic0)ic0.setAttribute('href',t==='Let’s go'?'#i-nav':cls==='done'||cls==='teal'?'#i-flag':'#i-route')}
 function newRoute(){NEWMODE=1;const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'});btnUi();statusMsg('Change anything you like, then tap Plan my route. Your current route stays until you do.')}
-function setGo(st){if(!last||!last.data)return;if(st==='going'&&GOSTATE==='logged')return;GOSTATE=st;btnUi();if(st==='going')setTimeout(()=>{try{mapMode(true)}catch(e){}},400)}
+function setGo(st){if(!last||!last.data)return;if(st==='going'&&GOSTATE==='logged')return;GOSTATE=st;btnUi()}
 function goSheet(){if(!last)return;let ov=$('#goOv');if(!ov){ov=document.createElement('div');ov.id='goOv';ov.className='dnov';document.body.appendChild(ov)}
  const share=!$('#shareBtn').hidden,walk=last.act==='hike';
  ov.innerHTML=`<div class="card dnsheet"><div class="dnhead"><h3>Let’s go</h3><button type="button" class="dnx" data-goclose aria-label="Close">×</button></div>
@@ -206,7 +206,7 @@ function follow(){const b=$('#followBtn');
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{statusMsg('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
 
 /* ---------- clear, reset, saved ---------- */
-function clearAll(){start=null;try{mapMode(false)}catch(e){}setTimeout(()=>{try{searchMini()}catch(e){}},0);setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+function clearAll(){start=null;setTimeout(()=>{try{searchMini()}catch(e){}},0);setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
  $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
@@ -256,8 +256,8 @@ sIn.addEventListener('focus',()=>{if(sugItems.length&&sIn.value.trim().length>1&
 sug.addEventListener('pointerdown',e=>e.preventDefault());
 sug.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(sugItems[+b.dataset.i])});
 sIn.addEventListener('blur',()=>setTimeout(()=>{hideSug();searchMini()},150));
-/* once a start is chosen, the search and map tools slide away; the tools button brings them back */
-function searchMini(){const s=$('.search');if(!s)return;const k=start?start.lat+','+start.lon:'';if(k!==searchMini.k){searchMini.k=k;mapTools(!start)}const lab=$('#searchPill');if(lab)lab.textContent=(sIn.value||'Start').split(',')[0]}
+/* once a start is chosen, the search shrinks to a small pill showing the place; tap it to search again */
+function searchMini(){const s=$('.search');if(!s)return;s.classList.toggle('mini',!!start&&document.activeElement!==sIn);const lab=$('#searchPill');if(lab)lab.textContent=(sIn.value||'Start').split(',')[0]}
 document.addEventListener('click',e=>{const p=e.target.closest('#searchPill');if(!p)return;$('.search').classList.remove('mini');sIn.focus();sIn.select()});
 sIn.addEventListener('keydown',e=>{if(e.key==='Escape')hideSug()});
 $('#milesR').addEventListener('input',e=>setMiles(e.target.value));
@@ -271,4 +271,4 @@ $('#psum').addEventListener('click',()=>{const c=$('#planCard');c.classList.remo
 $('#goBtn').addEventListener('click',goClick);$('#newBtn').addEventListener('click',newRoute);$('#againBtn').addEventListener('click',()=>plan({again:true}));$('#startIn').addEventListener('input',()=>btnUi());
 $('#gpxBtn').addEventListener('click',gpx);$('#saveBtn').addEventListener('click',toggleSave);$('#clrBtn').addEventListener('click',clearAll);$('#resetBtn').addEventListener('click',resetOpts);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
 {const d=new Date(),h=d.getHours();$('#greet').textContent=`${h<12?'Good morning':h<18?'Good afternoon':'Good evening'} · ${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}`}
-setRadio('poi','off');load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;
+setRadio('poi','off');$('#wantCafe').checked=false;$('#wantPub').checked=false;load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;

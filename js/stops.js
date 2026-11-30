@@ -60,7 +60,8 @@ async function applyStops(d){
   else{const i=halves.indexOf(w);f=halves.length===2?(i===0?0.4:0.6):0.5;anchor=pointAt(c,f)}
   spots.push({w,anchor,eta:new Date(+leave+H*f*3600e3)})}
  statusMsg(`Looking for ${want.map(w=>'an open '+STOPN[w.kind]+(w.where==='end'?' near the end':' about halfway')).join(' and ')} (within ${d.act==='hike'?'1 mile':'2 miles'})…`,'busy');
- let pool=null;try{pool=(await overpass('('+spots.map(s=>`nwr["amenity"~"^(cafe|pub|bar)$"]["name"](around:${rad},${s.anchor.lat.toFixed(5)},${s.anchor.lon.toFixed(5)});`).join('')+');out center tags;')).elements}catch(e){pool=null}
+ let pool=null;try{const q='('+spots.map(s=>`nwr["amenity"~"^(cafe|pub|bar)$"]["name"](around:${rad},${s.anchor.lat.toFixed(5)},${s.anchor.lon.toFixed(5)});`).join('')+');out center tags;';
+  pool=(await Promise.race([overpassRace(q,12),new Promise((_,no)=>setTimeout(()=>no(new Error('busy')),16000))])).elements}catch(e){pool=null}
  for(const s of spots){const w=s.w;
   if(!pool){out.push({...w,anchor:s.anchor,eta:+s.eta,failed:true,list:[],pick:null});continue}
   const list=await findStops(s.anchor,w.kind,rad,s.eta,pool);out.push({...w,anchor:s.anchor,eta:+s.eta,list:list.slice(0,4),pick:list[0]||null})}

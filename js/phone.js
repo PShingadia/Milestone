@@ -45,7 +45,6 @@ try{new ResizeObserver(topH).observe($('.top'))}catch(e){}if(document.fonts&&doc
  side.addEventListener('touchend',()=>{SHEET.touchAt=Date.now()+900;if(!SHEET.on||mode!=='sheet')return;const g=sheetGeom(),v=(lastY-y0)/Math.max(1,Date.now()-t0);
   const order=['full','mid','peek'];let st=order.reduce((b,k)=>Math.abs(g[k]-SHEET.y)<Math.abs(g[b]-SHEET.y)?k:b,'mid');
   if(v>0.5)st=order[Math.min(2,order.indexOf(SHEET.state)+1)];else if(v<-0.5)st=order[Math.max(0,order.indexOf(SHEET.state)-1)];
-  if(SHEET.state==='peek'&&v>0.4&&last&&last.data){mapMode(true);return}
   sheetTo(st)});
  $('.sheet-grab').addEventListener('click',()=>sheetTo(SHEET.state==='full'?'mid':SHEET.state==='mid'?'full':'mid'));
  side.addEventListener('scroll',()=>{if(!SHEET.on)return;const y=side.scrollTop,user=Date.now()<(SHEET.touchAt||0);if(user&&y>SHEET.lastS+10&&y>80)document.body.classList.add('dock-hide');else if(y<SHEET.lastS-10||y<40)dockShow();
@@ -55,14 +54,5 @@ try{new ResizeObserver(topH).observe($('.top'))}catch(e){}if(document.fonts&&doc
   if(this.closest('.side')){if(SHEET.state!=='full')sheetTo('full');const el=this;return setTimeout(()=>orig.call(el,o),300)}}return orig.call(this,o)};
  const os=window.scrollTo.bind(window);window.scrollTo=function(a,b){if(SHEET.on){sheetTo('mid');return}return os(a,b)};
  const fb=L.Map.prototype.fitBounds;L.Map.prototype.fitBounds=function(b,o){o=Object.assign({},o||{});if(SHEET.on&&SHEET.state!=='full'){const g=sheetGeom(),vis=g.H-g[SHEET.state==='peek'?'peek':'mid'],br=L.point(o.paddingBottomRight||o.padding||[30,30]);o.paddingBottomRight=[br.x,br.y+vis];if(!o.paddingTopLeft)o.paddingTopLeft=o.padding||[30,110];delete o.padding}return fb.call(this,b,o)}}
-/* ---- map only: once a route is planned, the header, panel and button slide away and the whole screen is map.
-   Happens when you pan the map, swipe the panel right down, or start the route; "Show plan" brings it all back. ---- */
-function mapMode(on){if(!SHEET.on)on=false;if(on&&!(last&&last.data))return;const was=document.body.classList.contains('mapmode');if(was===!!on)return;
- document.body.classList.toggle('mapmode',!!on);const b=$('#mapBack');
- if(on){const mi=last.km?(last.km/KM).toFixed(1)+' mi · ':'';b.lastChild.textContent=GOSTATE==='going'?mi+'Log it when you’re back':mi+'Show plan';b.hidden=false;try{mapTools(false)}catch(e){}}
- else{b.hidden=true;sheetTo('peek')}
- setTimeout(()=>{try{map.invalidateSize({pan:false})}catch(e){}},320)}
-$('#mapBack').addEventListener('click',()=>{const going=GOSTATE==='going';mapMode(false);if(going)setTimeout(()=>{try{openDone()}catch(e){}},300)});
-map.on('dragstart',()=>{if(SHEET.on&&last&&last.data&&!document.body.classList.contains('v-act'))mapMode(true)});
 window.__sheet={to:sheetTo,get state(){return SHEET.state}};
 sheetSetup();

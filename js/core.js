@@ -12,26 +12,17 @@ const profOK={};
 
 /* ---------- map ---------- */
 const map=L.map('map',{zoomControl:false}).setView([54.4,-2.9],6);
-const zoomCtl=L.control.zoom({position:'bottomright'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
 const WhereCtl=L.Control.extend({options:{position:'bottomright'},onAdd(){const b=L.DomUtil.create('button','leaflet-bar whereCtl');b.type='button';b.id='whereBtn';b.title='Where am I? (address, postcode, grid reference for 999 or a taxi)';b.setAttribute('aria-label','Where am I?');
  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg>';L.DomEvent.disableClickPropagation(b);return b}});
+new WhereCtl().addTo(map);
 const base={
  'Dark':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'dark-tiles',attribution:'&copy; OpenStreetMap contributors'}),
  'Standard':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),
  'Hills (topo)':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'}),
  'Cycling':L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap | CyclOSM'})};
-base['Dark'].addTo(map);const layersCtl=L.control.layers(base,null,{position:'bottomright'}).addTo(map);
+base['Dark'].addTo(map);L.control.layers(base,null,{position:'bottomright'}).addTo(map);
 const routeLayer=L.layerGroup().addTo(map);
-/* map tools live in one panel that slides away, so the map itself stays clean */
-map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-/* map credits fold into a small ⓘ; tap it to read them (they close again after a few seconds) */
-(()=>{const ac=map.attributionControl.getContainer();let t=null;L.DomEvent.disableClickPropagation(ac);ac.setAttribute('role','button');ac.setAttribute('aria-label','Map credits');ac.tabIndex=0;
- ac.addEventListener('click',e=>{if(!ac.classList.contains('open')){e.preventDefault();ac.classList.add('open');clearTimeout(t);t=setTimeout(()=>ac.classList.remove('open'),6000)}else if(!e.target.closest('a'))ac.classList.remove('open')})})();
-function toTools(el){const r=$('#mRow');if(!r||!el)return;r.insertBefore(el,r.querySelector('.leaflet-control-zoom'))}
-function mapTools(open){const p=$('#mPanel'),b=$('#mToggle');if(!p)return;p.classList.toggle('shut',!open);b.classList.toggle('on',open);b.setAttribute('aria-expanded',String(open));if(!open&&document.activeElement&&p.contains(document.activeElement))document.activeElement.blur()}
-(()=>{const r=$('#mRow');r.appendChild(new WhereCtl().addTo(map).getContainer());const lw=document.createElement('div');lw.className='lwrap';lw.appendChild(layersCtl.getContainer());r.appendChild(lw);r.appendChild(zoomCtl.getContainer())})();
-$('#mToggle').addEventListener('click',()=>mapTools($('#mPanel').classList.contains('shut')));
-map.on('click dragstart',()=>{if(start)mapTools(false)});
 let startMarker=null;
 const pin=(c,inner='')=>L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c};border:3px solid #0c0e10;box-shadow:0 2px 6px #0006;display:grid;place-items:center"><div style="transform:rotate(45deg);color:#111;font:800 13px Inter">${inner}</div></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});
 function setStart(p,label){
