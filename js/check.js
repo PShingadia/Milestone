@@ -37,7 +37,7 @@ const MI=m=>m/1609.344,miTxt=m=>MI(m)<0.1?Math.round(m/10)*10+' metres':MI(m).to
 /* ---- weather from Open-Meteo (free, no key) for the start point and the hours you'd be out ---- */
 const WX={};
 async function weatherFor(p){const k=p.lat.toFixed(2)+','+p.lon.toFixed(2);if(WX[k]&&Date.now()-WX[k].t<20*60e3)return WX[k].j;
- const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,uv_index&daily=sunrise,sunset&wind_speed_unit=mph&timezone=Europe%2FLondon&past_days=2&forecast_days=4`,{},12000);
+ const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,uv_index,weather_code,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=mph&timezone=Europe%2FLondon&past_days=2&forecast_days=4`,{},12000);
  WX[k]={t:Date.now(),j};return j}
 function wxSummary(j,from,hours){const h=j.hourly,t0=+from,t1=t0+Math.max(1,hours)*3600e3,idx=[];
  h.time.forEach((t,i)=>{const ms=Date.parse(t);if(ms>=t0-3600e3&&ms<=t1)idx.push(i)});if(!idx.length)return null;
@@ -116,3 +116,29 @@ function kitHtml(d,w,hours,from){const act=d.act,walk=act==='hike',ck=d.check,t=
  return wx+`<ul class="kit">${items.join('')}</ul>`}
 document.addEventListener('click',e=>{if(e.target.closest('#ckShow')){const b=e.target.closest('#ckShow'),on=!b.classList.contains('on');b.classList.toggle('on',on);b.lastChild.textContent=on?'Hide from the map':'Show these on the map';checkHighlight(on);
  if(on&&CHK_LAYER&&CHK_LAYER.getLayers().length){try{map.fitBounds(L.featureGroup(CHK_LAYER.getLayers()).getBounds(),{padding:[60,60],maxZoom:16})}catch(x){}$('#map').scrollIntoView({behavior:'smooth',block:'start'})}}});
+
+/* ---- Weather card for the chosen start: next 12 hours, the next 4 days, and the driest time to go today ---- */
+const WICON=(c,day)=>c===0?(day?'☀️':'🌙'):c<=2?(day?'🌤':'☁️'):c===3?'☁️':c<=48?'🌫':c<=57?'🌦':c<=67?'🌧':c<=77?'🌨':c<=82?'🌦':c<=86?'🌨':'⛈';
+const WTEXT=c=>c===0?'Clear':c<=2?'Partly cloudy':c===3?'Cloudy':c<=48?'Fog':c<=57?'Drizzle':c<=67?'Rain':c<=77?'Snow':c<=82?'Showers':c<=86?'Snow showers':'Thunderstorms';
+async function renderWeatherCard(){const sec=$('#wxSec');if(!sec)return;if(!start){sec.hidden=true;return}
+ sec.hidden=false;const box=$('#wxCard'),gen=(renderWeatherCard.g=(renderWeatherCard.g||0)+1),place=($('#startIn').value||'your start').split(',')[0];
+ $('#wxPlace').textContent=/my location|pinned/i.test(place)?'Where you start':place;
+ if(!box.innerHTML)box.innerHTML='<div class="status"><span class="spin"></span><span>Getting the forecast…</span></div>';
+ let j;try{j=await weatherFor(start)}catch(e){if(gen===renderWeatherCard.g)box.innerHTML='<p class="note">Forecast not available right now. <button type="button" class="pill" id="wxRetry">Try again</button></p>';return}
+ if(gen!==renderWeatherCard.g)return;const h=j.hourly,now=Date.now(),idx=[];
+ h.time.forEach((t,i)=>{const ms=Date.parse(t);if(ms>=now-3600e3&&idx.length<13)idx.push(i)});
+ const hh=idx.map(i=>`<div class="wxh"><small>${i===idx[0]?'Now':new Date(Date.parse(h.time[i])).toLocaleTimeString('en-GB',{hour:'2-digit'})}</small><span>${WICON(h.weather_code[i],h.is_day[i])}</span><b>${Math.round(h.temperature_2m[i])}°</b><small class="${h.precipitation_probability[i]>=50?'wet':''}">${h.precipitation_probability[i]}%</small></div>`).join('');
+ const D=j.daily,today=new Date().toISOString().slice(0,10),di=D.time.indexOf(today),days=D.time.map((t,i)=>i).filter(i=>D.time[i]>=today).slice(0,4);
+ const dd=days.map(i=>`<div class="wxd"><b>${i===di?'Today':new Date(D.time[i]+'T12:00').toLocaleDateString('en-GB',{weekday:'short'})}</b><span>${WICON(D.weather_code[i],1)}</span><span>${Math.round(D.temperature_2m_max[i])}° <small>${Math.round(D.temperature_2m_min[i])}°</small></span><small>${D.precipitation_probability_max[i]}% rain · ${Math.round(D.wind_speed_10m_max[i])} mph</small></div>`).join('');
+ // driest 3-hour daylight window: rest of today, or tomorrow if today's light has gone
+ const fmt=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+ function driest(dx){if(dx<0||dx>=D.time.length)return null;const sr=Date.parse(D.sunrise[dx]),ss=Date.parse(D.sunset[dx]);let best=null;
+  for(let k=0;k<h.time.length;k++){const t=Date.parse(h.time[k]);if(t<Math.max(now,sr)-1800e3||t+3*3600e3>ss+1800e3)continue;
+   const w=[k,k+1,k+2].filter(x=>x<h.time.length),r=Math.max(...w.map(x=>h.precipitation_probability[x])),tm=w.reduce((s2,x)=>s2+h.temperature_2m[x],0)/w.length,sc=r-tm*0.5;
+   if(!best||sc<best.sc)best={r,sc,t,ss}}return best}
+ let best=driest(di),when='today';if(!best){best=driest(di+1);when='tomorrow'}
+ const cur=idx[0],tip=best?`Driest time ${when}: <b>${fmt(best.t)}–${fmt(best.t+3*3600e3)}</b> (${best.r}% chance of rain). Sunset ${fmt(best.ss)}.`:'';
+ box.innerHTML=`<div class="wxnow"><span class="big">${WICON(h.weather_code[cur],h.is_day[cur])}</span><div><b>${Math.round(h.temperature_2m[cur])}°C</b> ${WTEXT(h.weather_code[cur])}<small>Feels ${Math.round(h.apparent_temperature[cur])}°C · wind ${Math.round(h.wind_speed_10m[cur])} mph, gusts ${Math.round(h.wind_gusts_10m[cur])}${j.hourly.precipitation.slice(0,48).reduce((s,v)=>s+(v||0),0)>=5?' · wet underfoot after recent rain':''}</small></div></div>
+  <div class="wxhours">${hh}</div>${tip?`<p class="wxtip">${tip}</p>`:''}<div class="wxdays">${dd}</div><p class="note" style="margin:8px 2px 0">Forecast by Open-Meteo, updated every 20 minutes.</p>`}
+document.addEventListener('click',e=>{if(e.target.closest('#wxRetry')){$('#wxCard').innerHTML='';renderWeatherCard()}});
+setInterval(()=>{if(start&&document.visibilityState==='visible')renderWeatherCard()},20*60e3);

@@ -206,7 +206,7 @@ function follow(){const b=$('#followBtn');
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{statusMsg('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
 
 /* ---------- clear, reset, saved ---------- */
-function clearAll(){start=null;NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+function clearAll(){start=null;setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
  $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;

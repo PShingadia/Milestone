@@ -311,3 +311,9 @@ body:not(.v-act) #doneSec{display:none}
 #ckShow.on{border-color:#ff4d4f;color:#ff8f8f}
 .wxline{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:14px;color:var(--mute)}.wxline b{font:800 24px 'Barlow Condensed',Inter,sans-serif;color:var(--ink)}
 .kit{list-style:none;margin:0;padding:0;display:grid;gap:6px}.kit li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4;padding:8px 10px;border-radius:12px;background:var(--soft)}.kit li span{flex:none;width:22px;text-align:center}
+/* Weather card */
+.wxnow{display:flex;gap:12px;align-items:center}.wxnow .big{font-size:40px;line-height:1}.wxnow b{font:800 30px 'Barlow Condensed',Inter,sans-serif}.wxnow small{display:block;color:var(--mute);font-size:13px}
+.wxhours{display:flex;gap:6px;overflow-x:auto;margin:12px -4px 0;padding:0 4px 4px;scrollbar-width:none;touch-action:pan-x}.wxhours::-webkit-scrollbar{display:none}
+.wxh{flex:none;width:50px;text-align:center;background:var(--soft);border-radius:12px;padding:8px 0;display:flex;flex-direction:column;gap:2px;font-size:13px}.wxh span{font-size:18px}.wxh small{color:var(--mute);font-size:11px}.wxh small.wet{color:#6cb6ff;font-weight:700}
+.wxtip{margin:10px 2px 0;font-size:13.5px;color:var(--mute)}.wxtip b{color:var(--ink)}
+.wxdays{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.wxd{background:var(--soft);border-radius:12px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:2px;font-size:13px}.wxd span:first-of-type{font-size:20px}.wxd small{color:var(--mute);font-size:11px}
