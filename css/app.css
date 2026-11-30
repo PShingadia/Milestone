@@ -195,7 +195,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.92) saturate(.55)}
 .leaflet-bar a,.leaflet-control-layers{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
 .leaflet-control-layers-toggle{filter:invert(1)}
-.leaflet-control-attribution{background:rgba(12,14,16,.7)!important;color:#8d959c}.leaflet-control-attribution a{color:#ffb85c}
+.leaflet-control-attribution{background:rgba(12,14,16,.55)!important;color:#8d959c;font-size:9.5px!important;line-height:1.4!important;padding:0 5px!important;border-radius:6px 0 0 0}.leaflet-control-attribution a{color:#ffb85c}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--ink)}
 .leaflet-bottom.leaflet-right{margin-bottom:6px}
 .you{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 8px #1a73e840}
@@ -333,8 +333,8 @@ body:not(.v-act) #doneSec{display:none}
 .search.mini .fab{width:42px;height:42px;border-radius:999px}
 
 /* weather extras: radar play button, wind note, sunset pin */
-.radarCtl{display:flex;margin-left:auto!important;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;box-shadow:0 2px 8px #0006;cursor:pointer}
-.radarCtl span{width:16px;text-align:center;color:#6fc3ff;font-size:12px}
+.radarCtl{display:flex;margin-left:auto!important;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 85%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--ink);font:600 12px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px #0005;cursor:pointer}
+.radarCtl svg{width:12px;height:12px;fill:#6fc3ff;flex:none}
 .windnote{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
 .windnote p{margin:0;font-size:14px;line-height:1.4}
 .windnote .pill{margin-top:8px}

@@ -12,7 +12,7 @@ const RADAR={group:L.layerGroup(),frames:[],layers:[],i:0,timer:null,refresh:nul
 const RadarCtl=L.Control.extend({options:{position:'bottomright'},onAdd(){const b=L.DomUtil.create('button','radarCtl');b.type='button';b.setAttribute('aria-label','Play the last 2 hours of rain');
  L.DomEvent.disableClickPropagation(b);b.addEventListener('click',radarToggle);return b}});
 function radarLabel(){const b=RADAR.ctl&&RADAR.ctl.getContainer();if(!b)return;const f=RADAR.frames[RADAR.i],latest=RADAR.i===RADAR.frames.length-1;
- b.innerHTML=`<span>${RADAR.timer?'❚❚':'▶'}</span>Rain ${f?(latest?'now':wxTime(f.time*1000)):'…'}`}
+ b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${RADAR.timer?'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>':'<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>'}</svg>${f?(latest?'Rain now':'Rain '+wxTime(f.time*1000)):'Rain…'}`}
 function radarShow(i){RADAR.layers.forEach((l,k)=>l.setOpacity(k===i?.5:0));RADAR.i=i;radarLabel()}
 async function radarLoad(){
  let j;try{j=await getJSON('https://api.rainviewer.com/public/weather-maps.json',{},10000)}catch(e){statusMsg('Rain radar isn’t available right now.');return}
