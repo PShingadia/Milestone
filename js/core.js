@@ -5,6 +5,11 @@ const $=s=>document.querySelector(s);
 const val=n=>document.querySelector(`input[name=${n}]:checked`).value;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
+/* tidy labelled rows (Phone / Website / Reviews …) used on cards and map popups */
+const kvRows=rows=>{const r=rows.filter(x=>x&&x[1]);return r.length?`<div class="kv">${r.map(([l,v])=>`<div class="kvrow"><span>${l}</span><div>${v}</div></div>`).join('')}</div>`:''};
+const kvA=(href,txt,tel)=>`<a href="${href}"${tel?'':' target="_blank" rel="noopener"'}>${txt}</a>`;
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return 'Website'}};
+const cta=(inner,attrs)=>`<${attrs.startsWith('href')?'a':'button type="button"'} class="cta" ${attrs}>${inner}</${attrs.startsWith('href')?'a':'button'}>`;
 const KM=1.609344,R=6371,rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 let start=null,last=null,followId=null,youMarker=null;

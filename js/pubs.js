@@ -26,11 +26,15 @@ function poiTags(list,trip){list.forEach(p=>p.tag='');
  let b=null;list.forEach(p=>{if(Math.abs(p.frac-0.5)<=0.2&&(!b||Math.abs(p.frac-0.5)<Math.abs(b.frac-0.5)))b=p});if(b)b.tag='≈ halfway';
  list.forEach(p=>{if(!p.tag&&p.frac>=0.85)p.tag=trip==='full'?'near the finish':'near the end'})}
 /* the map card: name, what/where, open badge, the action, then tidy Phone / Website / Reviews rows */
-const webHost=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return 'Website'}};
-function poiPop(p,k,onRoute){const w=webOf(p),row=(l,v)=>`<div class="pprow"><span>${l}</span>${v}</div>`;
+function poiPop(p,k,onRoute){
  return`<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">${p.type==='pub'?'Pub':'Café'}${p.tag?' · '+p.tag:''} · ${onRoute?(p.off<0.03?'on your route':distTxt(p.off)+' off your route'):distTxt(p.off)+' away'}</div>${poiOpenTxt(p,onRoute)}
  <button type="button" class="pb" data-poisel="${k}">${onRoute?'Add to my route':'Take me there'}</button>
- <div class="pprows">${row('Phone',p.phone?`<a href="tel:${telOf(p)}">${esc(p.phone.split(';')[0])}</a>`:`<a href="${findPhone(p)}" target="_blank" rel="noopener">Find number</a>`)}${w?row('Website',`<a href="${esc(w)}" target="_blank" rel="noopener">${esc(webHost(w))}</a>`):''}${row('Reviews',`<a href="${poiGoogle(p)}" target="_blank" rel="noopener">Google reviews &amp; photos</a>`)}</div></div>`}
+ ${kvRows(poiRows(p))}</div>`}
+/* Phone / Website / Reviews (+ extras) for a pub or café */
+function poiRows(p,extra){const w=webOf(p);return[...(extra||[]),
+ ['Phone',p.phone?kvA('tel:'+telOf(p),esc(p.phone.split(';')[0]),1):kvA(findPhone(p),'Find number')],
+ ['Website',w&&kvA(esc(w),esc(hostOf(w)))],
+ ['Reviews',kvA(poiGoogle(p),'Google reviews &amp; photos')]]}
 async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#poiNote');
  if(!poiLayer)poiLayer=L.layerGroup().addTo(map);poiLayer.clearLayers();PX.list=[];$('#poiPick').hidden=true;
  if(mode==='off'){note.textContent=PX.open?'Choose cafés, pubs or both to see them along your route.':'';return}
@@ -70,11 +74,12 @@ document.addEventListener('click',e=>{if(e.target.closest('#poiRetry'))poiRefres
 const telOf=p=>p.phone?esc(p.phone.split(';')[0].replace(/[^\d+]/g,'')):'';
 const webOf=p=>{const w=String(p.web||'').split(';')[0].trim();return w?(/^https?:\/\//i.test(w)?w:'https://'+w):''};
 const findPhone=p=>`https://www.google.com/search?q=${encodeURIComponent(p.name+' '+(p.addr||'')+' phone number')}`;
-function poiContact(p,cls){const c=cls||'pill';return(p.phone?`<a class="${c} hot" href="tel:${telOf(p)}">${ic('phone')}Call ${esc(p.phone.split(';')[0])}</a>`:`<a class="${c}" href="${findPhone(p)}" target="_blank" rel="noopener">${ic('phone')}Find phone number</a>`)+(webOf(p)?`<a class="${c}" href="${esc(webOf(p))}" target="_blank" rel="noopener">${ic('ext')}Website / book</a>`:'')}
 function poiShow(k){const p=PX.list[+k];if(!p)return;const on=PX.onRoute;$('#poiSel').value=String(k);
  const mode=(last&&last.act)==='hike'||!last?'walking':'bicycling',extra=on?Math.max(0.05,p.off*2.4):0;
- $('#poiInfo').innerHTML=`<div class="poicard"><b>${p.type==='pub'?'🍺':'☕'} ${esc(p.name)}</b>${p.tag?`<span class="badge2 unknown">${p.tag}</span>`:''}<small>${on?(p.off<0.03?'Right on your route':distTxt(p.off)+' off your route, so about '+distTxt(extra)+' extra there and back'):distTxt(p.off)+' from you'}${p.addr?' · '+esc(p.addr):''}</small>${poiOpenTxt(p,on)}${p.hours?`<span class="hours">Hours: ${esc(p.hours)}</span>`:''}${p.kitchen?`<span class="hours">Food: ${esc(p.kitchen)}</span>`:p.food?'<span class="hours">Serves food</span>':''}
-  <div class="pills"><button type="button" class="pill hot" data-poigo="${k}">${ic('route')}${on?'Add to my route':'Take me there'}</button><a class="pill" href="${poiGoogle(p)}" target="_blank" rel="noopener">${ic('ext')}Reviews</a><a class="pill" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}" target="_blank" rel="noopener">${ic('nav')}Directions</a></div><div class="pills" style="margin-top:6px">${poiContact(p)}</div><p class="note" style="margin:6px 0 0">Ring ahead to book a table, especially at weekends or with a group.</p></div>`;
+ $('#poiInfo').innerHTML=`<div class="poicard"><b>${esc(p.name)}</b><small>${p.type==='pub'?'Pub':'Café'}${p.tag?' · '+p.tag:''} · ${on?(p.off<0.03?'right on your route':distTxt(p.off)+' off your route (about '+distTxt(extra)+' extra there and back)'):distTxt(p.off)+' from you'}</small>${poiOpenTxt(p,on)}
+  ${cta(ic('route')+(on?'Add to my route':'Take me there'),`data-poigo="${k}"`)}
+  ${kvRows(poiRows(p,[['Address',p.addr&&esc(p.addr)],['Hours',p.hours&&esc(p.hours)],['Food',p.kitchen?esc(p.kitchen):p.food?'Serves food':''],['Directions',kvA(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}`,'Google Maps')]]))}
+  <p class="note" style="margin:10px 0 0">Ring ahead to book a table, especially at weekends or with a group.</p></div>`;
  try{map.setView([p.lat,p.lon],Math.max(map.getZoom(),15))}catch(e){}}
 async function poiAdd(k){const p=PX.list[+k];if(!p)return;
  if(!PX.onRoute||!last||!last.data){NEAR.me=NEAR.me||await hereNow();NEAR.act=NEAR.act||val('act');return nearGo(p)}
@@ -98,7 +103,7 @@ window.addEventListener('unhandledrejection',e=>{try{const m=e.reason&&e.reason.
 
 function poiAddedUi(){const box=$('#poiAdded');if(!box)return;const d=last&&last.data,added=d&&d.preStops?(d.vias||[]).filter(v=>v.poi):[];
  if(!added.length){box.hidden=true;box.innerHTML='';poiSectionUi();return}
- box.hidden=false;box.innerHTML=`<div class="poiadded"><b>On your route:</b> ${added.map(v=>'★ '+esc(v.name)).join(', ')}${added.map(v=>`<div class="pills" style="margin-top:8px">${poiContact(v)}</div>`).join('')}<div class="pills" style="margin-top:8px"><button type="button" class="pill" data-poiclear>${ic('route')}Remove and choose again</button></div></div>`;poiSectionUi()}
+ box.hidden=false;box.innerHTML=`<div class="poiadded"><p class="lbl" style="margin:0 0 4px">On your route</p>${added.map(v=>`<b>★ ${esc(v.name)}</b>${kvRows(poiRows(v))}`).join('')}<button type="button" class="cta ghost" data-poiclear>${ic('route')}Remove and choose again</button></div>`;poiSectionUi()}
 function poiClear(){const d=last&&last.data;if(!d||!d.preStops)return;const b=d.preStops,nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,check:b.check||d.check,t:Date.now()};delete nd.preStops;
  render(nd,false,true);poiAddedUi();setRadio('poi',PX.lastMode||'both');poiSectionUi();poiRefresh();statusMsg('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-poiclear]'))poiClear()});

@@ -20,10 +20,11 @@ function gettingHome(end,act){
    <div class="arrow">${ic('train')}</div>
    <div><small>To</small><b>${esc(homeName)}</b><span>${home?esc(home.crs)+' · '+(home.d/KM).toFixed(1)+' mi from your start':'Nearest to your start'}</span></div></div>
    ${home&&home.crs!==s.crs?'<div class="live" id="liveDeps"></div>':''}
-   <div class="pills"><a class="pill hot" href="${tl}" target="_blank" rel="noopener">${ic('ticket')}Trainline</a><a class="pill" href="${nr}" target="_blank" rel="noopener">National Rail</a><a class="pill" href="${transit(s)}" target="_blank" rel="noopener">Full route home</a></div></div>
+   ${cta(ic('ticket')+'Tickets on Trainline',`href="${tl}" target="_blank" rel="noopener"`)}
+   ${kvRows([['Times',kvA(nr,'National Rail')],['Journey',kvA(transit(s),'Google Maps (train &amp; bus)')]])}</div>
    ${ends.length>1?'<p class="lbl" style="margin-top:16px">Other stations near the finish</p>':''}`;
-  return`<div class="item"><div class="dot">${ic('train')}</div><div><b>${esc(s.name)} → ${esc(homeName)}</b><small>${where}</small>
-  <div class="pills"><a class="pill" href="${tl}" target="_blank" rel="noopener">${ic('ticket')}Trainline</a><a class="pill" href="${nr}" target="_blank" rel="noopener">National Rail</a></div></div></div>`}).join('');
+  return`<div class="item"><div class="dot">${ic('train')}</div><div style="flex:1;min-width:0"><b>${esc(s.name)} → ${esc(homeName)}</b><small>${where}</small>
+  ${kvRows([['Tickets',kvA(tl,'Trainline')],['Times',kvA(nr,'National Rail')]])}</div></div>`}).join('');
  box.innerHTML=` <section><p class="lbl">${ic('train')}Train home</p>${home?'':'<p class="note" style="margin:-4px 0 12px">No station within 6 miles of your start, so use Full route home for buses.</p>'}${stHtml||'<p class="note">No stations found.</p>'}
  ${act!=='hike'?'<p class="note">Bikes on trains: many operators need a free bike reservation, and space is limited at busy times. Book ahead where you can.</p>':''}</section>
  <section id="taxiSec"></section>`;
@@ -87,10 +88,10 @@ async function loadTaxis(end){
  if(r2.status==='fulfilled')taxis=r2.value.elements.map(pt).filter(e=>e.lat&&(e.tags.name||e.tags.phone||e.tags['contact:phone'])).map(e=>({...e,d:hav(end,e),ph:e.tags.phone||e.tags['contact:phone']})).sort((a,b)=>(!!b.ph-!!a.ph)||a.d-b.d).slice(0,5);
  else failed=true;
  const fare=3+1.45*roadKm,lo=Math.max(5,Math.round(fare*0.85/5)*5),hi=Math.max(lo+5,Math.round(fare*1.2/5)*5);
- const list=taxis.length?taxis.map(t=>`<div class="item"><div class="dot">${ic('taxi')}</div><div><b>${esc(t.tags.name||'Taxi rank')}</b><small>${(t.d/KM).toFixed(1)} miles away${t.tags.amenity==='taxi'?' · taxi rank':''}</small>${t.ph?`<div class="pills"><a class="pill hot" href="tel:${esc(t.ph.replace(/[^\d+]/g,''))}">${ic('phone')}${esc(t.ph)}</a></div>`:''}</div></div>`).join('')
+ const list=taxis.length?taxis.map(t=>`<div class="item"><div class="dot">${ic('taxi')}</div><div><b>${esc(t.tags.name||'Taxi rank')}</b><small>${(t.d/KM).toFixed(1)} miles away${t.tags.amenity==='taxi'?' · taxi rank':''}</small>${t.ph?kvRows([['Phone',kvA('tel:'+esc(t.ph.replace(/[^\d+]/g,'')),esc(t.ph),1)]]):''}</div></div>`).join('')
   :failed?`<div class="item"><div class="dot">${ic('taxi')}</div><div><b>Local taxi firms didn’t load</b><small>The map data service is busy. Use Find taxis nearby above, or retry.</small><div class="pills"><button class="pill hot" type="button" id="taxiRetry">${ic('shuffle')}Retry</button></div></div></div>`
   :`<p class="note">No local taxi firms with phone numbers are on the map here. Use Find taxis nearby.</p>`;
- sec2.innerHTML=`<p class="lbl">${ic('taxi')}Taxi</p><div class="item"><div class="dot">${ic('taxi')}</div><div><span class="fare">£${lo}–£${hi}</span><small style="display:block">About ${(roadKm/KM).toFixed(0)} miles by road back to your start. Rough guide only.</small><div class="pills"><a class="pill" href="https://www.google.com/maps/search/taxi/@${end.lat},${end.lon},13z" target="_blank" rel="noopener">${ic('search')}Find taxis nearby</a><a class="pill" href="https://www.google.com/maps/dir/?api=1&origin=${end.lat},${end.lon}&destination=${st.lat},${st.lon}&travelmode=driving" target="_blank" rel="noopener">Drive time</a></div></div></div>
+ sec2.innerHTML=`<p class="lbl">${ic('taxi')}Taxi</p><div class="item"><div class="dot">${ic('taxi')}</div><div style="flex:1;min-width:0"><span class="fare">£${lo}–£${hi}</span><small style="display:block">About ${(roadKm/KM).toFixed(0)} miles by road back to your start. Rough guide only.</small>${kvRows([['Find taxis',kvA(`https://www.google.com/maps/search/taxi/@${end.lat},${end.lon},13z`,'Google Maps nearby')],['Drive time',kvA(`https://www.google.com/maps/dir/?api=1&origin=${end.lat},${end.lon}&destination=${st.lat},${st.lon}&travelmode=driving`,'Google Maps')]])}</div></div>
  <div style="margin-top:8px">${list}</div>`;
  const rb=$('#taxiRetry');if(rb)rb.addEventListener('click',()=>loadTaxis(end))}
 

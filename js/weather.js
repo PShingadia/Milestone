@@ -72,4 +72,4 @@ function sunsetMark(w,from,hours){if(!w||!w.sunset||!last||!last.coords)return;
  const latest=Math.floor((w.sunset-hours*3600e3)/300e3)*300e3,left=(tot-goal)/KM;
  const icon=L.divIcon({className:'',html:'<div class="sunpin">🌅</div>',iconSize:[30,30],iconAnchor:[15,15]});
  L.marker(p,{icon,title:'Sunset',zIndexOffset:-100}).addTo(routeLayer)
-  .bindPopup(`<b>Sunset ${wxTime(w.sunset)}</b><br>You’d be about here, ${left.toFixed(1)} mi from the end.`+(latest>Date.now()+5*60e3?`<br>Set off by ${wxTime(latest)} to finish in daylight.`:''))}
+  .bindPopup(`<div class="poipop"><b>Sunset ${wxTime(w.sunset)}</b><div class="ppsub">You’d be about here, ${left.toFixed(1)} mi from the end.</div>`+(latest>Date.now()+5*60e3?kvRows([['Set off by',`<b>${wxTime(latest)}</b> to finish in daylight`]]):'')+'</div>')}

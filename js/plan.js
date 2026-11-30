@@ -99,12 +99,12 @@ function render(d,fresh,keep){
   const ll=c.map(x=>[x[0],x[1]]);
   L.polyline(ll,{color:'#0c0e10',weight:11,opacity:.9}).addTo(routeLayer);
   L.polyline(ll,{color:'#ff9a1f',weight:6}).addTo(routeLayer);
-  if(trip!=='round')L.marker([end.lat,end.lon],{icon:pin(trip==='half'?'#3ddbb0':'#ff9a1f',trip==='half'?'↺':'F'),title:'Finish'}).addTo(routeLayer).bindPopup(trip==='half'?'Turn round here':(place?esc(place.name)+(place.type==='station'?' station':''):'Finish'));
-  (d.vias||[]).forEach(v=>L.marker([v.lat,v.lon],{icon:pin('#c6f432','★'),title:v.name}).addTo(routeLayer).bindPopup(esc(v.name)));
+  if(trip!=='round')L.marker([end.lat,end.lon],{icon:pin(trip==='half'?'#3ddbb0':'#ff9a1f',trip==='half'?'↺':'F'),title:'Finish'}).addTo(routeLayer).bindPopup(`<div class="poipop"><b>${trip==='half'?'Turn round here':(place?esc(place.name)+(place.type==='station'?' station':''):'Finish')}</b><div class="ppsub">${trip==='half'?'Halfway point · head back the same way':'End of your route'}</div></div>`);
+  (d.vias||[]).forEach(v=>L.marker([v.lat,v.lon],{icon:pin('#c6f432','★'),title:v.name}).addTo(routeLayer).bindPopup(`<div class="poipop"><b>★ ${esc(v.name)}</b><div class="ppsub">A stop on your route</div></div>`));
   const s0={lat:c[0][0],lon:c[0][1]},dirUrl=`https://www.google.com/maps/dir/?api=1&destination=${s0.lat.toFixed(6)},${s0.lon.toFixed(6)}`;
   $('#toStartBtn').href=dirUrl;
   $('#toStartSub').textContent=(d.label&&!/^(my|your) location|^current/i.test(d.label)?'Start: '+d.label.split(',')[0]+' (pink S on the map) · ':'The pink S on the map · ')+'opens Google Maps from where you are';
-  if(startMarker)startMarker.bindPopup(`<b>Start</b><br><a href="${dirUrl}" target="_blank" rel="noopener">Directions here in Google Maps</a>`);
+  if(startMarker)startMarker.bindPopup(`<div class="poipop"><b>Start</b>${d.label?`<div class="ppsub">${esc(d.label.split(',')[0])}</div>`:''}${cta(ic('nav')+'Directions here',`href="${dirUrl}" target="_blank" rel="noopener"`)}</div>`);
   map.fitBounds(L.polyline(ll.concat([[s0.lat,s0.lon]])).getBounds(),{paddingTopLeft:[40,110],paddingBottomRight:[40,40]});
   renderStops(d);
   const speed={hike:4.8,road:24,trail:14}[act],climb={hike:600,road:1000,trail:700}[act];

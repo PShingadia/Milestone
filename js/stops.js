@@ -76,22 +76,24 @@ function renderStops(d){const res=d.stopRes||(d.stop?[d.stop]:null),sec=$('#stop
  const mode=d.act==='hike'?'walking':'bicycling';
  const grp=s=>{const where=s.where==='end'?(d.trip==='full'?'near the finish':'back near your start'):(d.trip==='half'?'at the turnaround':'about halfway');
   const eta=s.eta?hhmm(new Date(s.eta)):'';const label=(s.kind==='pub'?'Pub':'Café')+' '+where;
-  const pop=(p,top)=>{const o=p.open||{st:'unknown'};return`<b>${esc(p.name)}</b><br>${top?'Best pick · ':''}${s.kind==='pub'?'Pub':'Café'} ${where}<br>${o.st==='open'?'Open when you arrive':o.st==='closed'?'Closed when you arrive':'Opening hours not listed'}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}" target="_blank" rel="noopener">Directions</a>`};
+  const dirU=p=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}`;
+  const pop=(p,top)=>{const o=p.open||{st:'unknown'};return`<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">${top?'Best pick · ':''}${s.kind==='pub'?'Pub':'Café'} ${where}</div><span class="badge2 ${o.st}">${o.st==='open'?'Open when you arrive':o.st==='closed'?'Closed when you arrive':'Opening hours not listed'}</span>${cta(ic('nav')+'Directions',`href="${dirU(p)}" target="_blank" rel="noopener"`)}${kvRows(poiRows({...p,type:s.kind}))}</div>`};
   if(s.pick)L.marker([s.pick.lat,s.pick.lon],{icon:pin('#3ddbb0',s.kind==='pub'?'P':'C'),title:s.pick.name,zIndexOffset:500}).addTo(routeLayer).bindPopup(pop(s.pick,true));
   if(!(last&&last.data&&last.data.preStops))(s.list||[]).forEach(p=>{if(s.pick&&p.name===s.pick.name&&p.lat===s.pick.lat)return;const cl=p.open&&p.open.st==='closed';
    L.marker([p.lat,p.lon],{icon:L.divIcon({className:'altpin',html:`<span class="${cl?'cl':s.kind}">${s.kind==='pub'?'P':'C'}</span>`,iconSize:[24,24],iconAnchor:[12,12]}),title:p.name}).addTo(routeLayer).bindPopup(pop(p,false))});
-  const head=`<p class="lbl">${ic(s.kind==='pub'?'pub':'cafe')}${label}${eta?` · you’d arrive ~${eta}`:''}</p>`;
+  const head=`<p class="lbl" style="margin-bottom:4px">${ic(s.kind==='pub'?'pub':'cafe')}${label}</p>${eta?`<p class="note" style="margin:0 0 10px">You’d arrive around ${eta}.</p>`:''}`;
   if(s.failed)return`<div class="stopgrp">${head}<div class="item"><div class="dot">${ic('cafe')}</div><div><b>Couldn’t load ${STOPN[s.kind]}s</b><small>The map data service didn’t respond.</small><div class="pills"><button type="button" class="pill hot" data-retry="1">${ic('shuffle')}Retry</button></div></div></div></div>`;
   if(!s.pick)return`<div class="stopgrp">${head}<p class="note" style="margin:0">No ${STOPN[s.kind]} found ${where}. Try “At the end”, or tap Another route.</p></div>`;
   const item=(p,i)=>{const o=p.open||{st:'unknown'},k=p.kopen;
    const ob=o.st==='open'?`<span class="badge2 open">Open at ~${eta}${o.txt?' · '+esc(o.txt):''}</span>`:o.st==='closed'?`<span class="badge2 closed">Closed at ~${eta}${o.txt?' · '+esc(o.txt):''}</span>`:`<span class="badge2 unknown">Opening hours not listed</span>`;
-   const food=p.kitchen?`<span class="hours">Food served: ${esc(p.kitchen)}${k&&k.st!=='unknown'?(k.st==='open'?' · serving when you arrive':' · not serving at ~'+eta):''}</span>`:p.food?`<span class="hours">Serves food · times not listed</span>`:(p.type==='pub'?'<span class="hours">Food not listed</span>':'');
+   const food=p.kitchen?`${esc(p.kitchen)}${k&&k.st!=='unknown'?(k.st==='open'?' · serving when you arrive':' · not serving at ~'+eta):''}`:p.food?'Serves food · times not listed':'';
    return`<div class="item${i===0?' first':''}"><div class="dot">${ic(p.type==='pub'?'pub':'cafe')}</div><div style="flex:1"><b>${esc(p.name)}</b>
-   <small>${i===0&&s.via?'On your route':(p.d/KM).toFixed(1)+' mi from '+(s.where==='end'?'the end':'the halfway point')}${p.addr?' · '+esc(p.addr):''}</small>
-   ${ob}${p.hours?`<span class="hours">Hours: ${esc(p.hours)}</span>`:''}${food}
+   <small>${i===0&&s.via?'On your route':(p.d/KM).toFixed(1)+' mi from '+(s.where==='end'?'the end':'the halfway point')}</small>
+   ${ob}
    ${p.facts&&p.facts.length?`<div class="facts">${p.facts.map(f=>`<span>${esc(f)}</span>`).join('')}</div>`:''}
    ${p.desc?`<p class="desc">${esc(p.desc)}</p>`:''}
-   <div class="pills"><a class="pill${i===0?' hot':''}" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}" target="_blank" rel="noopener">${ic('nav')}Directions</a>${p.phone?`<a class="pill" href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${ic('phone')}Call</a>`:''}${/^https?:\/\//.test(p.web)?`<a class="pill" href="${esc(p.web)}" target="_blank" rel="noopener">Website</a>`:''}<a class="pill" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name+' '+(p.addr||''))}" target="_blank" rel="noopener">Reviews</a></div></div></div>`};
+   ${cta(ic('nav')+'Directions',`href="${dirU(p)}" target="_blank" rel="noopener"`)}
+   ${kvRows(poiRows({...p,type:s.kind},[['Address',p.addr&&esc(p.addr)],['Hours',p.hours&&esc(p.hours)],['Food',food]]))}</div></div>`};
   const allClosed=s.list.length&&s.list.every(p=>p.open&&p.open.st==='closed');
   return`<div class="stopgrp">${head}${s.via?`<p class="note" style="margin:0 0 10px">Your route now goes past <b style="color:var(--ink)">${esc(s.pick.name)}</b>.</p>`:''}${allClosed?`<p class="note" style="margin:0 0 10px;color:#ff8fb1">Everything nearby looks closed around ~${eta}. Try a different setting-off time.</p>`:''}${s.list.map(item).join('')}</div>`};
  box.innerHTML=res.map(grp).join('')+`<p class="note">The best pick is the large pin on the map; the other options are the small circles: <span class=\"lg cafe\"></span>blue for cafés, <span class=\"lg pub\"></span>purple for pubs, grey if closed when you’d arrive. Tap any of them for details.</p><p class="note">Opening and food times come from OpenStreetMap and may be out of date, so call ahead if it matters.</p>`;
