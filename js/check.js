@@ -37,7 +37,7 @@ const MI=m=>m/1609.344,miTxt=m=>MI(m)<0.1?Math.round(m/10)*10+' metres':MI(m).to
 /* ---- weather from Open-Meteo (free, no key) for the start point and the hours you'd be out ---- */
 const WX={};
 async function weatherFor(p){const k=p.lat.toFixed(2)+','+p.lon.toFixed(2);if(WX[k]&&Date.now()-WX[k].t<20*60e3)return WX[k].j;
- const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,uv_index,weather_code,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=mph&timezone=Europe%2FLondon&past_days=2&forecast_days=4`,{},12000);
+ const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,weather_code,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=mph&timezone=Europe%2FLondon&past_days=2&forecast_days=4`,{},12000);
  WX[k]={t:Date.now(),j};return j}
 function wxSummary(j,from,hours){const h=j.hourly,t0=+from,t1=t0+Math.max(1,hours)*3600e3,idx=[];
  h.time.forEach((t,i)=>{const ms=Date.parse(t);if(ms>=t0-3600e3&&ms<=t1)idx.push(i)});if(!idx.length)return null;
@@ -45,7 +45,7 @@ function wxSummary(j,from,hours){const h=j.hourly,t0=+from,t1=t0+Math.max(1,hour
  const past=h.time.map((t,i)=>[Date.parse(t),h.precipitation[i]]).filter(([ms])=>ms<t0&&ms>=t0-48*3600e3).reduce((s,[,v])=>s+(v||0),0);
  const day=new Date(t0).toISOString().slice(0,10),di=j.daily.time.indexOf(day);
  return{tMin:Math.round(pick(h.temperature_2m,Math.min)),tMax:Math.round(pick(h.temperature_2m,Math.max)),feels:Math.round(pick(h.apparent_temperature,Math.min)),
-  rain:pick(h.precipitation_probability,Math.max),wind:Math.round(pick(h.wind_speed_10m,Math.max)),gust:Math.round(pick(h.wind_gusts_10m,Math.max)),uv:pick(h.uv_index,Math.max),
+  rain:pick(h.precipitation_probability,Math.max),dir:(()=>{let a=0,b=0;idx.forEach(i=>{const r=(h.wind_direction_10m[i]||0)*Math.PI/180,v=h.wind_speed_10m[i]||0;a+=Math.sin(r)*v;b+=Math.cos(r)*v});return a||b?(Math.atan2(a,b)*180/Math.PI+360)%360:null})(),wind:Math.round(pick(h.wind_speed_10m,Math.max)),gust:Math.round(pick(h.wind_gusts_10m,Math.max)),uv:pick(h.uv_index,Math.max),
   wet48:Math.round(past*10)/10,sunset:di>=0?Date.parse(j.daily.sunset[di]):null,sunrise:di>=0?Date.parse(j.daily.sunrise[di]):null}}
 /* ---- the card ---- */
 let CHK_LAYER=null;
@@ -77,14 +77,14 @@ async function renderCheck(d){const sec=$('#checkSec'),box=$('#checkCard');if(!s
  h+=`<p class="note" style="margin:10px 2px 0">From OpenStreetMap and Open-Meteo. Map data can be wrong or out of date: check closures, flooding and livestock on the day.</p>`;
  box.innerHTML=h;
  const hours=last&&last.hours||estHours(d),from=Math.max(Date.now(),+d.leave||0),gen=(renderCheck.g=(renderCheck.g||0)+1);
- let w=null;try{w=wxSummary(await weatherFor(d.start),new Date(from),hours)}catch(e){}
+ let w=null,j=null;try{j=await weatherFor(d.start);w=wxSummary(j,new Date(from),hours)}catch(e){}
  if(gen!==renderCheck.g||!$('#ckWx'))return;
- $('#ckWx').innerHTML=kitHtml(d,w,hours,from)}
-function kitHtml(d,w,hours,from){const act=d.act,walk=act==='hike',ck=d.check,t=ck?(ck.surf.paved+ck.surf.gravel+ck.surf.rough||1):1,rough=ck?ck.surf.rough/t:0,loose=ck?(ck.surf.rough+ck.surf.gravel)/t:0;
+ $('#ckWx').innerHTML=kitHtml(d,w,hours,from,j);try{sunsetMark(w,from,hours)}catch(e){}}
+function kitHtml(d,w,hours,from,j){const act=d.act,walk=act==='hike',ck=d.check,t=ck?(ck.surf.paved+ck.surf.gravel+ck.surf.rough||1):1,rough=ck?ck.surf.rough/t:0,loose=ck?(ck.surf.rough+ck.surf.gravel)/t:0;
  const mon=new Date(from).getMonth(),winter=mon>=9||mon<=2,wet=w?w.wet48>=5||w.rain>=50:winter,finish=from+hours*3600e3,items=[];
  const add=(icon,text)=>items.push(`<li><span>${icon}</span>${esc(text)}</li>`);
  let wx='';if(w){const when=new Date(from).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'});
-  wx=`<div class="wxline"><b>${w.tMin===w.tMax?w.tMax:w.tMin+'–'+w.tMax}°C</b><span>feels ${w.feels}°C</span><span>${w.rain}% rain</span><span>wind ${w.wind} mph${w.gust>=w.wind+10?' (gusts '+w.gust+')':''}</span>${w.sunset?`<span>sunset ${new Date(w.sunset).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>`:''}</div><p class="note" style="margin:2px 2px 8px">For ${when}, about ${fmtTime(hours)} out${w.wet48>=1?` · ${w.wet48} mm of rain in the last 2 days`:''}</p>`}
+  wx=`<div class="wxline"><b>${w.tMin===w.tMax?w.tMax:w.tMin+'–'+w.tMax}°C</b><span>feels ${w.feels}°C</span><span>${w.rain}% rain</span><span class="wxwind">${w.dir!=null?`<svg class="warrow" viewBox="0 0 24 24" style="transform:rotate(${Math.round(w.dir+180)}deg)" aria-hidden="true"><path d="M12 3v18M5 10l7-7 7 7"/></svg>`:''}wind ${w.wind} mph${w.dir!=null?' from the '+compass8(w.dir):''}${w.gust>=w.wind+10?' (gusts '+w.gust+')':''}</span>${w.sunset?`<span>sunset ${new Date(w.sunset).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>`:''}</div><p class="note" style="margin:2px 2px 8px">For ${when}, about ${fmtTime(hours)} out${w.wet48>=1?` · ${w.wet48} mm of rain in the last 2 days`:''}</p>`}
  else wx='<p class="note" style="margin:2px 2px 8px">Forecast not available right now, so this list uses the time of year.</p>';
  // feet
  if(walk){if(rough>0.25)add('🥾',wet?'Waterproof walking boots: expect mud on the '+Math.round(rough*100)+'% that’s dirt, grass or mud':'Walking boots or trail shoes for the rough sections');
@@ -101,7 +101,7 @@ function kitHtml(d,w,hours,from){const act=d.act,walk=act==='hike',ck=d.check,t=
  if(w&&w.uv>=4)add('🧴','Sun cream and a cap: UV '+Math.round(w.uv));
  // light
  if(w&&w.sunset&&(from>w.sunset||(w.sunrise&&from<w.sunrise)))add('🔦',(walk?'Head torch':'Front and rear lights')+': it’s dark when you set off'+(from>w.sunset?` (sunset ${new Date(w.sunset).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})})`:''));
- else if(w&&w.sunset&&finish>w.sunset-20*60e3)add('🔦',(walk?'Head torch':'Front and rear lights')+`: you’d finish around ${new Date(finish).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}, after sunset`);
+ else if(w&&w.sunset&&finish>w.sunset-20*60e3)add('🔦',(walk?'Head torch':'Front and rear lights')+`: you’d finish around ${new Date(finish).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}, after sunset`+(w.sunset-hours*3600e3>Date.now()+5*60e3?`. Set off by ${new Date(w.sunset-hours*3600e3).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} to finish in daylight`:''));
  else if(!walk)add('💡','Lights anyway: they make you easier to see');
  // fuel
  const hot=w&&w.tMax>=20,litres=Math.max(0.5,Math.round((hours*(walk?0.4:0.6)+(hot?hours*0.3:0))*2)/2);
@@ -113,7 +113,8 @@ function kitHtml(d,w,hours,from){const act=d.act,walk=act==='hike',ck=d.check,t=
  if(hours>=3)add('🔋','Charged phone and a power bank');
  if((d.rural||0)>0.65&&hours>=2.5)add('🗺','Tell someone your route, and save it offline in Komoot or OS Maps: signal can drop in the countryside');
  if(walk&&ck&&ck.stiles>=3)add('🐕','Several stiles: plan how you’ll lift a dog over');
- return wx+`<ul class="kit">${items.join('')}</ul>`}
+ let wind='';try{wind=j?windHtml(d,j,from,hours):''}catch(e){}
+ return wx+wind+`<ul class="kit">${items.join('')}</ul>`}
 document.addEventListener('click',e=>{if(e.target.closest('#ckShow')){const b=e.target.closest('#ckShow'),on=!b.classList.contains('on');b.classList.toggle('on',on);b.lastChild.textContent=on?'Hide from the map':'Show these on the map';checkHighlight(on);
  if(on&&CHK_LAYER&&CHK_LAYER.getLayers().length){try{map.fitBounds(L.featureGroup(CHK_LAYER.getLayers()).getBounds(),{padding:[60,60],maxZoom:16})}catch(x){}$('#map').scrollIntoView({behavior:'smooth',block:'start'})}}});
 
