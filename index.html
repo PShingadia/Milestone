@@ -219,6 +219,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
  body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
  .dock{position:fixed;left:0;right:0;bottom:0;margin:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:800}
  .dock .go{box-shadow:0 6px 16px #ff9a1f40}
+ .dock{transition:transform .25s ease}body.dock-hide .dock{transform:translateY(calc(100% + 4px))}
  .dock .go.quiet,.dock .go.teal{box-shadow:none}.dock .go.done{box-shadow:0 6px 16px #3ddbb040}
  .app{display:block;height:auto}
  .mapwrap{height:50vh;min-height:320px}
@@ -552,7 +553,7 @@ const angDiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
 async function getJSON(url,opt={},ms=25000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw new Error((await r.text()).slice(0,160)||('HTTP '+r.status));return await r.json()}finally{clearTimeout(t)}}
 let PLANGEN=0,PLANNING=0,STALE=0;
-function status(m,kind){clearTimeout(status.t);if(kind==='busy'&&!PLANNING&&Date.now()<STALE)return;const s=$('#status');s.classList.remove('fade');if(!m){s.innerHTML='';return}s.className='status'+(kind==='err'?' err':'');s.innerHTML=(kind==='busy'?'<span class="spin"></span>':'')+'<span></span>';s.lastChild.textContent=m
+function status(m,kind){clearTimeout(status.t);if(kind==='busy'&&!PLANNING&&Date.now()<STALE)return;const s=$('#status');s.classList.remove('fade');if(!m){s.innerHTML='';return}dockShow();s.className='status'+(kind==='err'?' err':'');s.innerHTML=(kind==='busy'?'<span class="spin"></span>':'')+'<span></span>';s.lastChild.textContent=m
  if(kind!=='busy'){const keep=kind==='err'?9000:5000;status.t=setTimeout(()=>{s.classList.add('fade');status.t=setTimeout(()=>{s.innerHTML='';s.classList.remove('fade')},450)},keep)}}
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 async function overpassRace(q,secs=15){const body='data='+encodeURIComponent(`[out:json][timeout:${secs}];`+q),opt={method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body};
@@ -984,6 +985,11 @@ function resetExtras(){NEWMODE=0;GOSTATE='ready';setRadio('poi','off');PX.lastMo
 /* the big button says what it will do */
 let NEWMODE=0,PSIG='';
 function optSig(){return JSON.stringify([val('act'),val('trip'),val('trip')==='full'?val('ret'):'',val('diff'),val('dir'),$('#country').checked,String($('#miles').value),start?start.lat.toFixed(5)+','+start.lon.toFixed(5):'',val('trip')==='full'?$('#leaveIn').value:'',AIVIA.map(v=>v.name).join('|')])}
+/* bottom bar hides while you scroll down, comes back when you scroll up */
+function dockShow(){document.body.classList.remove('dock-hide')}
+{let y0=scrollY;addEventListener('scroll',()=>{const y=scrollY,dy=y-y0,atEnd=innerHeight+y>=document.documentElement.scrollHeight-40;
+ if(atEnd||y<80||PLANNING)dockShow();else if(dy>10)document.body.classList.add('dock-hide');else if(dy<-10)dockShow();
+ if(Math.abs(dy)>10||atEnd)y0=y},{passive:true})}
 let GOSTATE='ready'; // ready → going (sent to Komoot / Google / following) → logged
 function btnUi(){const b=$('#goBtn'),nb=$('#newBtn');if(!b)return;
  if(PLANNING){nb.hidden=true;return}
@@ -995,7 +1001,7 @@ function btnUi(){const b=$('#goBtn'),nb=$('#newBtn');if(!b)return;
   else if(GOSTATE==='logged'){t='✓ Logged · See Activity';cls='teal'}
   else t='Let’s go'}
  nb.hidden=!(hasRoute&&!act);
- b.lastChild.textContent=t;b.className='go'+(cls?' '+cls:'');b.dataset.mode=t;
+ if(b.dataset.mode!==t)dockShow();b.lastChild.textContent=t;b.className='go'+(cls?' '+cls:'');b.dataset.mode=t;
  const ic0=b.querySelector('use');if(ic0)ic0.setAttribute('href',t==='Let’s go'?'#i-nav':cls==='done'||cls==='teal'?'#i-flag':'#i-route')}
 function newRoute(){NEWMODE=1;const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'});btnUi();status('Change anything you like, then tap Plan my route. Your current route stays until you do.')}
 function setGo(st){if(!last||!last.data)return;if(st==='going'&&GOSTATE==='logged')return;GOSTATE=st;btnUi()}
