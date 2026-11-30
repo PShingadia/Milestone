@@ -137,7 +137,7 @@ function render(d,fresh,keep){
   PSIG=optSig();btnUi();
 }
 /* everything that belongs to the previous route is cleared when a new one is shown */
-function resetExtras(){NEWMODE=0;try{checkHighlight(false)}catch(e){}GOSTATE='ready';setRadio('poi','off');PX.lastMode=null;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
+function resetExtras(){NEWMODE=0;try{checkHighlight(false)}catch(e){}GOSTATE='ready';setRadio('poi','off');PX.lastMode=null;PX.open=false;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
  const pp=$('#poiPick');if(pp)pp.hidden=true;['#poiNote','#poiInfo'].forEach(q=>{const e=$(q);if(e)e.innerHTML=''});const pa=$('#poiAdded');if(pa){pa.hidden=true;pa.innerHTML=''}
  if(helpLayer)helpLayer.clearLayers();if(followId!=null)follow()}
 /* the big button says what it will do */
