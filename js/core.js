@@ -28,7 +28,7 @@ const pin=(c,inner='')=>L.divIcon({className:'',html:`<div style="width:30px;hei
 function setStart(p,label){
   start={lat:p.lat,lon:p.lon};if(label)$('#startIn').value=label;
   if(startMarker)startMarker.setLatLng([p.lat,p.lon]);else startMarker=L.marker([p.lat,p.lon],{icon:pin('#ff5d8f','S'),title:'Start'}).addTo(map);
-  if(!last)map.setView([p.lat,p.lon],12);save();setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0)}
+  if(!last)map.setView([p.lat,p.lon],12);save();setTimeout(()=>{try{renderWeatherCard()}catch(e){}try{searchMini()}catch(e){}},0)}
 const inUK=p=>p.lat>49.8&&p.lat<60.95&&p.lon>-8.7&&p.lon<1.85;
 map.on('click',e=>{const p={lat:e.latlng.lat,lon:e.latlng.lng},el=document.createElement('div');
  el.innerHTML=inUK(p)?`<p style="margin:0 0 10px;font-weight:600">Start from here?</p><button type="button" class="pill hot">${ic('nav')}Set as start</button>`:'<p style="margin:0;font-weight:600">Milestone only plans routes in the UK.</p>';

@@ -206,7 +206,7 @@ function follow(){const b=$('#followBtn');
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{statusMsg('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
 
 /* ---------- clear, reset, saved ---------- */
-function clearAll(){start=null;setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+function clearAll(){start=null;setTimeout(()=>{try{searchMini()}catch(e){}},0);setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
  $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
@@ -255,7 +255,10 @@ sIn.addEventListener('input',()=>{start=null;$('#clrBtn').hidden=!sIn.value;clea
 sIn.addEventListener('focus',()=>{if(sugItems.length&&sIn.value.trim().length>1&&!start){sug.hidden=false}});
 sug.addEventListener('pointerdown',e=>e.preventDefault());
 sug.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(sugItems[+b.dataset.i])});
-sIn.addEventListener('blur',()=>setTimeout(hideSug,150));
+sIn.addEventListener('blur',()=>setTimeout(()=>{hideSug();searchMini()},150));
+/* once a start is chosen, the search shrinks to a small pill showing the place; tap it to search again */
+function searchMini(){const s=$('.search');if(!s)return;s.classList.toggle('mini',!!start&&document.activeElement!==sIn);const lab=$('#searchPill');if(lab)lab.textContent=(sIn.value||'Start').split(',')[0]}
+document.addEventListener('click',e=>{const p=e.target.closest('#searchPill');if(!p)return;$('.search').classList.remove('mini');sIn.focus();sIn.select()});
 sIn.addEventListener('keydown',e=>{if(e.key==='Escape')hideSug()});
 $('#milesR').addEventListener('input',e=>setMiles(e.target.value));
 $('#miles').addEventListener('change',e=>setMiles(e.target.value));

@@ -33,6 +33,9 @@ function sheetSetup(){const mob=matchMedia('(max-width:860px)').matches;SHEET.on
  if(mob)sheetTo(SHEET.state,false);else{const side=$('.side');side.style.transform='';document.documentElement.style.removeProperty('--sheetVis')}
  setTimeout(()=>{try{map.invalidateSize()}catch(e){}},50)}
 addEventListener('resize',()=>sheetSetup());
+/* keep the map (and its search bar) below the header, whatever height the header ends up (fonts, notch, text size) */
+function topH(){const t=$('.top');if(t)document.documentElement.style.setProperty('--toph',t.getBoundingClientRect().height+'px')}
+try{new ResizeObserver(topH).observe($('.top'))}catch(e){}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{topH();if(SHEET.on)sheetTo(SHEET.state,false)});addEventListener('load',topH);
 {const side=$('.side');let y0=0,x0=0,base=0,mode='',t0=0,lastY=0;
  side.addEventListener('touchstart',e=>{SHEET.touchAt=Date.now()+1e9;if(!SHEET.on)return;y0=lastY=e.touches[0].clientY;x0=e.touches[0].clientX;base=SHEET.y;mode='';t0=Date.now()},{passive:true});
  side.addEventListener('touchmove',e=>{if(!SHEET.on)return;const y=e.touches[0].clientY,dy=y-y0,dxx=e.touches[0].clientX-x0;
