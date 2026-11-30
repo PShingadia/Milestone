@@ -21,7 +21,7 @@ const base={
  'Standard':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),
  'Hills (topo)':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'}),
  'Cycling':L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap | CyclOSM'})};
-base['Dark'].addTo(map);L.control.layers(base,null,{position:'bottomright'}).addTo(map);
+base['Dark'].addTo(map);const layersCtl=L.control.layers(base,null,{position:'bottomright'}).addTo(map);
 const routeLayer=L.layerGroup().addTo(map);
 let startMarker=null;
 const pin=(c,inner='')=>L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c};border:3px solid #0c0e10;box-shadow:0 2px 6px #0006;display:grid;place-items:center"><div style="transform:rotate(45deg);color:#111;font:800 13px Inter">${inner}</div></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});

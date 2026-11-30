@@ -4,11 +4,11 @@
    - Libraries, fonts, icons: cached after first use.
    - Map tiles: cached as you view them (no bulk downloading, per OpenStreetMap's tile policy), capped in size.
    - Routing, search, trains, pubs: always live (they need signal). */
-const VERSION = 'milestone-v4';
+const VERSION = 'milestone-v5';
 const SHELL = VERSION + '-shell';
 const TILES = 'milestone-tiles';
 const MAX_TILES = 1500;
-const CODE = ['./css/app.css', './js/errors.js', './js/core.js', './js/stops.js', './js/home.js', './js/check.js', './js/plan.js', './js/ai.js', './js/activity.js', './js/phone.js', './js/where.js', './js/pubs.js'];
+const CODE = ['./css/app.css', './js/errors.js', './js/core.js', './js/stops.js', './js/home.js', './js/check.js', './js/weather.js', './js/plan.js', './js/ai.js', './js/activity.js', './js/phone.js', './js/where.js', './js/pubs.js'];
 const CORE = ['./', './index.html', ...CODE, './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
