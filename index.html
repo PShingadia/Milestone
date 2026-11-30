@@ -241,6 +241,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .poiseg input:focus-visible+span{outline:3px solid var(--brand)}
 .poilbl{display:block;font:600 13px Inter,sans-serif;color:var(--mute);margin:14px 2px 6px}
 #poiSel{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 15.5px Inter,sans-serif;padding:0 12px}
+.poiadded{margin-top:12px;padding:12px 14px;border-radius:14px;background:#3ddbb014;border:1px solid #3ddbb055;font-size:14.5px}
 .poicard{margin-top:12px;padding:14px;border-radius:16px;background:var(--soft)}
 .poicard b{font:700 18px Inter,sans-serif;display:block}.poicard small{display:block;color:var(--mute);font-size:13px;margin-top:3px}
 .poicard .pills{margin-top:10px}
@@ -425,6 +426,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
     <p class="note" id="poiIntro" style="margin:0 0 10px">Show pubs and cafés on the map: along your route once it’s planned, or near you if not. Pick one to add it to your walk and I’ll reroute you there and back onto your route.</p>
     <div class="poiseg" id="poiShow" role="radiogroup" aria-label="Show on map"><label><input type="radio" name="poi" value="off" checked><span>Off</span></label><label><input type="radio" name="poi" value="cafe"><span>Cafés</span></label><label><input type="radio" name="poi" value="pub"><span>Pubs</span></label><label><input type="radio" name="poi" value="both"><span>Both</span></label></div>
     <p class="note" id="poiNote" style="margin:10px 2px 0"></p>
+    <div id="poiAdded" hidden></div>
     <div id="poiPick" hidden><label class="poilbl" for="poiSel">Stop at</label><select id="poiSel"></select><div id="poiInfo"></div></div>
   </div></section>
   <section id="homeSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-home"/></svg>Getting home</p>
@@ -675,7 +677,7 @@ function renderStops(d){const res=d.stopRes||(d.stop?[d.stop]:null),sec=$('#stop
   const eta=s.eta?hhmm(new Date(s.eta)):'';const label=(s.kind==='pub'?'Pub':'Café')+' '+where;
   const pop=(p,top)=>{const o=p.open||{st:'unknown'};return`<b>${esc(p.name)}</b><br>${top?'Best pick · ':''}${s.kind==='pub'?'Pub':'Café'} ${where}<br>${o.st==='open'?'Open when you arrive':o.st==='closed'?'Closed when you arrive':'Opening hours not listed'}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}" target="_blank" rel="noopener">Directions</a>`};
   if(s.pick)L.marker([s.pick.lat,s.pick.lon],{icon:pin('#3ddbb0',s.kind==='pub'?'P':'C'),title:s.pick.name,zIndexOffset:500}).addTo(routeLayer).bindPopup(pop(s.pick,true));
-  (s.list||[]).forEach(p=>{if(s.pick&&p.name===s.pick.name&&p.lat===s.pick.lat)return;const cl=p.open&&p.open.st==='closed';
+  if(!(last&&last.data&&last.data.preStops))(s.list||[]).forEach(p=>{if(s.pick&&p.name===s.pick.name&&p.lat===s.pick.lat)return;const cl=p.open&&p.open.st==='closed';
    L.marker([p.lat,p.lon],{icon:L.divIcon({className:'altpin',html:`<span class="${cl?'cl':s.kind}">${s.kind==='pub'?'P':'C'}</span>`,iconSize:[24,24],iconAnchor:[12,12]}),title:p.name}).addTo(routeLayer).bindPopup(pop(p,false))});
   const head=`<p class="lbl">${ic(s.kind==='pub'?'pub':'cafe')}${label}${eta?` · you’d arrive ~${eta}`:''}</p>`;
   if(s.failed)return`<div class="stopgrp">${head}<div class="item"><div class="dot">${ic('cafe')}</div><div><b>Couldn’t load ${STOPN[s.kind]}s</b><small>The map data service didn’t respond.</small><div class="pills"><button type="button" class="pill hot" data-retry="1">${ic('shuffle')}Retry</button></div></div></div></div>`;
@@ -916,6 +918,7 @@ function render(d,fresh){
   else status(note+(off>0.12?`This is the closest match I found (${(km/KM).toFixed(1)} mi). Tap "Another route" to try again.`:'Route ready.'));
   if(fresh&&off<=0.12&&!note)setTimeout(()=>{if($('#status').textContent==='Route ready.')status('')},3000);
   if(val('poi')!=='off')setTimeout(poiRefresh,50);
+  setTimeout(()=>{try{poiAddedUi()}catch(e){}},0);
   if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   last.hours=hours;
   if(trip==='full')gettingHome(end,act);
@@ -1387,9 +1390,11 @@ async function poiAdd(k){const p=PX.list[+k];if(!p)return;
  const i=Math.min(Math.max(0,p.i),c.length-2),A={lat:c[i][0],lon:c[i][1]},B={lat:c[i+1][0],lon:c[i+1][1]};
  let r;try{r=await route([A,{lat:p.lat,lon:p.lon},B],d.act)}catch(e){status('Couldn’t work out the way to '+p.name+'. Try another.','err');return}
  const nc=c.slice(0,i).concat(r.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])])).concat(c.slice(i+2));
- const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([{name:p.name,lat:p.lat,lon:p.lon}]),t:Date.now()};
+ const base=d.preStops||{c:d.c,km:d.km,asc:d.asc,fp:d.fp,vias:d.vias||[]};
+ const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([{name:p.name,lat:p.lat,lon:p.lon,poi:true}]),preStops:base,t:Date.now()};
  nd.fp=nd.asc==null?d.fp:Math.round(nd.asc*3.281/((nd.trip==='half'?nd.km*2:nd.km)/KM));
- render(nd,false);status(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
+ PX.lastMode=val('poi');setRadio('poi','off');if(poiLayer)poiLayer.clearLayers();$('#poiPick').hidden=true;$('#poiNote').textContent='';
+ render(nd,false);poiAddedUi();status(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
  $('#resCard').scrollIntoView({behavior:'smooth',block:'start'})}
 document.querySelectorAll('input[name=poi]').forEach(r=>r.addEventListener('change',poiRefresh));
 $('#poiSel').addEventListener('change',e=>{if(e.target.value!=='')poiShow(e.target.value);else $('#poiInfo').innerHTML=''});
@@ -1397,6 +1402,13 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-poisel]');
  const g=e.target.closest('[data-poigo]');if(g)poiAdd(g.dataset.poigo)});
 window.addEventListener('error',e=>{try{status('Something went wrong: '+(e.message||'unknown error'),'err')}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{const m=e.reason&&e.reason.message;if(m)status('Something went wrong: '+m,'err')}catch(_){}});
+
+function poiAddedUi(){const box=$('#poiAdded');if(!box)return;const d=last&&last.data,added=d&&d.preStops?(d.vias||[]).filter(v=>v.poi):[];
+ if(!added.length){box.hidden=true;box.innerHTML='';return}
+ box.hidden=false;box.innerHTML=`<div class="poiadded"><b>On your route:</b> ${added.map(v=>'★ '+esc(v.name)).join(', ')}<div class="pills" style="margin-top:8px"><button type="button" class="pill" data-poiclear>${ic('route')}Remove and choose again</button></div></div>`}
+function poiClear(){const d=last&&last.data;if(!d||!d.preStops)return;const b=d.preStops,nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,t:Date.now()};delete nd.preStops;
+ render(nd,false);poiAddedUi();setRadio('poi',PX.lastMode||'both');poiRefresh();status('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
+document.addEventListener('click',e=>{if(e.target.closest('[data-poiclear]'))poiClear()});
 }
 </script>
 </body>
