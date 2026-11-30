@@ -41,6 +41,7 @@
 <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
 <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-chevup" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
 <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-cafe" viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></symbol>
@@ -59,6 +60,7 @@
 <main class="mapwrap">
   <div id="map" aria-label="Route map"></div>
   <button type="button" class="mtoggle" id="mToggle" aria-label="Search and map tools" aria-expanded="true" aria-controls="mPanel"><svg class="ic"><use href="#i-tools"/></svg><svg class="ic x"><use href="#i-x"/></svg></button>
+  <button type="button" class="mapback" id="mapBack" hidden><svg class="ic"><use href="#i-chevup"/></svg><span>Show plan</span></button>
   <div class="mpanel" id="mPanel">
   <div class="search">
     <button type="button" class="spill" id="searchPill" aria-label="Change the start"></button><form id="searchForm"><svg class="ic"><use href="#i-search"/></svg><input id="startIn" type="text" placeholder="Start: postcode, town or place" autocomplete="off" enterkeyhint="search" role="combobox" aria-controls="sugg" aria-expanded="false"><button type="button" class="clr" id="clrBtn" aria-label="Clear start and route" hidden><svg class="ic"><use href="#i-x"/></svg></button></form>

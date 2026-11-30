@@ -162,7 +162,7 @@ function btnUi(){const b=$('#goBtn'),nb=$('#newBtn');if(!b)return;
  if(b.dataset.mode!==t)dockShow();b.lastChild.textContent=t;b.className='go'+(cls?' '+cls:'');b.dataset.mode=t;
  const ic0=b.querySelector('use');if(ic0)ic0.setAttribute('href',t==='Let’s go'?'#i-nav':cls==='done'||cls==='teal'?'#i-flag':'#i-route')}
 function newRoute(){NEWMODE=1;const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'});btnUi();statusMsg('Change anything you like, then tap Plan my route. Your current route stays until you do.')}
-function setGo(st){if(!last||!last.data)return;if(st==='going'&&GOSTATE==='logged')return;GOSTATE=st;btnUi()}
+function setGo(st){if(!last||!last.data)return;if(st==='going'&&GOSTATE==='logged')return;GOSTATE=st;btnUi();if(st==='going')setTimeout(()=>{try{mapMode(true)}catch(e){}},400)}
 function goSheet(){if(!last)return;let ov=$('#goOv');if(!ov){ov=document.createElement('div');ov.id='goOv';ov.className='dnov';document.body.appendChild(ov)}
  const share=!$('#shareBtn').hidden,walk=last.act==='hike';
  ov.innerHTML=`<div class="card dnsheet"><div class="dnhead"><h3>Let’s go</h3><button type="button" class="dnx" data-goclose aria-label="Close">×</button></div>
@@ -206,7 +206,7 @@ function follow(){const b=$('#followBtn');
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{statusMsg('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
 
 /* ---------- clear, reset, saved ---------- */
-function clearAll(){start=null;setTimeout(()=>{try{searchMini()}catch(e){}},0);setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+function clearAll(){start=null;try{mapMode(false)}catch(e){}setTimeout(()=>{try{searchMini()}catch(e){}},0);setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
  $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
