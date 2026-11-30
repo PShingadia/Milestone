@@ -59,6 +59,12 @@ h1,h2,h3,.num{font-family:'Barlow Condensed',Inter,sans-serif;line-height:1.1;ma
 .fab{width:52px;height:52px;border-radius:16px;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 8px #0006,0 10px 30px #0008;border:1px solid var(--line);cursor:pointer}
 .offline{position:sticky;top:0;z-index:900;display:flex;gap:10px;align-items:center;padding:10px 16px;background:#3a2a0c;color:#ffc46b;font-size:14px;font-weight:600}
 .offline .ic{width:18px;height:18px;flex:none}
+.sechead{margin:0 0 14px}.card .seclbl{margin:0;color:var(--ink);font-size:13.5px}.secdesc{margin:4px 0 0;color:var(--mute);font:14px/1.4 Inter,sans-serif}
+#planCard.collapsed .sechead{margin-bottom:10px}
+.poiopen{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border-radius:16px;border:1px dashed var(--line);background:transparent;color:var(--ink);font:700 15.5px Inter,sans-serif;cursor:pointer}.poiopen .ic{color:#f5a524}
+#stopSec:not([hidden])+#poiAdded,#stopSec:not([hidden])~.poiopen{margin-top:12px}
+.whereCtl{width:44px;height:44px;border-radius:12px!important;display:grid!important;place-items:center;background:#ff5d8f!important;color:#111!important;border:2px solid #0c0e10!important;cursor:pointer;box-shadow:0 2px 8px #0008}
+.whereCtl svg{width:22px;height:22px}
 .seclbl{display:flex;align-items:center;gap:8px;font:600 13px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;margin:10px 6px 10px;color:var(--mute)}
 .seclbl .ic{width:18px;height:18px;color:var(--route)}
 section{display:block}
@@ -324,8 +330,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 </main>
 
 <aside class="side">
-  <section id="planSec"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p>
+  <section id="planSec">
   <div class="card" id="planCard">
+    <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p><p class="secdesc">Where you start, how far, and walk or ride</p></div>
     <button class="psum" id="psum" type="button" aria-expanded="false"><span id="planSum"></span><span class="edit">Edit</span></button>
     <div class="pbody">
     <div class="blk">
@@ -400,8 +407,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
     <div class="dock"><div class="status" id="status" role="status"></div>
     <button class="go" id="goBtn"><svg class="ic"><use href="#i-route"/></svg><span>Plan my route</span></button></div>
   </div></section>
-  <section id="resCard" hidden><p class="seclbl"><svg class="ic"><use href="#i-route"/></svg>Your route</p>
+  <section id="resCard" hidden>
   <div class="card hero">
+    <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-route"/></svg>Your route</p><p class="secdesc">Distance, climbing and time · send it to Komoot or follow it</p></div>
     <div class="rhead"><div class="badge" id="resBadge"></div><div><h2 id="resTitle"></h2><p id="resSub"></p></div></div>
     <a class="tostart" id="toStartBtn" target="_blank" rel="noopener"><span class="tsi"><svg class="ic"><use href="#i-nav"/></svg></span><span><b>Directions to the start</b><small id="toStartSub">Opens Google Maps from where you are now</small></span><svg class="ic"><use href="#i-ext"/></svg></a>
     <div class="chips" id="chips"></div>
@@ -418,32 +426,31 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
     <button class="donebtn" id="doneBtn" type="button">✓ Done it: log this walk</button>
   </div></section>
 
-  <section id="stopSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-cafe"/></svg>Food &amp; drink</p>
-  <div class="card home" id="stopCard"></div></section>
-
-  <section id="poiSec"><p class="seclbl"><svg class="ic"><use href="#i-pub"/></svg>Pubs &amp; cafés</p>
+  <section id="poiSec" hidden>
   <div class="card">
-    <p class="note" id="poiIntro" style="margin:0 0 10px">Show pubs and cafés on the map: along your route once it’s planned, or near you if not. Pick one to add it to your walk and I’ll reroute you there and back onto your route.</p>
+    <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-cafe"/></svg>Stops</p><p class="secdesc">Pubs and cafés on your route · add one and I’ll reroute you</p></div>
+    <div id="stopSec" hidden><div class="home" id="stopCard"></div></div>
+    <div id="poiAdded" hidden></div>
+    <button type="button" class="poiopen" id="poiOpen"><svg class="ic"><use href="#i-cafe"/></svg><span>Add a pub or café stop</span></button>
+    <div id="poiBox" hidden>
     <div class="poiseg" id="poiShow" role="radiogroup" aria-label="Show on map"><label><input type="radio" name="poi" value="off" checked><span>Off</span></label><label><input type="radio" name="poi" value="cafe"><span>Cafés</span></label><label><input type="radio" name="poi" value="pub"><span>Pubs</span></label><label><input type="radio" name="poi" value="both"><span>Both</span></label></div>
     <p class="note" id="poiNote" style="margin:10px 2px 0"></p>
-    <div id="poiAdded" hidden></div>
     <div id="poiPick" hidden><label class="poilbl" for="poiSel">Stop at</label><select id="poiSel"></select><div id="poiInfo"></div></div>
+    </div>
   </div></section>
-  <section id="homeSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-home"/></svg>Getting home</p>
-  <div class="card home" id="homeCard"></div></section>
+  <section id="homeSec" hidden>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-home"/></svg>Getting home</p><p class="secdesc">Trains and taxis from where you finish</p></div><div class="home" id="homeCard"></div></div></section>
 
-  <section id="whereSec"><p class="seclbl"><svg class="ic"><use href="#i-locate"/></svg>Where am I?</p>
-  <button class="wherebtn" id="whereBtn" type="button"><span class="wi"><svg class="ic"><use href="#i-locate"/></svg></span><span><b>Show my exact location</b><small>Address, postcode, grid reference and GPS, to give 999 or a taxi</small></span></button></section>
-  <section id="savedSec" hidden><p class="seclbl"><svg class="ic"><use href="#i-save"/></svg>Saved routes</p>
-  <div class="card" id="savedList"></div></section>
+  <section id="savedSec" hidden>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-save"/></svg>Saved routes</p><p class="secdesc">Routes you’ve kept to do again</p></div><div id="savedList"></div></div></section>
 
-  <section id="doneSec"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Completed</p>
-  <div class="card"><button class="donebtn imp" id="gpxImpBtn" type="button">⤒ Import a finished walk or ride</button>
+  <section id="doneSec">
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Completed</p><p class="secdesc">Walks and rides you’ve done · also sent to Momentum</p></div><button class="donebtn imp" id="gpxImpBtn" type="button">⤒ Import a finished walk or ride</button>
   <p class="note" style="margin:8px 2px 0">Use a GPX file from Komoot (Profile › Completed › Download GPX file), Strava or your watch. Milestone reads the distance, climbing, time and date.</p>
   <input type="file" id="gpxFile" hidden><div id="doneList"></div></div></section>
 
-  <section id="aiSec"><p class="seclbl"><span class="aibadge">AI</span>Ask Claude</p>
-  <div class="card aicard">
+  <section id="aiSec">
+  <div class="card aicard"><div class="sechead"><p class="seclbl"><span class="aibadge">AI</span>Ask Claude</p><p class="secdesc">Plan, change or rescue a route just by asking</p></div>
     <div id="aiAsk">
       <form id="aiForm" class="aiform"><textarea id="aiIn" rows="2" placeholder="e.g. 6 mile hike from here with a pub halfway" enterkeyhint="send"></textarea>
         <div class="airow"><button type="button" class="aimic" id="aiMic" aria-label="Speak your request">🎙</button><button type="submit" class="aisend" id="aiSend">Ask</button></div></form>
@@ -483,6 +490,9 @@ const profOK={};
 /* ---------- map ---------- */
 const map=L.map('map',{zoomControl:false}).setView([54.4,-2.9],6);
 L.control.zoom({position:'bottomright'}).addTo(map);
+const WhereCtl=L.Control.extend({options:{position:'bottomright'},onAdd(){const b=L.DomUtil.create('button','leaflet-bar whereCtl');b.type='button';b.id='whereBtn';b.title='Where am I? (address, postcode, grid reference for 999 or a taxi)';b.setAttribute('aria-label','Where am I?');
+ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg>';L.DomEvent.disableClickPropagation(b);return b}});
+new WhereCtl().addTo(map);
 const base={
  'Dark':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'dark-tiles',attribution:'&copy; OpenStreetMap contributors'}),
  'Standard':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),
@@ -846,7 +856,7 @@ function cancelPlan(msg){if(!PLANNING)return;PLANGEN++;PLANNING=0;STALE=Date.now
 async function plan(){
  const gen=++PLANGEN;PLANNING=gen;STALE=0;
  const btn=$('#goBtn');btn.disabled=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
- routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;last=null;drawElev();
+ routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
  try{
   if(!navigator.onLine)throw new Error('You’re offline. Planning a route needs signal, but your saved routes below still work.');
   const q=$('#startIn').value.trim();
@@ -921,7 +931,8 @@ function render(d,fresh){
   setTimeout(()=>{try{poiAddedUi()}catch(e){}},0);
   if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   last.hours=hours;
-  if(trip==='full')gettingHome(end,act);
+  if(trip==='full')gettingHome(end,act);else $('#homeSec').hidden=true;
+  poiSectionUi();
 }
 
 /* ---------- gpx / share / follow ---------- */
@@ -945,7 +956,7 @@ function follow(){const b=$('#followBtn');
 /* ---------- clear, reset, saved ---------- */
 function clearAll(){start=null;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
- $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#planCard').classList.remove('collapsed');status('');save();map.setView([54.4,-2.9],6)}
+ $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');status('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
  $('#country').checked=false;$('#wantCafe').checked=false;$('#wantPub').checked=false;$('#leaveIn').value='';setMiles(10);syncUI();status('Options reset.')}
 const SKEY='milestone-saved';
@@ -1373,7 +1384,7 @@ async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#po
     .bindPopup(`<div class="poipop"><b>${esc(p.name)}</b><br>${p.type==='pub'?'Pub':'Café'} · ${onRoute?(p.off<0.03?'on your route':distTxt(p.off)+' off your route'):distTxt(p.off)+' away'}<br>${poiOpenTxt(p,onRoute)}<br><button type="button" class="pb" data-poisel="${k}">${onRoute?'Add to my route':'Take me there'}</button><br><a href="${poiGoogle(p)}" target="_blank" rel="noopener">Reviews &amp; photos on Google</a></div>`)});
   try{const pts=PX.list.map(p=>[p.lat,p.lon]);if(onRoute)last.data.c.forEach(x=>pts.push([x[0],x[1]]));map.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[30,110],paddingBottomRight:[30,30]});$('#map').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
   const nOpen=PX.list.filter(p=>p.open&&p.open.st==='open').length;
-  note.innerHTML=`${PX.list.length} ${mode==='both'?'pubs and cafés':STOPN[mode]+'s'} ${onRoute?'along your route':'near you'}${nOpen?` (${nOpen} open${onRoute?' when you’d pass':' now'})`:''}. <span class="lg cafe"></span>Café <span class="lg pub"></span>Pub <span class="lg cl"></span>Closed. Tap one on the map, or pick below.`+(PX.fromPhoton?' (Backup map data: opening hours not available.)':'');
+  note.innerHTML=`${PX.list.length} ${PX.list.length===1?(mode==='both'?'pub or café':STOPN[mode]):(mode==='both'?'pubs and cafés':STOPN[mode]+'s')} ${onRoute?'along your route':'near you'}${nOpen?` (${nOpen} open${onRoute?' when you’d pass':' now'})`:''}. <span class="lg cafe"></span>Café <span class="lg pub"></span>Pub <span class="lg cl"></span>Closed. Tap one on the map, or pick below.`+(PX.fromPhoton?' (Backup map data: opening hours not available.)':'');
   const sel=$('#poiSel');sel.innerHTML='<option value="">Choose a pub or café…</option>'+PX.list.map((p,k)=>`<option value="${k}">${p.type==='pub'?'🍺':'☕'} ${esc(p.name)} · ${onRoute?(p.frac*((d.trip==='half'?d.km*2:d.km)/KM)*(d.trip==='half'?0.5:1)).toFixed(1)+' mi in':distTxt(p.off)}${p.open&&p.open.st==='closed'?' · closed':''}</option>`).join('');
   $('#poiPick').hidden=false;$('#poiInfo').innerHTML='';
  }catch(e){if(gen===PX.busy)note.innerHTML=/location/i.test(e.message||'')?esc(e.message):e.message==='busy'?'The map data services are busy right now. <button type="button" class="pill" id="poiRetry">Try again</button>':'Something went wrong showing them ('+esc(String(e.message||e).slice(0,80))+'). <button type="button" class="pill" id="poiRetry">Try again</button>'}}
@@ -1394,7 +1405,7 @@ async function poiAdd(k){const p=PX.list[+k];if(!p)return;
  const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([{name:p.name,lat:p.lat,lon:p.lon,poi:true}]),preStops:base,t:Date.now()};
  nd.fp=nd.asc==null?d.fp:Math.round(nd.asc*3.281/((nd.trip==='half'?nd.km*2:nd.km)/KM));
  PX.lastMode=val('poi');setRadio('poi','off');if(poiLayer)poiLayer.clearLayers();$('#poiPick').hidden=true;$('#poiNote').textContent='';
- render(nd,false);poiAddedUi();status(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
+ render(nd,false);poiAddedUi();poiSectionUi();status(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
  $('#resCard').scrollIntoView({behavior:'smooth',block:'start'})}
 document.querySelectorAll('input[name=poi]').forEach(r=>r.addEventListener('change',poiRefresh));
 $('#poiSel').addEventListener('change',e=>{if(e.target.value!=='')poiShow(e.target.value);else $('#poiInfo').innerHTML=''});
@@ -1404,11 +1415,18 @@ window.addEventListener('error',e=>{try{status('Something went wrong: '+(e.messa
 window.addEventListener('unhandledrejection',e=>{try{const m=e.reason&&e.reason.message;if(m)status('Something went wrong: '+m,'err')}catch(_){}});
 
 function poiAddedUi(){const box=$('#poiAdded');if(!box)return;const d=last&&last.data,added=d&&d.preStops?(d.vias||[]).filter(v=>v.poi):[];
- if(!added.length){box.hidden=true;box.innerHTML='';return}
- box.hidden=false;box.innerHTML=`<div class="poiadded"><b>On your route:</b> ${added.map(v=>'★ '+esc(v.name)).join(', ')}<div class="pills" style="margin-top:8px"><button type="button" class="pill" data-poiclear>${ic('route')}Remove and choose again</button></div></div>`}
+ if(!added.length){box.hidden=true;box.innerHTML='';poiSectionUi();return}
+ box.hidden=false;box.innerHTML=`<div class="poiadded"><b>On your route:</b> ${added.map(v=>'★ '+esc(v.name)).join(', ')}<div class="pills" style="margin-top:8px"><button type="button" class="pill" data-poiclear>${ic('route')}Remove and choose again</button></div></div>`;poiSectionUi()}
 function poiClear(){const d=last&&last.data;if(!d||!d.preStops)return;const b=d.preStops,nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,t:Date.now()};delete nd.preStops;
- render(nd,false);poiAddedUi();setRadio('poi',PX.lastMode||'both');poiRefresh();status('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
+ render(nd,false);poiAddedUi();setRadio('poi',PX.lastMode||'both');poiSectionUi();poiRefresh();status('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-poiclear]'))poiClear()});
+
+function poiSectionUi(){const sec=$('#poiSec');if(!sec)return;const has=!!(last&&last.data);sec.hidden=!has;if(!has)return;
+ const on=val('poi')!=='off';$('#poiBox').hidden=!on;$('#poiOpen').hidden=on;
+ const planned=!$('#stopSec').hidden,added=!$('#poiAdded').hidden;
+ $('#poiOpen').lastChild.textContent=added||planned?'Find a different pub or café':'Add a pub or café stop'}
+$('#poiOpen').addEventListener('click',()=>{if(val('poi')==='off')setRadio('poi','both');poiSectionUi();poiRefresh()});
+document.querySelectorAll('input[name=poi]').forEach(r=>r.addEventListener('change',()=>{if(val('poi')==='off')poiSectionUi()}));
 }
 </script>
 </body>
