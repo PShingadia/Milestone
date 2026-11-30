@@ -103,6 +103,7 @@ input[type=range]{width:100%;accent-color:var(--route);height:32px;margin:4px 0 
 .hint{font-size:14px;color:var(--mute);margin:8px 0 0}
 .go{width:100%;min-height:56px;border:0;border-radius:18px;background:var(--route);color:#111;font:700 20px 'Barlow Condensed',Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;margin-top:18px;box-shadow:0 8px 20px #ff9a1f40}
 .go:disabled{opacity:.6;cursor:wait}
+.go.quiet,.dock .go.quiet{background:transparent;color:var(--route);border:2px solid var(--route);box-shadow:none}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .dirs.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .dirs.four .opt span{font-size:12.5px;padding:4px 1px;letter-spacing:-.01em}
@@ -383,14 +384,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
     <div class="blk">
       <label class="switch"><span><b>Prefer countryside</b><small>Favour tracks, bridleways and quiet lanes over town streets and main roads</small></span><input type="checkbox" id="country" role="switch"><i></i></label>
     </div>
-    <div class="blk">
+    <div class="blk" id="leaveBlk">
+      <div id="stopOpts" hidden>
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-cafe"/></svg>Food &amp; drink stops</p>
       <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantCafe" role="switch"><i></i><span><svg class="ic"><use href="#i-cafe"/></svg>Café</span></label>
         <div class="seg2 sm"><label><input type="radio" name="cafeWhere" value="half" checked><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="cafeWhere" value="end"><span>At the end</span></label></div></div>
       <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantPub" role="switch"><i></i><span><svg class="ic"><use href="#i-pub"/></svg>Pub</span></label>
         <div class="seg2 sm"><label><input type="radio" name="pubWhere" value="half"><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="pubWhere" value="end" checked><span>At the end</span></label></div></div>
-      <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
       <p class="hint" id="stopHint"></p>
+      </div>
+      <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
+      <p class="hint">Used for train times home.</p>
     </div>
     <div class="blk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-compass"/></svg>Head roughly</p>
@@ -428,7 +432,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 
   <section id="poiSec" hidden>
   <div class="card">
-    <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-cafe"/></svg>Stops</p><p class="secdesc">Pubs and cafés on your route · add one and I’ll reroute you</p></div>
+    <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-cafe"/></svg>Stops</p><p class="secdesc">Pubs and cafés along your route, in walking order · pick one and I’ll reroute you</p></div>
     <div id="stopSec" hidden><div class="home" id="stopCard"></div></div>
     <div id="poiAdded" hidden></div>
     <button type="button" class="poiopen" id="poiOpen"><svg class="ic"><use href="#i-cafe"/></svg><span>Add a pub or café stop</span></button>
@@ -817,10 +821,10 @@ function syncUI(){const tt=val('trip'),full=tt==='full';
  document.querySelectorAll('.endOpt').forEach(l=>{l.hidden=!full;l.parentElement.classList.toggle('one',!full)});
  if(!full)for(const n of['cafeWhere','pubWhere'])setRadio(n,'half');
  document.querySelectorAll('.hwTxt').forEach(x=>x.textContent=tt==='half'?'At the turnaround':'Halfway');
- summary();const ws=wantedStops();$$stop();$('#leaveRow').hidden=!ws.length&&!full;$('#stopHint').textContent=ws.length?ws.map(w=>(w.kind==='pub'?'Pub':'Café')+' '+(w.where==='half'?(val('trip')==='half'?'at the turnaround':'about halfway'):(val('trip')==='full'?'near the finish':'near your start when you get back'))).join(' · ')+'. I’ll pick places that should be open when you arrive.':'';const t=val('trip');$('#tripHint').textContent=tripHints[t];const d=val('diff'),b=BANDS[val('act')][d];$('#diffHint').textContent=diffHints[d]+(d!=='any'?` Aiming for ${d==='hard'?'over '+b[0]:d==='easy'?'under '+b[1]:b[0]+'–'+b[1]} ft of climbing per mile.`:'');$('#retBox').hidden=t!=='full';save()}
-function save(){try{localStorage.setItem('milestone',JSON.stringify({act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),cafe:$('#wantCafe').checked,pub:$('#wantPub').checked,cafeWhere:val('cafeWhere'),pubWhere:val('pubWhere'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}}
+ summary();const ws=wantedStops();$$stop();$('#leaveBlk').hidden=!full;$('#leaveRow').hidden=false;$('#stopHint').textContent=ws.length?ws.map(w=>(w.kind==='pub'?'Pub':'Café')+' '+(w.where==='half'?(val('trip')==='half'?'at the turnaround':'about halfway'):(val('trip')==='full'?'near the finish':'near your start when you get back'))).join(' · ')+'. I’ll pick places that should be open when you arrive.':'';const t=val('trip');$('#tripHint').textContent=tripHints[t];const d=val('diff'),b=BANDS[val('act')][d];$('#diffHint').textContent=diffHints[d]+(d!=='any'?` Aiming for ${d==='hard'?'over '+b[0]:d==='easy'?'under '+b[1]:b[0]+'–'+b[1]} ft of climbing per mile.`:'');$('#retBox').hidden=t!=='full';save()}
+function save(){try{localStorage.setItem('milestone',JSON.stringify({act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),cafe:$('#wantCafe').checked,pub:$('#wantPub').checked,cafeWhere:val('cafeWhere'),pubWhere:val('pubWhere'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}try{btnUi()}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem('milestone')||'null');if(!s)return;
- if(s.country)$('#country').checked=true;if(s.cafe)$('#wantCafe').checked=true;if(s.pub)$('#wantPub').checked=true;for(const n of['act','trip','ret','diff','cafeWhere','pubWhere']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
+ if(s.country)$('#country').checked=true;for(const n of['act','trip','ret','diff','cafeWhere','pubWhere']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
  if(s.miles)setMiles(s.miles);if(s.start)setStart(s.start,s.label)}catch(e){}}
 function fmtTime(h){const m=Math.round(h*60/5)*5;return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
 
@@ -852,10 +856,12 @@ async function planVia(T,act,trip,vias,brg){
  return fit((s,o)=>[start,...vias,dest(lastV,b0+o,Math.max(0.3,(T-hav(start,lastV)*1.3)/1.3)*s)],T,act,'Finding a finish point past '+lastV.name,false)}
 
 /* ---------- main ---------- */
-function cancelPlan(msg){if(!PLANNING)return;PLANGEN++;PLANNING=0;STALE=Date.now()+60000;routeLayer.clearLayers();const b=$('#goBtn');b.disabled=false;b.lastChild.textContent='Plan my route';$('#againBtn').disabled=false;status(msg||'Options changed, so I stopped planning. Tap Plan my route to plan with the new settings.')}
-async function plan(){
- const gen=++PLANGEN;PLANNING=gen;STALE=0;
- const btn=$('#goBtn');btn.disabled=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
+function cancelPlan(msg){if(!PLANNING)return;PLANGEN++;PLANNING=0;STALE=Date.now()+60000;routeLayer.clearLayers();const b=$('#goBtn');b.disabled=false;b.classList.remove('quiet');$('#againBtn').disabled=false;btnUi();status(msg||'Options changed, so I stopped planning. Tap Plan my route to plan with the new settings.')}
+async function plan(opt){
+ const again=!!(opt&&opt.again),ws=again&&last&&last.data?(last.data.stops||[]):wantedStops();
+ if($('#wantCafe').checked||$('#wantPub').checked){$('#wantCafe').checked=false;$('#wantPub').checked=false;$$stop();$('#stopHint').textContent=''}
+ const gen=++PLANGEN;PLANNING=gen;STALE=0;NEWMODE=0;
+ const btn=$('#goBtn');btn.disabled=true;btn.classList.remove('quiet');btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
  routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
  try{
   if(!navigator.onLine)throw new Error('You’re offline. Planning a route needs signal, but your saved routes below still work.');
@@ -875,7 +881,7 @@ async function plan(){
    if(res)place=res.place;else note='I couldn’t find a station or village at that distance, so this ends at the best point I found. ';
    if(!res)res=await planLine(T,act,brg,'Finding a finish point')}
   const pl=place?{name:place.name,type:place.type,lat:place.lat,lon:place.lon}:null;
-  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:wantedStops(),leave:+leaveDate()};
+  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:ws,leave:+leaveDate()};
   const anyVia=x=>(x.stopRes||[]).some(o=>o.via);
   if(d.stops.length){d=await applyStops(d);
    const eff=x=>x.trip==='half'?x.km*2:x.km;
@@ -887,10 +893,11 @@ async function plan(){
   if(gen!==PLANGEN)return;
   render(d,true);
  }catch(e){if(gen!==PLANGEN)return;status(e.name==='AbortError'?'The routing service took too long. Please try again.':/not mapped|position/i.test(e.message||'')?'Your start isn’t near any roads or paths (maybe it’s in the sea?). Pick a spot on land.':(e.message||'Something went wrong.'),'err')}
- finally{if(gen===PLANGEN){PLANNING=0;btn.disabled=false;btn.lastChild.textContent='Plan my route';$('#againBtn').disabled=false}}}
+ finally{if(gen===PLANGEN){PLANNING=0;btn.disabled=false;$('#againBtn').disabled=false;btnUi()}}}
 
-function render(d,fresh){
+function render(d,fresh,keep){
   const{c,act,trip,place,rural,miles,note}=d,T=miles*KM,fp=d.fp;
+  if(!keep)resetExtras();
   const end=trip==='round'?d.start:{lat:c[c.length-1][0],lon:c[c.length-1][1]};
   let coords=c,km=d.km,asc=d.asc;const gb=BANDS[act],gr=fp==null?null:fp<gb.easy[1]?'easy':fp<gb.mod[1]?'mod':'hard';
   routeLayer.clearLayers();
@@ -927,13 +934,29 @@ function render(d,fresh){
   if(!fresh){status('Saved route opened.');setTimeout(()=>{if($('#status').textContent==='Saved route opened.')status('')},3000)}
   else status(note+(off>0.12?`This is the closest match I found (${(km/KM).toFixed(1)} mi). Tap "Another route" to try again.`:'Route ready.'));
   if(fresh&&off<=0.12&&!note)setTimeout(()=>{if($('#status').textContent==='Route ready.')status('')},3000);
-  if(val('poi')!=='off')setTimeout(poiRefresh,50);
+  if(keep&&val('poi')!=='off')setTimeout(poiRefresh,50);
   setTimeout(()=>{try{poiAddedUi()}catch(e){}},0);
   if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   last.hours=hours;
   if(trip==='full')gettingHome(end,act);else $('#homeSec').hidden=true;
   poiSectionUi();
+  PSIG=optSig();btnUi();
 }
+/* everything that belongs to the previous route is cleared when a new one is shown */
+function resetExtras(){NEWMODE=0;setRadio('poi','off');PX.lastMode=null;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
+ const pp=$('#poiPick');if(pp)pp.hidden=true;['#poiNote','#poiInfo'].forEach(q=>{const e=$(q);if(e)e.innerHTML=''});const pa=$('#poiAdded');if(pa){pa.hidden=true;pa.innerHTML=''}
+ if(helpLayer)helpLayer.clearLayers();if(followId!=null)follow()}
+/* the big button says what it will do */
+let NEWMODE=0,PSIG='';
+function optSig(){return JSON.stringify([val('act'),val('trip'),val('trip')==='full'?val('ret'):'',val('diff'),val('dir'),$('#country').checked,String($('#miles').value),start?start.lat.toFixed(5)+','+start.lon.toFixed(5):'',val('trip')==='full'?$('#leaveIn').value:'',AIVIA.map(v=>v.name).join('|')])}
+function btnUi(){const b=$('#goBtn');if(!b||PLANNING)return;let t='Plan my route',q=false;
+ if(!start&&!$('#startIn').value.trim()){t='Set a start point';q=true}
+ else if(last&&last.data&&!NEWMODE){if(optSig()!==PSIG)t='Re-plan with new options';else{t='Start a new route';q=true}}
+ b.lastChild.textContent=t;b.classList.toggle('quiet',q);b.dataset.mode=t}
+function goClick(){const m=$('#goBtn').dataset.mode;
+ if(m==='Set a start point'){status('Choose a start first: search for a place, tap the map, or use your location.');const c=$('#planCard');c.classList.remove('collapsed');c.scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('#startIn').focus(),300);return}
+ if(m==='Start a new route'){NEWMODE=1;const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'});btnUi();status('Change anything you like, then tap Plan my route. Your current route stays until you do.');return}
+ plan()}
 
 /* ---------- gpx / share / follow ---------- */
 const fname=n=>n.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';
@@ -954,7 +977,7 @@ function follow(){const b=$('#followBtn');
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{status('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
 
 /* ---------- clear, reset, saved ---------- */
-function clearAll(){start=null;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+function clearAll(){start=null;NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
  $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');status('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
@@ -1013,10 +1036,10 @@ $('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if
 document.querySelectorAll('input[type=radio]').forEach(r=>r.addEventListener('change',syncUI));$('#country').addEventListener('change',()=>{summary();save()});
 ['#wantCafe','#wantPub'].forEach(q=>$(q).addEventListener('change',syncUI));$('#leaveIn').addEventListener('change',syncUI);$('#leaveNow').addEventListener('click',()=>{$('#leaveIn').value='';syncUI()});
 $('#psum').addEventListener('click',()=>{const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'})});
-$('#goBtn').addEventListener('click',plan);$('#againBtn').addEventListener('click',plan);
+$('#goBtn').addEventListener('click',goClick);$('#againBtn').addEventListener('click',()=>plan({again:true}));$('#startIn').addEventListener('input',()=>btnUi());
 $('#gpxBtn').addEventListener('click',gpx);$('#saveBtn').addEventListener('click',toggleSave);$('#clrBtn').addEventListener('click',clearAll);$('#resetBtn').addEventListener('click',resetOpts);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
 {const d=new Date(),h=d.getHours();$('#greet').textContent=`${h<12?'Good morning':h<18?'Good afternoon':'Good evening'} · ${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}`}
-load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;
+setRadio('poi','off');load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;
 /* ---------- Ask Claude: AI route assistant (Claude via the Supabase "coach" function) ---------- */
 const AI={turn:0,url:'https://ueugtaozmvxwjhdffkib.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVldWd0YW96bXZ4d2poZGZma2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDEwMzEsImV4cCI6MjExMTM3NzAzMX0.aUukdDhqUoJGmU4dtoZphrQ5N_hLP37dCBpcaB8jQCA',client:null,busy:false,used:null,limit:20,hist:[],speak:true};
 try{const s=JSON.parse(localStorage.getItem('milestone-ai')||'{}');AI.hist=s.hist||[];if(s.speak===false)AI.speak=false;if(s.limit)AI.limit=s.limit}catch(e){}
@@ -1355,6 +1378,11 @@ function poiPlace(e,eta){const t=e.tags,kh=t['opening_hours:kitchen']||t.kitchen
 const poiGoogle=p=>`https://www.google.com/maps/search/${encodeURIComponent(p.name+(p.addr?', '+p.addr:''))}/@${p.lat},${p.lon},17z`;
 function poiOpenTxt(p,onRoute){const o=p.open||{st:'unknown'},when=onRoute?'when you’d get there (~'+hhmm(new Date(p.eta))+')':'now';
  return o.st==='open'?`<span class="badge2 open">Open ${when}</span>`:o.st==='closed'?`<span class="badge2 closed">Closed ${when}</span>`:'<span class="badge2 unknown">Opening hours not listed</span>'}
+/* mark the place nearest halfway, and those near the finish/turnaround */
+function poiTags(list,trip){list.forEach(p=>p.tag='');
+ if(trip==='half'){list.forEach(p=>{if(p.frac>=0.85)p.tag='at the turnaround'});return}
+ let b=null;list.forEach(p=>{if(Math.abs(p.frac-0.5)<=0.2&&(!b||Math.abs(p.frac-0.5)<Math.abs(b.frac-0.5)))b=p});if(b)b.tag='≈ halfway';
+ list.forEach(p=>{if(!p.tag&&p.frac>=0.85)p.tag=trip==='full'?'near the finish':'near the end'})}
 async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#poiNote');
  if(!poiLayer)poiLayer=L.layerGroup().addTo(map);poiLayer.clearLayers();PX.list=[];$('#poiPick').hidden=true;
  if(mode==='off'){note.textContent='';return}
@@ -1378,20 +1406,21 @@ async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#po
    .filter(p=>!onRoute||p.off<=(act==='hike'?0.45:0.9)).filter(p=>{const k=p.name+'|'+p.type;if(seen[k])return false;seen[k]=1;return true})
    .sort((a,b)=>onRoute?a.frac-b.frac:a.off-b.off).slice(0,40);
   PX.onRoute=onRoute;PX.fromPhoton=!!j.fromPhoton;
+  if(onRoute)poiTags(PX.list,d.trip);
   if(!PX.list.length){note.textContent=`No ${mode==='both'?'pubs or cafés':STOPN[mode]+'s'} found ${onRoute?'within '+(act==='hike'?'¼ mile':'½ mile')+' of your route':'within '+(act==='hike'?'1 mile':'2½ miles')+' of you'}.`;return}
   PX.list.forEach((p,k)=>{const cl=p.open&&p.open.st==='closed';
    L.marker([p.lat,p.lon],{icon:L.divIcon({className:'altpin',html:`<span class="${cl?'cl':p.type}">${p.type==='pub'?'P':'C'}</span>`,iconSize:[24,24],iconAnchor:[12,12]}),title:p.name}).addTo(poiLayer)
-    .bindPopup(`<div class="poipop"><b>${esc(p.name)}</b><br>${p.type==='pub'?'Pub':'Café'} · ${onRoute?(p.off<0.03?'on your route':distTxt(p.off)+' off your route'):distTxt(p.off)+' away'}<br>${poiOpenTxt(p,onRoute)}<br><button type="button" class="pb" data-poisel="${k}">${onRoute?'Add to my route':'Take me there'}</button><br><a href="${poiGoogle(p)}" target="_blank" rel="noopener">Reviews &amp; photos on Google</a></div>`)});
+    .bindPopup(`<div class="poipop"><b>${esc(p.name)}</b><br>${p.type==='pub'?'Pub':'Café'}${p.tag?' · <b>'+p.tag+'</b>':''} · ${onRoute?(p.off<0.03?'on your route':distTxt(p.off)+' off your route'):distTxt(p.off)+' away'}<br>${poiOpenTxt(p,onRoute)}<br><button type="button" class="pb" data-poisel="${k}">${onRoute?'Add to my route':'Take me there'}</button><br><a href="${poiGoogle(p)}" target="_blank" rel="noopener">Reviews &amp; photos on Google</a></div>`)});
   try{const pts=PX.list.map(p=>[p.lat,p.lon]);if(onRoute)last.data.c.forEach(x=>pts.push([x[0],x[1]]));map.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[30,110],paddingBottomRight:[30,30]});$('#map').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
   const nOpen=PX.list.filter(p=>p.open&&p.open.st==='open').length;
   note.innerHTML=`${PX.list.length} ${PX.list.length===1?(mode==='both'?'pub or café':STOPN[mode]):(mode==='both'?'pubs and cafés':STOPN[mode]+'s')} ${onRoute?'along your route':'near you'}${nOpen?` (${nOpen} open${onRoute?' when you’d pass':' now'})`:''}. <span class="lg cafe"></span>Café <span class="lg pub"></span>Pub <span class="lg cl"></span>Closed. Tap one on the map, or pick below.`+(PX.fromPhoton?' (Backup map data: opening hours not available.)':'');
-  const sel=$('#poiSel');sel.innerHTML='<option value="">Choose a pub or café…</option>'+PX.list.map((p,k)=>`<option value="${k}">${p.type==='pub'?'🍺':'☕'} ${esc(p.name)} · ${onRoute?(p.frac*((d.trip==='half'?d.km*2:d.km)/KM)*(d.trip==='half'?0.5:1)).toFixed(1)+' mi in':distTxt(p.off)}${p.open&&p.open.st==='closed'?' · closed':''}</option>`).join('');
+  const sel=$('#poiSel');sel.innerHTML='<option value="">Choose a pub or café…</option>'+PX.list.map((p,k)=>`<option value="${k}">${p.type==='pub'?'🍺':'☕'} ${esc(p.name)} · ${onRoute?(p.frac*((d.trip==='half'?d.km*2:d.km)/KM)*(d.trip==='half'?0.5:1)).toFixed(1)+' mi in':distTxt(p.off)}${p.tag?' · '+p.tag:''}${p.open&&p.open.st==='closed'?' · closed':''}</option>`).join('');
   $('#poiPick').hidden=false;$('#poiInfo').innerHTML='';
  }catch(e){if(gen===PX.busy)note.innerHTML=/location/i.test(e.message||'')?esc(e.message):e.message==='busy'?'The map data services are busy right now. <button type="button" class="pill" id="poiRetry">Try again</button>':'Something went wrong showing them ('+esc(String(e.message||e).slice(0,80))+'). <button type="button" class="pill" id="poiRetry">Try again</button>'}}
 document.addEventListener('click',e=>{if(e.target.closest('#poiRetry'))poiRefresh()});
 function poiShow(k){const p=PX.list[+k];if(!p)return;const on=PX.onRoute;$('#poiSel').value=String(k);
  const mode=(last&&last.act)==='hike'||!last?'walking':'bicycling',extra=on?Math.max(0.05,p.off*2.4):0;
- $('#poiInfo').innerHTML=`<div class="poicard"><b>${p.type==='pub'?'🍺':'☕'} ${esc(p.name)}</b><small>${on?(p.off<0.03?'Right on your route':distTxt(p.off)+' off your route, so about '+distTxt(extra)+' extra there and back'):distTxt(p.off)+' from you'}${p.addr?' · '+esc(p.addr):''}</small>${poiOpenTxt(p,on)}${p.hours?`<span class="hours">Hours: ${esc(p.hours)}</span>`:''}${p.kitchen?`<span class="hours">Food: ${esc(p.kitchen)}</span>`:p.food?'<span class="hours">Serves food</span>':''}
+ $('#poiInfo').innerHTML=`<div class="poicard"><b>${p.type==='pub'?'🍺':'☕'} ${esc(p.name)}</b>${p.tag?`<span class="badge2 unknown">${p.tag}</span>`:''}<small>${on?(p.off<0.03?'Right on your route':distTxt(p.off)+' off your route, so about '+distTxt(extra)+' extra there and back'):distTxt(p.off)+' from you'}${p.addr?' · '+esc(p.addr):''}</small>${poiOpenTxt(p,on)}${p.hours?`<span class="hours">Hours: ${esc(p.hours)}</span>`:''}${p.kitchen?`<span class="hours">Food: ${esc(p.kitchen)}</span>`:p.food?'<span class="hours">Serves food</span>':''}
   <div class="pills"><button type="button" class="pill hot" data-poigo="${k}">${ic('route')}${on?'Add to my route':'Take me there'}</button><a class="pill" href="${poiGoogle(p)}" target="_blank" rel="noopener">${ic('ext')}Reviews</a><a class="pill" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}" target="_blank" rel="noopener">${ic('nav')}Directions</a>${p.phone?`<a class="pill" href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${ic('phone')}Call</a>`:''}</div></div>`;
  try{map.setView([p.lat,p.lon],Math.max(map.getZoom(),15))}catch(e){}}
 async function poiAdd(k){const p=PX.list[+k];if(!p)return;
@@ -1405,7 +1434,7 @@ async function poiAdd(k){const p=PX.list[+k];if(!p)return;
  const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([{name:p.name,lat:p.lat,lon:p.lon,poi:true}]),preStops:base,t:Date.now()};
  nd.fp=nd.asc==null?d.fp:Math.round(nd.asc*3.281/((nd.trip==='half'?nd.km*2:nd.km)/KM));
  PX.lastMode=val('poi');setRadio('poi','off');if(poiLayer)poiLayer.clearLayers();$('#poiPick').hidden=true;$('#poiNote').textContent='';
- render(nd,false);poiAddedUi();poiSectionUi();status(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
+ render(nd,false,true);poiAddedUi();poiSectionUi();status(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
  $('#resCard').scrollIntoView({behavior:'smooth',block:'start'})}
 document.querySelectorAll('input[name=poi]').forEach(r=>r.addEventListener('change',poiRefresh));
 $('#poiSel').addEventListener('change',e=>{if(e.target.value!=='')poiShow(e.target.value);else $('#poiInfo').innerHTML=''});
@@ -1418,7 +1447,7 @@ function poiAddedUi(){const box=$('#poiAdded');if(!box)return;const d=last&&last
  if(!added.length){box.hidden=true;box.innerHTML='';poiSectionUi();return}
  box.hidden=false;box.innerHTML=`<div class="poiadded"><b>On your route:</b> ${added.map(v=>'★ '+esc(v.name)).join(', ')}<div class="pills" style="margin-top:8px"><button type="button" class="pill" data-poiclear>${ic('route')}Remove and choose again</button></div></div>`;poiSectionUi()}
 function poiClear(){const d=last&&last.data;if(!d||!d.preStops)return;const b=d.preStops,nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,t:Date.now()};delete nd.preStops;
- render(nd,false);poiAddedUi();setRadio('poi',PX.lastMode||'both');poiSectionUi();poiRefresh();status('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
+ render(nd,false,true);poiAddedUi();setRadio('poi',PX.lastMode||'both');poiSectionUi();poiRefresh();status('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-poiclear]'))poiClear()});
 
 function poiSectionUi(){const sec=$('#poiSec');if(!sec)return;const has=!!(last&&last.data);sec.hidden=!has;if(!has)return;
