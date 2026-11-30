@@ -280,6 +280,20 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .donebtn.imp{margin-top:0;border-style:dashed;background:transparent;font-size:16px}
 #doneList:not(:empty){margin-top:14px}
 .dntots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.viewsw{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px}
+.viewsw button{min-height:44px;border:0;border-radius:12px;background:transparent;color:var(--mute);font:700 15px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.viewsw button[aria-pressed=true]{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--route)}
+body.v-act #planSec,body.v-act #resCard,body.v-act #poiSec,body.v-act #homeSec,body.v-act #savedSec,body.v-act #aiSec{display:none!important}
+body:not(.v-act) #doneSec{display:none}
+.actper{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin:0 0 12px}
+.actper button{min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--mute);font:700 13.5px Inter,sans-serif;cursor:pointer}.actper button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px #3ddbb0}
+.actbig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.actbig div{background:var(--soft);border-radius:14px;padding:10px 12px}.actbig b{display:block;font:800 24px 'Barlow Condensed',Inter,sans-serif;color:#7ff0cf}.actbig small{color:var(--mute);font-size:12px}
+.actsplit{color:var(--mute);font-size:13px;margin:8px 2px 0}
+.actsub{font:700 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:20px 2px 8px}
+.actchart{display:flex;align-items:flex-end;gap:4px;height:90px;padding:0 2px}.actchart i{flex:1;background:#3ddbb055;border-radius:4px 4px 0 0;min-height:2px}.actchart i.now{background:#3ddbb0}
+.actax{display:flex;justify-content:space-between;color:var(--mute);font-size:11px;margin:4px 2px 0}
+.actpb{display:grid;gap:6px}.actpb div{display:flex;justify-content:space-between;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px}.actpb span{color:var(--mute)}.actpb>div>span{white-space:nowrap}.actpb b{text-align:right}
+.actmom{background:#16302a;color:#bff5dc;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45}.actmom.warn{background:#3a2a12;color:#ffd9a0}.actmom .pill{margin-top:8px}
 .dntot{background:var(--soft);border-radius:16px;padding:12px}.dntot b{display:block;font:800 26px 'Barlow Condensed',Inter,sans-serif;color:#7ff0cf}.dntot small{color:var(--mute);font-size:12px}
 .okp{background:#3ddbb01f;color:#7ff0cf}
 </style>
@@ -331,6 +345,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 </main>
 
 <aside class="side">
+  <div class="viewsw" role="group" aria-label="Screen"><button type="button" id="vPlan" aria-pressed="true"><svg class="ic"><use href="#i-route"/></svg>Plan</button><button type="button" id="vAct" aria-pressed="false"><svg class="ic"><use href="#i-flag"/></svg>Activity</button></div>
   <section id="planSec">
   <div class="card" id="planCard">
     <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p><p class="secdesc">Where you start, how far, and walk or ride</p></div>
@@ -449,9 +464,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
   <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-save"/></svg>Saved routes</p><p class="secdesc">Routes you’ve kept to do again</p></div><div id="savedList"></div></div></section>
 
   <section id="doneSec">
-  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Completed</p><p class="secdesc">Walks and rides you’ve done · also sent to Momentum</p></div><button class="donebtn imp" id="gpxImpBtn" type="button">⤒ Import a finished walk or ride</button>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Activity</p><p class="secdesc">Walks and rides you’ve done, and what Momentum gets from each</p></div>
+  <div id="actStats"></div>
+  <button class="donebtn imp" id="gpxImpBtn" type="button" style="margin-top:16px">⤒ Import a finished walk or ride</button>
   <p class="note" style="margin:8px 2px 0">Use a GPX file from Komoot (Profile › Completed › Download GPX file), Strava or your watch. Milestone reads the distance, climbing, time and date.</p>
-  <input type="file" id="gpxFile" hidden><div id="doneList"></div></div></section>
+  <input type="file" id="gpxFile" hidden><p class="actsub" id="actTripsLbl" hidden>Your trips</p><div id="doneList"></div></div></section>
 
   <section id="aiSec">
   <div class="card aicard"><div class="sechead"><p class="seclbl"><span class="aibadge">AI</span>Ask Claude</p><p class="secdesc">Plan, change or rescue a route just by asking</p></div>
@@ -775,21 +792,31 @@ async function loadDeps(from,to,quiet){
   <details class="tok"><summary>Use your own free National Rail key</summary><p class="note">If live times keep failing, get a free key from the National Rail Data Portal (Live Departure Board web service), paste it here and tap Save. It stays on this phone.</p><div class="row"><input id="tokIn" type="text" placeholder="Paste your key" value="${esc(tok)}"><button type="button" class="pill hot" id="tokSave">Save</button></div></details>`;
   const ts=$('#tokSave');if(ts)ts.addEventListener('click',()=>{try{localStorage.setItem('milestone-nre',$('#tokIn').value.trim())}catch(e){}loadDeps(from,to)})}
  bind()}
+/* taxi firms: all map servers at once, Photon as backup, never longer than ~16 s */
+let TAXIGEN=0;
+async function taxiFind(end){const q=`(nwr["amenity"="taxi"](around:8000,${end.lat},${end.lon});nwr["office"="taxi"](around:15000,${end.lat},${end.lon});nwr["shop"="taxi"](around:15000,${end.lat},${end.lon}););out center tags;`;
+ const cap=new Promise((_,no)=>setTimeout(()=>no(new Error('busy')),16000));
+ try{return await Promise.race([overpassRace(q,12),cap])}catch(e){
+  const r=0.12,j=await Promise.race([getJSON(`https://photon.komoot.io/api/?q=taxi&limit=30&lat=${end.lat}&lon=${end.lon}&bbox=${(end.lon-r*1.6).toFixed(4)},${(end.lat-r).toFixed(4)},${(end.lon+r*1.6).toFixed(4)},${(end.lat+r).toFixed(4)}`,{},8000),new Promise((_,no)=>setTimeout(()=>no(new Error('busy')),9000))]);
+  const els=(j.features||[]).filter(f=>f.properties&&f.properties.name&&/taxi|cab|car/i.test((f.properties.osm_value||'')+' '+f.properties.name)).map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],tags:{name:f.properties.name,amenity:f.properties.osm_value==='taxi'?'taxi':''}}));
+  if(!els.length)throw new Error('busy');return{elements:els}}}
+window.__ms=Object.assign(window.__ms||{},{loadTaxis:e=>loadTaxis(e)});
 async function loadTaxis(end){
- const sec=$('#taxiSec');if(!sec)return;
+ const gen=++TAXIGEN,sec=$('#taxiSec');if(!sec)return;
  sec.innerHTML=`<p class="lbl">${ic('taxi')}Taxi</p><div class="status"><span class="spin"></span><span>Looking up local taxi firms…</span></div>`;
- let roadKm=hav(end,start)*1.3,taxis=[],failed=false;
+ const st=start||end;let roadKm=hav(end,st)*1.3,taxis=[],failed=false;
  const [r1,r2]=await Promise.allSettled([
-  getJSON(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${end.lon},${end.lat};${start.lon},${start.lat}?overview=false`,{},12000),
-  overpass(`(nwr["amenity"="taxi"](around:10000,${end.lat},${end.lon});nwr["office"="taxi"](around:20000,${end.lat},${end.lon});nwr["shop"="taxi"](around:20000,${end.lat},${end.lon}););out center;`)]);
- if(r1.status==='fulfilled')roadKm=r1.value.routes[0].distance/1000;
+  getJSON(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${end.lon},${end.lat};${st.lon},${st.lat}?overview=false`,{},12000),
+  taxiFind(end)]);
+ if(gen!==TAXIGEN||!$('#taxiSec'))return;const sec2=$('#taxiSec');
+ if(r1.status==='fulfilled')try{roadKm=r1.value.routes[0].distance/1000||roadKm}catch(e){}
  if(r2.status==='fulfilled')taxis=r2.value.elements.map(pt).filter(e=>e.lat&&(e.tags.name||e.tags.phone||e.tags['contact:phone'])).map(e=>({...e,d:hav(end,e),ph:e.tags.phone||e.tags['contact:phone']})).sort((a,b)=>(!!b.ph-!!a.ph)||a.d-b.d).slice(0,5);
  else failed=true;
  const fare=3+1.45*roadKm,lo=Math.max(5,Math.round(fare*0.85/5)*5),hi=Math.max(lo+5,Math.round(fare*1.2/5)*5);
  const list=taxis.length?taxis.map(t=>`<div class="item"><div class="dot">${ic('taxi')}</div><div><b>${esc(t.tags.name||'Taxi rank')}</b><small>${(t.d/KM).toFixed(1)} miles away${t.tags.amenity==='taxi'?' · taxi rank':''}</small>${t.ph?`<div class="pills"><a class="pill hot" href="tel:${esc(t.ph.replace(/[^\d+]/g,''))}">${ic('phone')}${esc(t.ph)}</a></div>`:''}</div></div>`).join('')
-  :failed?`<div class="item"><div class="dot">${ic('taxi')}</div><div><b>Couldn’t load local taxi firms</b><small>The map data service didn’t respond.</small><div class="pills"><button class="pill hot" type="button" id="taxiRetry">${ic('shuffle')}Retry</button></div></div></div>`
+  :failed?`<div class="item"><div class="dot">${ic('taxi')}</div><div><b>Local taxi firms didn’t load</b><small>The map data service is busy. Use Find taxis nearby above, or retry.</small><div class="pills"><button class="pill hot" type="button" id="taxiRetry">${ic('shuffle')}Retry</button></div></div></div>`
   :`<p class="note">No local taxi firms with phone numbers are on the map here. Use Find taxis nearby.</p>`;
- sec.innerHTML=`<p class="lbl">${ic('taxi')}Taxi</p><div class="item"><div class="dot">${ic('taxi')}</div><div><span class="fare">£${lo}–£${hi}</span><small style="display:block">About ${(roadKm/KM).toFixed(0)} miles by road back to your start. Rough guide only.</small><div class="pills"><a class="pill" href="https://www.google.com/maps/search/taxi/@${end.lat},${end.lon},13z" target="_blank" rel="noopener">${ic('search')}Find taxis nearby</a><a class="pill" href="https://www.google.com/maps/dir/?api=1&origin=${end.lat},${end.lon}&destination=${start.lat},${start.lon}&travelmode=driving" target="_blank" rel="noopener">Drive time</a></div></div></div>
+ sec2.innerHTML=`<p class="lbl">${ic('taxi')}Taxi</p><div class="item"><div class="dot">${ic('taxi')}</div><div><span class="fare">£${lo}–£${hi}</span><small style="display:block">About ${(roadKm/KM).toFixed(0)} miles by road back to your start. Rough guide only.</small><div class="pills"><a class="pill" href="https://www.google.com/maps/search/taxi/@${end.lat},${end.lon},13z" target="_blank" rel="noopener">${ic('search')}Find taxis nearby</a><a class="pill" href="https://www.google.com/maps/dir/?api=1&origin=${end.lat},${end.lon}&destination=${st.lat},${st.lon}&travelmode=driving" target="_blank" rel="noopener">Drive time</a></div></div></div>
  <div style="margin-top:8px">${list}</div>`;
  const rb=$('#taxiRetry');if(rb)rb.addEventListener('click',()=>loadTaxis(end))}
 
@@ -1237,7 +1264,7 @@ function showTrack(tr,label){if(!tr||tr.length<2)return;if(!trackLayer)trackLaye
 $('#gpxImpBtn').addEventListener('click',()=>$('#gpxFile').click());
 $('#gpxFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
  try{if(f.size>25e6)throw new Error('That file is too big to be a single walk or ride.');const src=parseGpx(await f.text());
-  if(src.start&&getDone().some(r=>r.start===src.start)){status('You’ve already logged that one: it’s in Completed.','err');return}
+  if(src.start&&getDone().some(r=>r.start===src.start)){status('You’ve already logged that one: it’s in Activity.','err');return}
   showTrack(src.track,src.name);openDone(src)}
  catch(err){status(err.message||'Couldn’t read that file.','err')}});
 document.addEventListener('input',e=>{if(!e.target.closest('#doneForm'))return;
@@ -1264,18 +1291,49 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='doneForm')return;
  $('#dnSave').disabled=true;$('#dnSave').textContent='Saving…';
  if(DONE.session){try{await sendToMomentum(rec);rec.sent=true}catch(x){rec.sendError=String(x.message||x)}}
  const a=getDone();a.unshift(rec);a.sort((x,y)=>x.date===y.date?y.at-x.at:x.date<y.date?1:-1);putDone(a);renderDone();$('#doneOv').hidden=true;
- const msg=rec.sent?`Logged: ${rec.mi} mi, ${rec.kcal} kcal, added to Momentum.`:DONE.session?'Saved here, but couldn’t reach Momentum. Tap “Send” in Completed to try again.':`Logged: ${rec.mi} mi, ${rec.kcal} kcal.`;
+ const msg=rec.sent?`Logged: ${rec.mi} mi, ${rec.kcal} kcal, added to Momentum.`:DONE.session?'Saved here, but couldn’t reach Momentum. Tap “Send” in Activity to try again.':`Logged: ${rec.mi} mi, ${rec.kcal} kcal.`;
  status(msg,rec.sent||!DONE.session?'':'err');if(AI.speak)voiceSay(msg);
- const cs=$('#doneSec');if(cs)cs.scrollIntoView({behavior:'smooth',block:'start'})});
-function renderDone(){const a=getDone(),sec=$('#doneSec');if(!sec)return;if(!a.length){$('#doneList').innerHTML='';return}
- const now=new Date(),d7=new Date(now-6*864e5).toISOString().slice(0,10),m0=todayISO().slice(0,7);
- const tot=f=>{const x=a.filter(f);return{n:x.length,mi:x.reduce((s,r)=>s+r.mi,0),ft:x.reduce((s,r)=>s+r.ft,0),kcal:x.reduce((s,r)=>s+r.kcal,0)}};
- const w=tot(r=>r.date>=d7),m=tot(r=>r.date.slice(0,7)===m0);
- const box=(l,t)=>`<div class="dntot"><small>${l}</small><b>${t.mi.toFixed(1)} mi</b><small>${t.n} trip${t.n===1?'':'s'} · ${t.ft.toLocaleString()} ft · ${t.kcal.toLocaleString()} kcal</small></div>`;
- $('#doneList').innerHTML=`<div class="dntots">${box('Last 7 days',w)}${box('This month',m)}</div>`+a.slice(0,30).map((r,i)=>{
-  const t=r.mins>=60?Math.floor(r.mins/60)+'h '+(r.mins%60?r.mins%60+'m':''):r.mins+' min';
-  return`<div class="item"><div class="dot">${ic(ACTI[r.act])}</div><div style="flex:1"><b>${esc(r.name)}</b><small>${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${r.mi} mi · ${r.ft.toLocaleString()} ft · ${t.trim()} · ${r.kcal} kcal${r.src==='gpx'?' · GPX':''}</small>
-   <div class="pills">${r.sent?`<span class="pill okp">✓ In Momentum${r.as&&!/^(Walk|Cycle Ride|Trail Ride)$/.test(r.as)?' as '+esc(r.as):''}</span>`:`<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track?`<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>`:''}<button type="button" class="pill" data-dndel="${i}">${ic('x')}Delete</button></div></div></div>`}).join('')}
+ const stx=$('#status');if(stx&&!document.body.classList.contains('v-act'))stx.insertAdjacentHTML('beforeend',' <button type="button" class="linkbtn" data-goact>See Activity</button>')});
+const ACTPER_KEY='milestone-act-period';
+const monOf=ds=>{const d=new Date(ds+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10)};
+const ukDate=ds=>new Date(ds+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const durTxt=m=>{m=Math.round(m||0);return m>=60?Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':''):m+' min'};
+function renderDone(){const a=getDone(),sec=$('#doneSec');if(!sec)return;const st=$('#actStats');
+ $('#actTripsLbl').hidden=!a.length;
+ if(!a.length){$('#doneList').innerHTML='';st.innerHTML='<p class="note" style="margin:0">Nothing logged yet. After a walk or ride, tap <b>Done it</b> under your route, or import a GPX file below.</p>';return}
+ let per='week';try{per=localStorage.getItem(ACTPER_KEY)||'week'}catch(e){}
+ const td=todayISO(),from=per==='week'?monOf(td):per==='month'?td.slice(0,7)+'-01':td.slice(0,4)+'-01-01';
+ const x=a.filter(r=>r.date>=from&&r.date<=td),sum=(l,f)=>l.reduce((s,r)=>s+(+f(r)||0),0);
+ const mi=sum(x,r=>r.mi),walk=sum(x.filter(r=>r.act==='hike'),r=>r.mi),ride=mi-walk,mins=sum(x,r=>r.mins),kcal=sum(x,r=>r.kcal),ft=sum(x,r=>r.ft);
+ const pl={week:'This week',month:'This month',year:'This year'}[per];
+ const sent=x.filter(r=>r.sent),unsent=a.filter(r=>!r.sent);
+ const mom=unsent.length?`<div class="actmom warn"><b>${unsent.length} not in Momentum yet.</b> Momentum needs each one’s date, time, calories and intensity to count it in your week.<br><button type="button" class="pill hot" data-dnsendall>Send ${unsent.length===1?'it':'all '+unsent.length} to Momentum</button></div>`
+  :`<div class="actmom"><b>✓ All in Momentum.</b> ${pl}: ${sent.length} session${sent.length===1?'':'s'}, ${durTxt(sum(sent,r=>r.mins))}, ${Math.round(sum(sent,r=>r.kcal)).toLocaleString()} kcal burned, counted towards your calories and routine.</div>`;
+ // last 12 weeks
+ const wk=[];{const m0=new Date(monOf(td)+'T12:00:00');for(let i=11;i>=0;i--){const d=new Date(m0);d.setDate(d.getDate()-7*i);wk.push(d.toISOString().slice(0,10))}}
+ const wv=wk.map((w,i)=>{const nx=wk[i+1]||'9999';return sum(a.filter(r=>r.date>=w&&r.date<nx),r=>r.mi)}),mx=Math.max(1,...wv);
+ const best=(l,f)=>l.reduce((b,r)=>!b||f(r)>f(b)?r:b,null),bw=best(a.filter(r=>r.act==='hike'),r=>r.mi),br=best(a.filter(r=>r.act!=='hike'),r=>r.mi),bc=best(a,r=>r.ft);
+ const pb=(l,r,v)=>r?`<div><span>${l}</span><b>${v} · ${esc(r.name)}<br><span>${ukDate(r.date)}</span></b></div>`:'';
+ st.innerHTML=`<div class="actper" role="group" aria-label="Period">${['week','month','year'].map(k=>`<button type="button" data-actper="${k}" aria-pressed="${k===per}">${{week:'Week',month:'Month',year:'Year'}[k]}</button>`).join('')}</div>
+  <div class="actbig"><div><b>${mi.toFixed(1)}<small> mi</small></b><small>${x.length} trip${x.length===1?'':'s'}</small></div><div><b>${Math.round(ft).toLocaleString()}<small> ft</small></b><small>climbing</small></div><div><b>${durTxt(mins)}</b><small>${Math.round(kcal).toLocaleString()} kcal</small></div></div>
+  ${walk>0&&ride>0?`<p class="actsplit">${pl}: ${walk.toFixed(1)} mi walking · ${ride.toFixed(1)} mi riding</p>`:''}
+  <p class="actsub">Momentum</p>${mom}
+  <p class="actsub">Miles per week</p><div class="actchart" aria-label="Miles in each of the last 12 weeks">${wv.map((v,i)=>`<i class="${i===11?'now':''}" style="height:${Math.max(2,Math.round(v/mx*100))}%" title="w/c ${ukDate(wk[i])}: ${v.toFixed(1)} mi"></i>`).join('')}</div><div class="actax"><span>12 weeks ago</span><span>max ${mx.toFixed(1)} mi</span><span>this week</span></div>
+  ${bw||br||bc?`<p class="actsub">Personal bests</p><div class="actpb">${pb('Longest walk',bw,bw&&bw.mi+' mi')}${pb('Longest ride',br,br&&br.mi+' mi')}${pb('Most climbing',bc,bc&&bc.ft.toLocaleString()+' ft')}</div>`:''}`;
+ $('#doneList').innerHTML=a.slice(0,30).map((r,i)=>`<div class="item"><div class="dot">${ic(ACTI[r.act])}</div><div style="flex:1"><b>${esc(r.name)}</b><small>${ukDate(r.date)} · ${r.mi} mi · ${r.ft.toLocaleString()} ft${r.src==='gpx'?' · GPX':''}</small>
+   <small style="display:block;margin-top:2px">Momentum: ${esc(r.as||ACTWORD[r.act])} · ${durTxt(r.mins)} · ${r.kcal} kcal · ${r.intensity||'moderate'}</small>
+   <div class="pills">${r.sent?`<span class="pill okp">✓ In Momentum</span>`:`<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track?`<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>`:''}<button type="button" class="pill" data-dndel="${i}">${ic('x')}Delete</button></div></div></div>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-actper]');if(!b)return;try{localStorage.setItem(ACTPER_KEY,b.dataset.actper)}catch(x){}renderDone()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-dnsendall]');if(!b)return;
+ if(!(await aiSession())){status('Sign in in Ask Claude first (your Momentum email), then tap Send again.','err');return}
+ b.disabled=true;b.textContent='Sending…';const a=getDone();let ok=0,bad=0;
+ for(const r of a.filter(r=>!r.sent)){try{if(!r.as)r.as=ACTWORD[r.act];await sendToMomentum(r);r.sent=true;ok++}catch(x){bad++}}
+ putDone(a);renderDone();status(bad?`Sent ${ok}, but ${bad} couldn’t reach Momentum. Try again later.`:`Sent ${ok} to Momentum.`,bad?'err':'')});
+/* ---- Plan | Activity screens ---- */
+function setView(v){const act=v==='act';document.body.classList.toggle('v-act',act);$('#vPlan').setAttribute('aria-pressed',String(!act));$('#vAct').setAttribute('aria-pressed',String(act));
+ try{localStorage.setItem('milestone-view',act?'act':'plan')}catch(e){}if(act)renderDone()}
+$('#vPlan').addEventListener('click',()=>setView('plan'));$('#vAct').addEventListener('click',()=>setView('act'));
+document.addEventListener('click',e=>{if(e.target.closest('[data-goact]')){setView('act');$('#doneSec').scrollIntoView({behavior:'smooth',block:'start'})}});
 $('#doneBtn').addEventListener('click',openDone);
 document.addEventListener('click',async e=>{const s=e.target.closest('[data-dnsend]'),x=e.target.closest('[data-dndel]'),mp=e.target.closest('[data-dnmap]');if(!s&&!x&&!mp)return;const a=getDone();
  if(mp){const r=a[+mp.dataset.dnmap];if(r)showTrack(r.track,r.name);return}
