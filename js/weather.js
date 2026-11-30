@@ -28,7 +28,7 @@ function radarToggle(){if(RADAR.timer){radarStop();return}if(RADAR.frames.length
 function radarStop(){clearInterval(RADAR.timer);RADAR.timer=null;if(RADAR.frames.length)radarShow(RADAR.frames.length-1)}
 layersCtl.addOverlay(RADAR.group,'Rain radar');
 map.on('overlayadd',e=>{if(e.layer!==RADAR.group)return;try{localStorage.setItem('milestone-radar','1')}catch(x){}
- if(!RADAR.ctl)RADAR.ctl=new RadarCtl();RADAR.ctl.addTo(map);radarLabel();radarLoad();
+ if(!RADAR.ctl)RADAR.ctl=new RadarCtl();RADAR.ctl.addTo(map);toTools(RADAR.ctl.getContainer());radarLabel();radarLoad();
  clearInterval(RADAR.refresh);RADAR.refresh=setInterval(()=>{if(!RADAR.timer&&document.visibilityState==='visible')radarLoad()},10*60e3)});
 map.on('overlayremove',e=>{if(e.layer!==RADAR.group)return;try{localStorage.removeItem('milestone-radar')}catch(x){}
  radarStop();clearInterval(RADAR.refresh);RADAR.group.clearLayers();RADAR.frames=[];RADAR.layers=[];if(RADAR.ctl)RADAR.ctl.remove()});

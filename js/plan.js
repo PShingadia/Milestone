@@ -256,8 +256,8 @@ sIn.addEventListener('focus',()=>{if(sugItems.length&&sIn.value.trim().length>1&
 sug.addEventListener('pointerdown',e=>e.preventDefault());
 sug.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(sugItems[+b.dataset.i])});
 sIn.addEventListener('blur',()=>setTimeout(()=>{hideSug();searchMini()},150));
-/* once a start is chosen, the search shrinks to a small pill showing the place; tap it to search again */
-function searchMini(){const s=$('.search');if(!s)return;s.classList.toggle('mini',!!start&&document.activeElement!==sIn);const lab=$('#searchPill');if(lab)lab.textContent=(sIn.value||'Start').split(',')[0]}
+/* once a start is chosen, the search and map tools slide away; the tools button brings them back */
+function searchMini(){const s=$('.search');if(!s)return;const k=start?start.lat+','+start.lon:'';if(k!==searchMini.k){searchMini.k=k;mapTools(!start)}const lab=$('#searchPill');if(lab)lab.textContent=(sIn.value||'Start').split(',')[0]}
 document.addEventListener('click',e=>{const p=e.target.closest('#searchPill');if(!p)return;$('.search').classList.remove('mini');sIn.focus();sIn.select()});
 sIn.addEventListener('keydown',e=>{if(e.key==='Escape')hideSug()});
 $('#milesR').addEventListener('input',e=>setMiles(e.target.value));
