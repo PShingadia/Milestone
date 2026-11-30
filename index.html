@@ -117,7 +117,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--soft);white-space:nowrap}
 .chip.easy,.chip.green{background:#16302a;color:#7fe0ad}.chip.mod{background:#3a2a0c;color:#ffc46b}.chip.hard{background:#3d1622;color:#ff8fb1}
-.dock{margin-top:18px}.dock .go{margin-top:0}.dock .status{margin:0 2px 10px}.dock .status:empty{display:none}
+.dock{position:sticky;bottom:-16px;z-index:800;margin-top:auto;padding:10px 0 16px;background:linear-gradient(transparent,var(--bg) 14px)}.dock .go{margin-top:0;flex:1}.dock .status{margin:0 2px 10px;transition:opacity .4s}.dock .status:empty{display:none}.dock .status.fade{opacity:0}
+.dockrow{display:flex;gap:8px}
+.newbtn{flex:none;width:76px;min-height:56px;border-radius:18px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:600 11.5px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}.newbtn .ic{width:18px;height:18px;color:var(--route)}
+.go.done{background:#3ddbb0;color:#0c0e10;box-shadow:0 8px 20px #3ddbb040}
+.go.teal{background:transparent;color:#7ff0cf;border:2px solid #3ddbb0;box-shadow:none}
+.goopts{display:grid;gap:8px;margin-top:12px}.goopt{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:var(--soft);color:var(--ink);text-decoration:none;font:inherit;text-align:left;cursor:pointer}.goopt .ic{width:22px;height:22px;color:var(--route);flex:none}.goopt b{display:block;font-size:15.5px}.goopt small{color:var(--mute);font-size:12.5px}
 .status{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--mute);margin:12px 2px 0;min-height:22px}
 .status.err{color:#d32f2f}
 .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--route);animation:sp .8s linear infinite;flex:none}
@@ -214,6 +219,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
  body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
  .dock{position:fixed;left:0;right:0;bottom:0;margin:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:800}
  .dock .go{box-shadow:0 6px 16px #ff9a1f40}
+ .dock .go.quiet,.dock .go.teal{box-shadow:none}.dock .go.done{box-shadow:0 6px 16px #3ddbb040}
  .app{display:block;height:auto}
  .mapwrap{height:50vh;min-height:320px}
  .side{overflow:visible;padding:12px}
@@ -423,8 +429,6 @@ body:not(.v-act) #doneSec{display:none}
     </div>
     <button type="button" class="link" id="resetBtn">Reset all options</button>
     </div>
-    <div class="dock"><div class="status" id="status" role="status"></div>
-    <button class="go" id="goBtn"><svg class="ic"><use href="#i-route"/></svg><span>Plan my route</span></button></div>
   </div></section>
   <section id="resCard" hidden>
   <div class="card hero">
@@ -442,7 +446,7 @@ body:not(.v-act) #doneSec{display:none}
       <button class="act" id="followBtn"><svg class="ic"><use href="#i-nav"/></svg><span>Follow me</span></button>
       <a class="act" id="gmapsLink" target="_blank" rel="noopener"><svg class="ic"><use href="#i-ext"/></svg>Google</a>
     </div>
-    <button class="donebtn" id="doneBtn" type="button">✓ Done it: log this walk</button>
+    <button class="donebtn" id="doneBtn" type="button" hidden>✓ Done it: log this walk</button>
   </div></section>
 
   <section id="poiSec" hidden>
@@ -488,6 +492,9 @@ body:not(.v-act) #doneSec{display:none}
 
 
 
+  <div class="dock" id="dock"><div class="status" id="status" role="status"></div>
+    <div class="dockrow"><button class="newbtn" id="newBtn" type="button" hidden><svg class="ic"><use href="#i-route"/></svg><span>New route</span></button>
+    <button class="go" id="goBtn"><svg class="ic"><use href="#i-route"/></svg><span>Plan my route</span></button></div></div>
   <p class="note" style="padding:0 6px">Maps, places and taxis © OpenStreetMap contributors. Routing by BRouter. Search by Photon. Station data from UK Railway Stations (ODbL).</p>
 </aside>
 </div>
@@ -545,7 +552,8 @@ const angDiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
 async function getJSON(url,opt={},ms=25000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw new Error((await r.text()).slice(0,160)||('HTTP '+r.status));return await r.json()}finally{clearTimeout(t)}}
 let PLANGEN=0,PLANNING=0,STALE=0;
-function status(m,kind){if(kind==='busy'&&!PLANNING&&Date.now()<STALE)return;const s=$('#status');if(!m){s.innerHTML='';return}s.className='status'+(kind==='err'?' err':'');s.innerHTML=(kind==='busy'?'<span class="spin"></span>':'')+'<span></span>';s.lastChild.textContent=m}
+function status(m,kind){clearTimeout(status.t);if(kind==='busy'&&!PLANNING&&Date.now()<STALE)return;const s=$('#status');s.classList.remove('fade');if(!m){s.innerHTML='';return}s.className='status'+(kind==='err'?' err':'');s.innerHTML=(kind==='busy'?'<span class="spin"></span>':'')+'<span></span>';s.lastChild.textContent=m
+ if(kind!=='busy'){const keep=kind==='err'?9000:5000;status.t=setTimeout(()=>{s.classList.add('fade');status.t=setTimeout(()=>{s.innerHTML='';s.classList.remove('fade')},450)},keep)}}
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 async function overpassRace(q,secs=15){const body='data='+encodeURIComponent(`[out:json][timeout:${secs}];`+q),opt={method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body};
  const urls=OVERPASS.concat(['https://maps.mail.ru/osm/tools/overpass/api/interpreter']);
@@ -888,7 +896,7 @@ async function plan(opt){
  const again=!!(opt&&opt.again),ws=again&&last&&last.data?(last.data.stops||[]):wantedStops();
  if($('#wantCafe').checked||$('#wantPub').checked){$('#wantCafe').checked=false;$('#wantPub').checked=false;$$stop();$('#stopHint').textContent=''}
  const gen=++PLANGEN;PLANNING=gen;STALE=0;NEWMODE=0;
- const btn=$('#goBtn');btn.disabled=true;btn.classList.remove('quiet');btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
+ const btn=$('#goBtn');btn.disabled=true;btn.className='go';$('#newBtn').hidden=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
  routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
  try{
   if(!navigator.onLine)throw new Error('You’re offline. Planning a route needs signal, but your saved routes below still work.');
@@ -970,19 +978,49 @@ function render(d,fresh,keep){
   PSIG=optSig();btnUi();
 }
 /* everything that belongs to the previous route is cleared when a new one is shown */
-function resetExtras(){NEWMODE=0;setRadio('poi','off');PX.lastMode=null;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
+function resetExtras(){NEWMODE=0;GOSTATE='ready';setRadio('poi','off');PX.lastMode=null;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
  const pp=$('#poiPick');if(pp)pp.hidden=true;['#poiNote','#poiInfo'].forEach(q=>{const e=$(q);if(e)e.innerHTML=''});const pa=$('#poiAdded');if(pa){pa.hidden=true;pa.innerHTML=''}
  if(helpLayer)helpLayer.clearLayers();if(followId!=null)follow()}
 /* the big button says what it will do */
 let NEWMODE=0,PSIG='';
 function optSig(){return JSON.stringify([val('act'),val('trip'),val('trip')==='full'?val('ret'):'',val('diff'),val('dir'),$('#country').checked,String($('#miles').value),start?start.lat.toFixed(5)+','+start.lon.toFixed(5):'',val('trip')==='full'?$('#leaveIn').value:'',AIVIA.map(v=>v.name).join('|')])}
-function btnUi(){const b=$('#goBtn');if(!b||PLANNING)return;let t='Plan my route',q=false;
- if(!start&&!$('#startIn').value.trim()){t='Set a start point';q=true}
- else if(last&&last.data&&!NEWMODE){if(optSig()!==PSIG)t='Re-plan with new options';else{t='Start a new route';q=true}}
- b.lastChild.textContent=t;b.classList.toggle('quiet',q);b.dataset.mode=t}
-function goClick(){const m=$('#goBtn').dataset.mode;
- if(m==='Set a start point'){status('Choose a start first: search for a place, tap the map, or use your location.');const c=$('#planCard');c.classList.remove('collapsed');c.scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('#startIn').focus(),300);return}
- if(m==='Start a new route'){NEWMODE=1;const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'});btnUi();status('Change anything you like, then tap Plan my route. Your current route stays until you do.');return}
+let GOSTATE='ready'; // ready → going (sent to Komoot / Google / following) → logged
+function btnUi(){const b=$('#goBtn'),nb=$('#newBtn');if(!b)return;
+ if(PLANNING){nb.hidden=true;return}
+ let t='Plan my route',cls='';const hasRoute=!!(last&&last.data)&&!NEWMODE,act=document.body.classList.contains('v-act');
+ if(act){t='Import a walk or ride';cls='teal'}
+ else if(!start&&!$('#startIn').value.trim()){t='Choose a start';cls='quiet'}
+ else if(hasRoute){if(optSig()!==PSIG)t='Re-plan with new options';
+  else if(GOSTATE==='going'){t='Done it: log this '+(last.act==='hike'?'walk':'ride');cls='done'}
+  else if(GOSTATE==='logged'){t='✓ Logged · See Activity';cls='teal'}
+  else t='Let’s go'}
+ nb.hidden=!(hasRoute&&!act);
+ b.lastChild.textContent=t;b.className='go'+(cls?' '+cls:'');b.dataset.mode=t;
+ const ic0=b.querySelector('use');if(ic0)ic0.setAttribute('href',t==='Let’s go'?'#i-nav':cls==='done'||cls==='teal'?'#i-flag':'#i-route')}
+function newRoute(){NEWMODE=1;const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'});btnUi();status('Change anything you like, then tap Plan my route. Your current route stays until you do.')}
+function setGo(st){if(!last||!last.data)return;if(st==='going'&&GOSTATE==='logged')return;GOSTATE=st;btnUi()}
+function goSheet(){if(!last)return;let ov=$('#goOv');if(!ov){ov=document.createElement('div');ov.id='goOv';ov.className='dnov';document.body.appendChild(ov)}
+ const share=!$('#shareBtn').hidden,walk=last.act==='hike';
+ ov.innerHTML=`<div class="card dnsheet"><div class="dnhead"><h3>Let’s go</h3><button type="button" class="dnx" data-goclose aria-label="Close">×</button></div>
+ <p class="note" style="margin:4px 0 0">How do you want to follow the route?</p><div class="goopts">
+ <a class="goopt" href="${$('#toStartBtn').href}" target="_blank" rel="noopener" data-gopick><svg class="ic"><use href="#i-nav"/></svg><span><b>Directions to the start</b><small>Google Maps from where you are now</small></span></a>
+ <button type="button" class="goopt" data-gopick="${share?'share':'gpx'}"><svg class="ic"><use href="#i-${share?'share':'dl'}"/></svg><span><b>${share?'Send to Komoot or another app':'Download GPX for Komoot'}</b><small>Turn-by-turn in Komoot, OS Maps or your watch</small></span></button>
+ <a class="goopt" href="${$('#gmapsLink').href}" target="_blank" rel="noopener" data-gopick><svg class="ic"><use href="#i-ext"/></svg><span><b>Open in Google Maps</b><small>${walk?'Walking':'Cycling'} directions along the route</small></span></a>
+ <button type="button" class="goopt" data-gopick="follow"><svg class="ic"><use href="#i-locate"/></svg><span><b>Follow me on this map</b><small>See where you are on the route in Milestone</small></span></button>
+ </div><p class="note" style="margin:12px 0 0">When you’re back, the button at the bottom changes to <b>Done it</b> so you can log it.</p></div>`;ov.hidden=false}
+document.addEventListener('click',e=>{const ov=$('#goOv');if(!ov||ov.hidden)return;
+ if(e.target.closest('[data-goclose]')||e.target===ov){ov.hidden=true;return}
+ const g=e.target.closest('[data-gopick]');if(!g)return;const k=g.dataset.gopick;ov.hidden=true;
+ if(k==='share')shareGpx();else if(k==='gpx')dl();else if(k==='follow'){if(followId==null)follow();$('#map').scrollIntoView({behavior:'smooth',block:'start'})}
+ setGo('going')});
+['#shareBtn','#gpxBtn','#gmapsLink','#toStartBtn'].forEach(q=>{const el=$(q);if(el)el.addEventListener('click',()=>setGo('going'))});
+$('#followBtn').addEventListener('click',()=>setTimeout(()=>{if(followId!=null)setGo('going')},0));
+function goClick(){const m=$('#goBtn').dataset.mode||'';
+ if(m==='Import a walk or ride'){$('#gpxFile').click();return}
+ if(m==='Choose a start'){status('Choose a start first: search for a place, tap the map, or use your location.');window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('#startIn').focus(),300);return}
+ if(m==='Let’s go'){goSheet();return}
+ if(/^Done it/.test(m)){openDone();return}
+ if(/Logged/.test(m)){setView('act');$('#doneSec').scrollIntoView({behavior:'smooth',block:'start'});return}
  plan()}
 
 /* ---------- gpx / share / follow ---------- */
@@ -1063,7 +1101,7 @@ $('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if
 document.querySelectorAll('input[type=radio]').forEach(r=>r.addEventListener('change',syncUI));$('#country').addEventListener('change',()=>{summary();save()});
 ['#wantCafe','#wantPub'].forEach(q=>$(q).addEventListener('change',syncUI));$('#leaveIn').addEventListener('change',syncUI);$('#leaveNow').addEventListener('click',()=>{$('#leaveIn').value='';syncUI()});
 $('#psum').addEventListener('click',()=>{const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'})});
-$('#goBtn').addEventListener('click',goClick);$('#againBtn').addEventListener('click',()=>plan({again:true}));$('#startIn').addEventListener('input',()=>btnUi());
+$('#goBtn').addEventListener('click',goClick);$('#newBtn').addEventListener('click',newRoute);$('#againBtn').addEventListener('click',()=>plan({again:true}));$('#startIn').addEventListener('input',()=>btnUi());
 $('#gpxBtn').addEventListener('click',gpx);$('#saveBtn').addEventListener('click',toggleSave);$('#clrBtn').addEventListener('click',clearAll);$('#resetBtn').addEventListener('click',resetOpts);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
 {const d=new Date(),h=d.getHours();$('#greet').textContent=`${h<12?'Good morning':h<18?'Good afternoon':'Good evening'} · ${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}`}
 setRadio('poi','off');load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;
@@ -1287,7 +1325,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='doneForm')return;
  if(+$('#dnKg').value)try{localStorage.setItem(WKEY,$('#dnKg').value)}catch(x){}
  const S=DONE.src,rec={id:'ms-'+Date.now().toString(36),date:$('#dnDate').value||todayISO(),name:S.name,act:S.act,mi:v.mi,ft:v.ft,mins:v.mins,
   kcal:+$('#dnKcal').value||v.kcal,intensity:v.intensity,as:DONE.session?$('#dnAs').value:ACTWORD[S.act],sent:false,at:Date.now()};
- if(S.kind==='gpx'){rec.src='gpx';rec.start=S.start;rec.track=S.track}
+ if(S.kind==='gpx'){rec.src='gpx';rec.start=S.start;rec.track=S.track}else if(typeof setGo==='function')setGo('logged')
  $('#dnSave').disabled=true;$('#dnSave').textContent='Saving…';
  if(DONE.session){try{await sendToMomentum(rec);rec.sent=true}catch(x){rec.sendError=String(x.message||x)}}
  const a=getDone();a.unshift(rec);a.sort((x,y)=>x.date===y.date?y.at-x.at:x.date<y.date?1:-1);putDone(a);renderDone();$('#doneOv').hidden=true;
@@ -1331,7 +1369,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-dnse
  putDone(a);renderDone();status(bad?`Sent ${ok}, but ${bad} couldn’t reach Momentum. Try again later.`:`Sent ${ok} to Momentum.`,bad?'err':'')});
 /* ---- Plan | Activity screens ---- */
 function setView(v){const act=v==='act';document.body.classList.toggle('v-act',act);$('#vPlan').setAttribute('aria-pressed',String(!act));$('#vAct').setAttribute('aria-pressed',String(act));
- try{localStorage.setItem('milestone-view',act?'act':'plan')}catch(e){}if(act)renderDone()}
+ try{localStorage.setItem('milestone-view',act?'act':'plan')}catch(e){}if(act)renderDone();btnUi()}
 $('#vPlan').addEventListener('click',()=>setView('plan'));$('#vAct').addEventListener('click',()=>setView('act'));
 document.addEventListener('click',e=>{if(e.target.closest('[data-goact]')){setView('act');$('#doneSec').scrollIntoView({behavior:'smooth',block:'start'})}});
 $('#doneBtn').addEventListener('click',openDone);
