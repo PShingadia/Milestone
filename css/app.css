@@ -301,3 +301,13 @@ body:not(.v-act) #doneSec{display:none}
 .actmom{background:#16302a;color:#bff5dc;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45}.actmom.warn{background:#3a2a12;color:#ffd9a0}.actmom .pill{margin-top:8px}
 .dntot{background:var(--soft);border-radius:16px;padding:12px}.dntot b{display:block;font:800 26px 'Barlow Condensed',Inter,sans-serif;color:#7ff0cf}.dntot small{color:var(--mute);font-size:12px}
 .okp{background:#3ddbb01f;color:#7ff0cf}
+/* Before you go */
+.cklbl{font:700 11.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:16px 2px 8px}.cklbl:first-child{margin-top:4px}
+.surfbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft)}.surfbar i{display:block;height:100%}
+.surfbar .paved,.surfleg .paved{background:#8d959c}.surfbar .gravel,.surfleg .gravel{background:#d9a441}.surfbar .rough,.surfleg .rough{background:#7a5230}
+.surfleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 2px 0;font-size:13px;color:var(--mute)}.surfleg span{display:inline-flex;align-items:center;gap:6px}.surfleg i{width:10px;height:10px;border-radius:3px;display:inline-block}.surfleg b{color:var(--ink)}
+.cklist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}.cklist li{padding:9px 12px;border-radius:12px;background:var(--soft);font-size:14px;border-left:4px solid #3a3f48}
+.cklist li.warn{border-left-color:#ffb020}.cklist li.busy{border-left-color:#ff4d4f}.cklist li.foot{border-left-color:#c77dff}.cklist li.unpaved{border-left-color:#b08968}.cklist li.ok{border-left-color:#3ddbb0}
+#ckShow.on{border-color:#ff4d4f;color:#ff8f8f}
+.wxline{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:14px;color:var(--mute)}.wxline b{font:800 24px 'Barlow Condensed',Inter,sans-serif;color:var(--ink)}
+.kit{list-style:none;margin:0;padding:0;display:grid;gap:6px}.kit li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4;padding:8px 10px;border-radius:12px;background:var(--soft)}.kit li span{flex:none;width:22px;text-align:center}

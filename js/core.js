@@ -76,7 +76,7 @@ async function route(pts,act){
  for(const prof of profOK[act]?[profOK[act]]:PROFILES[act]){
   try{const j=await getJSON(`https://brouter.de/brouter?lonlats=${ll.join('|')}&profile=${prof}&alternativeidx=0&format=geojson`);
    const f=j.features[0];profOK[act]=prof;
-   return{coords:f.geometry.coordinates.map(c=>[c[1],c[0],c[2]]),km:+f.properties['track-length']/1000,ascent:+f.properties['filtered ascend']||0,rural:ruralShare(f.properties.messages)}}
+   return{coords:f.geometry.coordinates.map(c=>[c[1],c[0],c[2]]),km:+f.properties['track-length']/1000,ascent:+f.properties['filtered ascend']||0,rural:ruralShare(f.properties.messages),check:(typeof routeCheck==='function'?routeCheck(f.properties.messages,act):null)}}
   catch(e){lastErr=e;if(/position|not mapped|island|no track/i.test(e.message))throw e}}
  try{const svc=act==='hike'?'routed-foot':'routed-bike';
   const j=await getJSON(`https://routing.openstreetmap.de/${svc}/route/v1/driving/${ll.join(';')}?overview=full&geometries=geojson`);

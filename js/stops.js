@@ -68,7 +68,7 @@ async function applyStops(d){
  if(!vias.length)return{...d,stopRes:out};
  const via=d.trip==='round'?[d.start,pointAt(c,0.25),...vias,pointAt(c,0.75),d.start]:d.trip==='half'?[d.start,...vias]:[d.start,...vias,tail];
  statusMsg('Routing via your stop'+(vias.length>1?'s':'')+'…','busy');
- try{const r=await route(via,d.act);out.forEach(o=>{if(o.where==='half'&&o.pick)o.via=true});return{...d,c:rc(r),km:r.km,asc:r.ascent,rural:r.rural,fp:fpm(r),stopRes:out}}
+ try{const r=await route(via,d.act);out.forEach(o=>{if(o.where==='half'&&o.pick)o.via=true});return{...d,c:rc(r),km:r.km,asc:r.ascent,rural:r.rural,check:r.check,fp:fpm(r),stopRes:out}}
  catch(e){return{...d,stopRes:out}}}
 function renderStops(d){const res=d.stopRes||(d.stop?[d.stop]:null),sec=$('#stopSec'),box=$('#stopCard');
  if(!res||!res.length){sec.hidden=true;return}sec.hidden=false;

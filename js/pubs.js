@@ -72,8 +72,8 @@ async function poiAdd(k){const p=PX.list[+k];if(!p)return;
  const i=Math.min(Math.max(0,p.i),c.length-2),A={lat:c[i][0],lon:c[i][1]},B={lat:c[i+1][0],lon:c[i+1][1]};
  let r;try{r=await route([A,{lat:p.lat,lon:p.lon},B],d.act)}catch(e){statusMsg('Couldn’t work out the way to '+p.name+'. Try another.','err');return}
  const nc=c.slice(0,i).concat(r.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])])).concat(c.slice(i+2));
- const base=d.preStops||{c:d.c,km:d.km,asc:d.asc,fp:d.fp,vias:d.vias||[]};
- const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([{name:p.name,lat:p.lat,lon:p.lon,poi:true}]),preStops:base,t:Date.now()};
+ const base=d.preStops||{c:d.c,km:d.km,asc:d.asc,fp:d.fp,vias:d.vias||[],check:d.check||null};
+ const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([{name:p.name,lat:p.lat,lon:p.lon,poi:true}]),preStops:base,check:mergeCheck(d.check,r.check),t:Date.now()};
  nd.fp=nd.asc==null?d.fp:Math.round(nd.asc*3.281/((nd.trip==='half'?nd.km*2:nd.km)/KM));
  PX.lastMode=val('poi');setRadio('poi','off');if(poiLayer)poiLayer.clearLayers();$('#poiPick').hidden=true;$('#poiNote').textContent='';
  render(nd,false,true);poiAddedUi();poiSectionUi();statusMsg(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
@@ -88,7 +88,7 @@ window.addEventListener('unhandledrejection',e=>{try{const m=e.reason&&e.reason.
 function poiAddedUi(){const box=$('#poiAdded');if(!box)return;const d=last&&last.data,added=d&&d.preStops?(d.vias||[]).filter(v=>v.poi):[];
  if(!added.length){box.hidden=true;box.innerHTML='';poiSectionUi();return}
  box.hidden=false;box.innerHTML=`<div class="poiadded"><b>On your route:</b> ${added.map(v=>'★ '+esc(v.name)).join(', ')}<div class="pills" style="margin-top:8px"><button type="button" class="pill" data-poiclear>${ic('route')}Remove and choose again</button></div></div>`;poiSectionUi()}
-function poiClear(){const d=last&&last.data;if(!d||!d.preStops)return;const b=d.preStops,nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,t:Date.now()};delete nd.preStops;
+function poiClear(){const d=last&&last.data;if(!d||!d.preStops)return;const b=d.preStops,nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,check:b.check||d.check,t:Date.now()};delete nd.preStops;
  render(nd,false,true);poiAddedUi();setRadio('poi',PX.lastMode||'both');poiSectionUi();poiRefresh();statusMsg('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-poiclear]'))poiClear()});
 

@@ -7,7 +7,7 @@ const VERSION = 'milestone-v3';
 const SHELL = VERSION + '-shell';
 const TILES = 'milestone-tiles';
 const MAX_TILES = 1500;
-const CODE = ['./css/app.css', './js/errors.js', './js/core.js', './js/stops.js', './js/home.js', './js/plan.js', './js/ai.js', './js/activity.js', './js/phone.js', './js/where.js', './js/pubs.js'];
+const CODE = ['./css/app.css', './js/errors.js', './js/core.js', './js/stops.js', './js/home.js', './js/check.js', './js/plan.js', './js/ai.js', './js/activity.js', './js/phone.js', './js/where.js', './js/pubs.js'];
 const CORE = ['./', './index.html', ...CODE, './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

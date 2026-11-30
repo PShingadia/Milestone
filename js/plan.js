@@ -55,7 +55,7 @@ async function plan(opt){
  if($('#wantCafe').checked||$('#wantPub').checked){$('#wantCafe').checked=false;$('#wantPub').checked=false;$$stop();$('#stopHint').textContent=''}
  const gen=++PLANGEN;PLANNING=gen;STALE=0;NEWMODE=0;
  const btn=$('#goBtn');btn.disabled=true;btn.className='go';$('#newBtn').hidden=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
- routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
+ routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
  try{
   if(!navigator.onLine)throw new Error('You’re offline. Planning a route needs signal, but your saved routes below still work.');
   const q=$('#startIn').value.trim();
@@ -74,14 +74,14 @@ async function plan(opt){
    if(res)place=res.place;else note='I couldn’t find a station or village at that distance, so this ends at the best point I found. ';
    if(!res)res=await planLine(T,act,brg,'Finding a finish point')}
   const pl=place?{name:place.name,type:place.type,lat:place.lat,lon:place.lon}:null;
-  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:ws,leave:+leaveDate()};
+  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,check:res.check,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:ws,leave:+leaveDate()};
   const anyVia=x=>(x.stopRes||[]).some(o=>o.via);
   if(d.stops.length){d=await applyStops(d);
    const eff=x=>x.trip==='half'?x.km*2:x.km;
    if(anyVia(d)&&trip!=='full'&&eff(d)>T*1.1){
     const T2=T*T/eff(d);statusMsg('Shortening the route so the stop still fits your distance…','busy');
     try{const r2=trip==='round'?await best((b,q)=>planRound(T2,act,b,q),T2,brg,fixed):await best((b,q)=>planLine(T2/2,act,b,'Finding a turnaround point',q),T2/2,brg,fixed);
-     const d2=await applyStops({...d,c:rc(r2),km:r2.km,asc:r2.ascent,rural:r2.rural,fp:fpm(r2),stopRes:null});
+     const d2=await applyStops({...d,c:rc(r2),km:r2.km,asc:r2.ascent,rural:r2.rural,check:r2.check,fp:fpm(r2),stopRes:null});
      if(anyVia(d2)&&Math.abs(eff(d2)-T)<Math.abs(eff(d)-T))d=d2}catch(e){}}}
   if(gen!==PLANGEN)return;
   render(d,true);
@@ -132,11 +132,12 @@ function render(d,fresh,keep){
   if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   last.hours=hours;
   if(trip==='full')gettingHome(end,act);else $('#homeSec').hidden=true;
+  try{renderCheck(d)}catch(e){}
   poiSectionUi();
   PSIG=optSig();btnUi();
 }
 /* everything that belongs to the previous route is cleared when a new one is shown */
-function resetExtras(){NEWMODE=0;GOSTATE='ready';setRadio('poi','off');PX.lastMode=null;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
+function resetExtras(){NEWMODE=0;try{checkHighlight(false)}catch(e){}GOSTATE='ready';setRadio('poi','off');PX.lastMode=null;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
  const pp=$('#poiPick');if(pp)pp.hidden=true;['#poiNote','#poiInfo'].forEach(q=>{const e=$(q);if(e)e.innerHTML=''});const pa=$('#poiAdded');if(pa){pa.hidden=true;pa.innerHTML=''}
  if(helpLayer)helpLayer.clearLayers();if(followId!=null)follow()}
 /* the big button says what it will do */
@@ -207,7 +208,7 @@ function follow(){const b=$('#followBtn');
 /* ---------- clear, reset, saved ---------- */
 function clearAll(){start=null;NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
- $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
+ $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
 function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
  $('#country').checked=false;$('#wantCafe').checked=false;$('#wantPub').checked=false;$('#leaveIn').value='';setMiles(10);syncUI();statusMsg('Options reset.')}
 const SKEY='milestone-saved';

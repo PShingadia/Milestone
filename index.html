@@ -163,6 +163,9 @@
     <button class="donebtn" id="doneBtn" type="button" hidden>✓ Done it: log this walk</button>
   </div></section>
 
+  <section id="checkSec" hidden>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-up"/></svg>Before you go</p><p class="secdesc">Surface, safety check, weather and what to take</p></div><div id="checkCard"></div></div></section>
+
   <section id="poiSec" hidden>
   <div class="card">
     <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-cafe"/></svg>Stops</p><p class="secdesc">Pubs and cafés along your route, in walking order · pick one and I’ll reroute you</p></div>
@@ -222,6 +225,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/core.js"></script>
 <script src="js/stops.js"></script>
 <script src="js/home.js"></script>
+<script src="js/check.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/activity.js"></script>
