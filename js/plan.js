@@ -1,0 +1,270 @@
+/* Milestone · plan.js: Planner options, the main plan/render flow, GPX/share/follow, clear/reset/saved routes, events.
+   The app's scripts share one global scope; load order is set in index.html. */
+'use strict';
+/* ---------- ui state ---------- */
+const tripHints={round:'A loop that brings you back to where you started.',half:'Go out half the distance, then come back the same way.',full:'Go the whole distance one way, then get a train or taxi home.'};
+const PRE=[3,5,10,15,20,30,50];
+$('#presets').innerHTML=PRE.map(n=>`<button type="button" data-m="${n}">${n} mi</button>`).join('');
+function setMiles(m){m=clamp(Math.round(+m||1),1,150);$('#miles').value=m;$('#milesR').value=Math.min(100,m);summary();save()}
+const diffHints={any:'No preference: just the best match for distance.',easy:'Flattest route I can find.',mod:'Some hills, nothing too steep for long.',hard:'Hilliest route I can find for the distance.'};
+function summary(){const n={hike:'Hike',road:'Road bike',trail:'Trail bike'},t={round:'Round',half:'Half way & back',full:'Full distance'},d={any:'',easy:'Easy',mod:'Moderate',hard:'Challenging'};
+ $('#planSum').textContent=[($('#miles').value||10)+' mi',n[val('act')],t[val('trip')],d[val('diff')],$('#country').checked?'Countryside':'',...wantedStops().map(w=>(w.kind==='pub'?'Pub':'Café')+(w.where==='half'?(val('trip')==='half'?' at turnaround':' halfway'):' at end')),$('#leaveIn').value?'Leave '+$('#leaveIn').value:''].filter(Boolean).join(' · ')}
+function $$stop(){document.querySelectorAll('.stoprow').forEach((r,i)=>r.classList.toggle('off',!(i?$('#wantPub'):$('#wantCafe')).checked))}
+function syncUI(){const tt=val('trip'),full=tt==='full';
+ document.querySelectorAll('.endOpt').forEach(l=>{l.hidden=!full;l.parentElement.classList.toggle('one',!full)});
+ if(!full)for(const n of['cafeWhere','pubWhere'])setRadio(n,'half');
+ document.querySelectorAll('.hwTxt').forEach(x=>x.textContent=tt==='half'?'At the turnaround':'Halfway');
+ summary();const ws=wantedStops();$$stop();$('#leaveBlk').hidden=!full;$('#leaveRow').hidden=false;$('#stopHint').textContent=ws.length?ws.map(w=>(w.kind==='pub'?'Pub':'Café')+' '+(w.where==='half'?(val('trip')==='half'?'at the turnaround':'about halfway'):(val('trip')==='full'?'near the finish':'near your start when you get back'))).join(' · ')+'. I’ll pick places that should be open when you arrive.':'';const t=val('trip');$('#tripHint').textContent=tripHints[t];const d=val('diff'),b=BANDS[val('act')][d];$('#diffHint').textContent=diffHints[d]+(d!=='any'?` Aiming for ${d==='hard'?'over '+b[0]:d==='easy'?'under '+b[1]:b[0]+'–'+b[1]} ft of climbing per mile.`:'');$('#retBox').hidden=t!=='full';save()}
+function save(){try{localStorage.setItem('milestone',JSON.stringify({act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),cafe:$('#wantCafe').checked,pub:$('#wantPub').checked,cafeWhere:val('cafeWhere'),pubWhere:val('pubWhere'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}try{btnUi()}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('milestone')||'null');if(!s)return;
+ if(s.country)$('#country').checked=true;for(const n of['act','trip','ret','diff','cafeWhere','pubWhere']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
+ if(s.miles)setMiles(s.miles);if(s.start)setStart(s.start,s.label)}catch(e){}}
+function fmtTime(h){const m=Math.round(h*60/5)*5;return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
+
+/* ---------- via: named places to pass through (set by the AI assistant) ---------- */
+let AIVIA=[];
+async function geocodeNear(q,p,T){const r=Math.max(0.08,Math.min(1.2,T/111*0.8));
+ try{const j=await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=gb&bounded=1&viewbox=${(p.lon-r*1.6).toFixed(4)},${(p.lat+r).toFixed(4)},${(p.lon+r*1.6).toFixed(4)},${(p.lat-r).toFixed(4)}&q=`+encodeURIComponent(q));
+  if(j.length)return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){}
+ const nm=q.split(',')[0].trim().replace(/^the\s+/i,'').replace(/[^\w\s'’&-]/g,'').replace(/['’]/g,'.');
+ if(nm.length>2){try{const j=await overpass(`nwr["name"~"${nm}",i](around:${Math.round(Math.min(40000,T*800))},${p.lat},${p.lon});out center 5;`);
+  const e=j.elements.map(pt).filter(x=>x.lat).sort((a,b)=>hav(p,a)-hav(p,b))[0];if(e)return{lat:e.lat,lon:e.lon}}catch(e){}}
+ const g=await geocode(q);if(hav(p,g)>Math.max(30,T*1.2))throw new Error('too far');return g}
+async function resolveVias(T){const out=[];let note='';
+ for(const v of AIVIA){if(v.lat!=null){out.push(v);continue}
+  statusMsg(`Finding ${v.name}…`,'busy');
+  try{const g=await geocodeNear(v.query||v.name,start,T);v.lat=g.lat;v.lon=g.lon;out.push(v)}catch(e){note+=`I couldn’t find ${v.name} near your start, so the route doesn’t go there. `}}
+ return{vias:out,note}}
+async function planVia(T,act,trip,vias,brg){
+ const lastV=vias[vias.length-1],b0=brgTo(start,lastV);
+ if(trip==='round'){statusMsg(`Planning a loop via ${vias.map(v=>v.name).join(' and ')}…`,'busy');
+  const base=await route([start,...vias,start],act);if(base.km>=T*0.9)return base;
+  const mid={lat:(start.lat+lastV.lat)/2,lon:(start.lon+lastV.lon)/2},r0=Math.max(0.3,(T-base.km)/2.4);
+  return fit((s,o)=>[start,...vias,dest(mid,b0+90+o,r0*s),start],T,act,'Stretching the loop to your distance',false)}
+ if(trip==='half'){const H=T/2;statusMsg(`Planning out to ${lastV.name}…`,'busy');
+  const base=await route([start,...vias],act);if(base.km>=H*0.85)return base;
+  return fit((s,o)=>[start,...vias,dest(lastV,b0+o,Math.max(0.3,(H-base.km)/1.3)*s)],H,act,'Finding a turnaround point past '+lastV.name,false)}
+ let res=null;try{res=await planToEnd(T,act,b0,false,val('ret'))}catch(e){}
+ if(res){statusMsg(`Routing via ${vias.map(v=>v.name).join(' and ')}…`,'busy');try{const r=await route([start,...vias,res.place],act);return{...r,place:res.place}}catch(e){}}
+ return fit((s,o)=>[start,...vias,dest(lastV,b0+o,Math.max(0.3,(T-hav(start,lastV)*1.3)/1.3)*s)],T,act,'Finding a finish point past '+lastV.name,false)}
+
+/* ---------- main ---------- */
+function cancelPlan(msg){if(!PLANNING)return;PLANGEN++;PLANNING=0;STALE=Date.now()+60000;routeLayer.clearLayers();const b=$('#goBtn');b.disabled=false;b.classList.remove('quiet');$('#againBtn').disabled=false;btnUi();statusMsg(msg||'Options changed, so I stopped planning. Tap Plan my route to plan with the new settings.')}
+async function plan(opt){
+ const again=!!(opt&&opt.again),ws=again&&last&&last.data?(last.data.stops||[]):wantedStops();
+ if($('#wantCafe').checked||$('#wantPub').checked){$('#wantCafe').checked=false;$('#wantPub').checked=false;$$stop();$('#stopHint').textContent=''}
+ const gen=++PLANGEN;PLANNING=gen;STALE=0;NEWMODE=0;
+ const btn=$('#goBtn');btn.disabled=true;btn.className='go';$('#newBtn').hidden=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
+ routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
+ try{
+  if(!navigator.onLine)throw new Error('You’re offline. Planning a route needs signal, but your saved routes below still work.');
+  const q=$('#startIn').value.trim();
+  if(q&&!start){statusMsg('Finding your start…','busy');const g=await geocode(q);setStart(g,g.label)}
+  if(!start)throw new Error('Choose a start first: search for a place, tap the map, or use your location.');
+  const miles=clamp(+$('#miles').value||10,1,150),T=miles*KM,act=val('act'),trip=val('trip'),dir=val('dir');
+  const brg=dir==='any'?Math.random()*360:+dir;
+  let res=null,end=null,place=null,note='';
+  const fixed=dir!=='any';
+  let vias=[];if(AIVIA.length){const rv=await resolveVias(T);vias=rv.vias;note+=rv.note}
+  if(vias.length){res=await planVia(T,act,trip,vias,brg);if(trip==='round')end=start;else if(trip==='full'&&res.place)place=res.place}
+  else if(trip==='round'){res=await best((b,q)=>planRound(T,act,b,q),T,brg,fixed);end=start}
+  else if(trip==='half'){res=await best((b,q)=>planLine(T/2,act,b,'Finding a turnaround point',q),T/2,brg,fixed)}
+  else{
+   try{res=await planToEnd(T,act,brg,dir==='any',val('ret'))}catch(e){res=null}
+   if(res)place=res.place;else note='I couldn’t find a station or village at that distance, so this ends at the best point I found. ';
+   if(!res)res=await planLine(T,act,brg,'Finding a finish point')}
+  const pl=place?{name:place.name,type:place.type,lat:place.lat,lon:place.lon}:null;
+  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,fp:fpm(res),miles,diff:val('diff'),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:ws,leave:+leaveDate()};
+  const anyVia=x=>(x.stopRes||[]).some(o=>o.via);
+  if(d.stops.length){d=await applyStops(d);
+   const eff=x=>x.trip==='half'?x.km*2:x.km;
+   if(anyVia(d)&&trip!=='full'&&eff(d)>T*1.1){
+    const T2=T*T/eff(d);statusMsg('Shortening the route so the stop still fits your distance…','busy');
+    try{const r2=trip==='round'?await best((b,q)=>planRound(T2,act,b,q),T2,brg,fixed):await best((b,q)=>planLine(T2/2,act,b,'Finding a turnaround point',q),T2/2,brg,fixed);
+     const d2=await applyStops({...d,c:rc(r2),km:r2.km,asc:r2.ascent,rural:r2.rural,fp:fpm(r2),stopRes:null});
+     if(anyVia(d2)&&Math.abs(eff(d2)-T)<Math.abs(eff(d)-T))d=d2}catch(e){}}}
+  if(gen!==PLANGEN)return;
+  render(d,true);
+ }catch(e){if(gen!==PLANGEN)return;statusMsg(e.name==='AbortError'?'The routing service took too long. Please try again.':/not mapped|position/i.test(e.message||'')?'Your start isn’t near any roads or paths (maybe it’s in the sea?). Pick a spot on land.':(e.message||'Something went wrong.'),'err')}
+ finally{if(gen===PLANGEN){PLANNING=0;btn.disabled=false;$('#againBtn').disabled=false;btnUi()}}}
+
+function render(d,fresh,keep){
+  const{c,act,trip,place,rural,miles,note}=d,T=miles*KM,fp=d.fp;
+  if(!keep)resetExtras();
+  const end=trip==='round'?d.start:{lat:c[c.length-1][0],lon:c[c.length-1][1]};
+  let coords=c,km=d.km,asc=d.asc;const gb=BANDS[act],gr=fp==null?null:fp<gb.easy[1]?'easy':fp<gb.mod[1]?'mod':'hard';
+  routeLayer.clearLayers();
+  if(trip==='half'){coords=c.concat(c.slice().reverse());km*=2;asc=asc==null?null:asc*2}
+  last={coords,km,asc,act,trip,end,prof:profile(coords),data:d};
+  const ll=c.map(x=>[x[0],x[1]]);
+  L.polyline(ll,{color:'#0c0e10',weight:11,opacity:.9}).addTo(routeLayer);
+  L.polyline(ll,{color:'#ff9a1f',weight:6}).addTo(routeLayer);
+  if(trip!=='round')L.marker([end.lat,end.lon],{icon:pin(trip==='half'?'#3ddbb0':'#ff9a1f',trip==='half'?'↺':'F'),title:'Finish'}).addTo(routeLayer).bindPopup(trip==='half'?'Turn round here':(place?esc(place.name)+(place.type==='station'?' station':''):'Finish'));
+  (d.vias||[]).forEach(v=>L.marker([v.lat,v.lon],{icon:pin('#c6f432','★'),title:v.name}).addTo(routeLayer).bindPopup(esc(v.name)));
+  const s0={lat:c[0][0],lon:c[0][1]},dirUrl=`https://www.google.com/maps/dir/?api=1&destination=${s0.lat.toFixed(6)},${s0.lon.toFixed(6)}`;
+  $('#toStartBtn').href=dirUrl;
+  $('#toStartSub').textContent=(d.label&&!/^(my|your) location|^current/i.test(d.label)?'Start: '+d.label.split(',')[0]+' (pink S on the map) · ':'The pink S on the map · ')+'opens Google Maps from where you are';
+  if(startMarker)startMarker.bindPopup(`<b>Start</b><br><a href="${dirUrl}" target="_blank" rel="noopener">Directions here in Google Maps</a>`);
+  map.fitBounds(L.polyline(ll.concat([[s0.lat,s0.lon]])).getBounds(),{paddingTopLeft:[40,110],paddingBottomRight:[40,40]});
+  renderStops(d);
+  const speed={hike:4.8,road:24,trail:14}[act],climb={hike:600,road:1000,trail:700}[act];
+  const hours=km/speed+(asc||0)/climb;
+  const titles={round:'Round route',half:'Half way & back',full:place?'To '+place.name+(place.type==='station'?' station':''):'One way'};
+  const icons={round:'loop',half:'back',full:place?.type==='station'?'train':'flag'};
+  const actName={hike:'Hike',road:'Road bike',trail:'Trail bike'}[act];
+  $('#resBadge').innerHTML=ic(icons[trip]);$('#resTitle').textContent=titles[trip];
+  $('#resSub').textContent=`${actName} · you asked for ${miles} miles`+((d.vias||[]).length?' · via '+d.vias.map(v=>v.name).join(' and '):'')+(trip==='full'&&place&&Math.abs(km-T)/T>0.05?` · ${km<T?'a bit shorter':'a bit longer'} so you finish in ${place.name}`:'');
+  const P={diff:d.diff},gname={easy:'Easy',mod:'Moderate',hard:'Challenging'};
+  $('#chips').innerHTML=(gr?`<span class="chip ${gr}">${ic('up')}${gname[gr]} · ${Math.round(fp)} ft per mile</span>`:'')+(rural!=null?`<span class="chip ${rural>0.55?'green':''}">${Math.round(rural*100)}% countryside</span>`:'')+(P.diff!=='any'&&gr&&gr!==P.diff?`<span class="chip">Closest to ${gname[P.diff].toLowerCase()} I could find here</span>`:'');
+  const mins=Math.round(hours*60/5)*5,tH=mins>=60?`${Math.floor(mins/60)}<small>h</small>${mins%60?' '+mins%60+'<small>m</small>':''}`:`${mins}<small>min</small>`;
+  $('#stats').innerHTML=[['route',`${(km/KM).toFixed(1)}<small>mi</small>`,'Distance'],['up',asc==null?'–':`${Math.round(asc*3.281).toLocaleString()}<small>ft</small>`,'Climbing'],['clock',tH,'Time']].map(s=>`<div class="stat">${ic(s[0])}<b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
+  const g=coords.filter((_,i)=>i%Math.max(1,Math.ceil(coords.length/20))===0).slice(1,-1).slice(0,8).map(x=>x[0].toFixed(5)+','+x[1].toFixed(5)).join('|');
+  $('#gmapsLink').href=`https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lon}&destination=${end.lat},${end.lon}&travelmode=${act==='hike'?'walking':'bicycling'}${g?'&waypoints='+encodeURIComponent(g):''}`;
+  try{$('#shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[gpxFile()]}))}catch(e){$('#shareBtn').hidden=true}
+  $('#resCard').hidden=false;drawElev();$('#planCard').classList.add('collapsed');$('#psum').setAttribute('aria-expanded','false');
+  const off=Math.abs(km-T)/T;
+  setSaved();$('#clrBtn').hidden=false;
+  if(!fresh){statusMsg('Saved route opened.');setTimeout(()=>{if($('#status').textContent==='Saved route opened.')statusMsg('')},3000)}
+  else statusMsg(note+(off>0.12?`This is the closest match I found (${(km/KM).toFixed(1)} mi). Tap "Another route" to try again.`:'Route ready.'));
+  if(fresh&&off<=0.12&&!note)setTimeout(()=>{if($('#status').textContent==='Route ready.')statusMsg('')},3000);
+  if(keep&&val('poi')!=='off')setTimeout(poiRefresh,50);
+  setTimeout(()=>{try{poiAddedUi()}catch(e){}},0);
+  if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  last.hours=hours;
+  if(trip==='full')gettingHome(end,act);else $('#homeSec').hidden=true;
+  poiSectionUi();
+  PSIG=optSig();btnUi();
+}
+/* everything that belongs to the previous route is cleared when a new one is shown */
+function resetExtras(){NEWMODE=0;GOSTATE='ready';setRadio('poi','off');PX.lastMode=null;PX.list=[];PX.busy++;if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();
+ const pp=$('#poiPick');if(pp)pp.hidden=true;['#poiNote','#poiInfo'].forEach(q=>{const e=$(q);if(e)e.innerHTML=''});const pa=$('#poiAdded');if(pa){pa.hidden=true;pa.innerHTML=''}
+ if(helpLayer)helpLayer.clearLayers();if(followId!=null)follow()}
+/* the big button says what it will do */
+let NEWMODE=0,PSIG='';
+function optSig(){return JSON.stringify([val('act'),val('trip'),val('trip')==='full'?val('ret'):'',val('diff'),val('dir'),$('#country').checked,String($('#miles').value),start?start.lat.toFixed(5)+','+start.lon.toFixed(5):'',val('trip')==='full'?$('#leaveIn').value:'',AIVIA.map(v=>v.name).join('|')])}
+/* bottom bar hides while you scroll down, comes back when you scroll up */
+function dockShow(){document.body.classList.remove('dock-hide')}
+{let y0=scrollY;addEventListener('scroll',()=>{const y=scrollY,dy=y-y0,atEnd=innerHeight+y>=document.documentElement.scrollHeight-40;
+ if(atEnd||y<80||PLANNING)dockShow();else if(dy>10)document.body.classList.add('dock-hide');else if(dy<-10)dockShow();
+ if(Math.abs(dy)>10||atEnd)y0=y},{passive:true})}
+let GOSTATE='ready'; // ready → going (sent to Komoot / Google / following) → logged
+function btnUi(){const b=$('#goBtn'),nb=$('#newBtn');if(!b)return;
+ if(PLANNING){nb.hidden=true;return}
+ let t='Plan my route',cls='';const hasRoute=!!(last&&last.data)&&!NEWMODE,act=document.body.classList.contains('v-act');
+ if(act){t='Import a walk or ride';cls='teal'}
+ else if(!start&&!$('#startIn').value.trim()){t='Choose a start';cls='quiet'}
+ else if(hasRoute){if(optSig()!==PSIG)t='Re-plan with new options';
+  else if(GOSTATE==='going'){t='Done it: log this '+(last.act==='hike'?'walk':'ride');cls='done'}
+  else if(GOSTATE==='logged'){t='✓ Logged · See Activity';cls='teal'}
+  else t='Let’s go'}
+ nb.hidden=!(hasRoute&&!act);
+ if(b.dataset.mode!==t)dockShow();b.lastChild.textContent=t;b.className='go'+(cls?' '+cls:'');b.dataset.mode=t;
+ const ic0=b.querySelector('use');if(ic0)ic0.setAttribute('href',t==='Let’s go'?'#i-nav':cls==='done'||cls==='teal'?'#i-flag':'#i-route')}
+function newRoute(){NEWMODE=1;const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'});btnUi();statusMsg('Change anything you like, then tap Plan my route. Your current route stays until you do.')}
+function setGo(st){if(!last||!last.data)return;if(st==='going'&&GOSTATE==='logged')return;GOSTATE=st;btnUi()}
+function goSheet(){if(!last)return;let ov=$('#goOv');if(!ov){ov=document.createElement('div');ov.id='goOv';ov.className='dnov';document.body.appendChild(ov)}
+ const share=!$('#shareBtn').hidden,walk=last.act==='hike';
+ ov.innerHTML=`<div class="card dnsheet"><div class="dnhead"><h3>Let’s go</h3><button type="button" class="dnx" data-goclose aria-label="Close">×</button></div>
+ <p class="note" style="margin:4px 0 0">How do you want to follow the route?</p><div class="goopts">
+ <a class="goopt" href="${$('#toStartBtn').href}" target="_blank" rel="noopener" data-gopick><svg class="ic"><use href="#i-nav"/></svg><span><b>Directions to the start</b><small>Google Maps from where you are now</small></span></a>
+ <button type="button" class="goopt" data-gopick="${share?'share':'gpx'}"><svg class="ic"><use href="#i-${share?'share':'dl'}"/></svg><span><b>${share?'Send to Komoot or another app':'Download GPX for Komoot'}</b><small>Turn-by-turn in Komoot, OS Maps or your watch</small></span></button>
+ <a class="goopt" href="${$('#gmapsLink').href}" target="_blank" rel="noopener" data-gopick><svg class="ic"><use href="#i-ext"/></svg><span><b>Open in Google Maps</b><small>${walk?'Walking':'Cycling'} directions along the route</small></span></a>
+ <button type="button" class="goopt" data-gopick="follow"><svg class="ic"><use href="#i-locate"/></svg><span><b>Follow me on this map</b><small>See where you are on the route in Milestone</small></span></button>
+ </div><p class="note" style="margin:12px 0 0">When you’re back, the button at the bottom changes to <b>Done it</b> so you can log it.</p></div>`;ov.hidden=false}
+document.addEventListener('click',e=>{const ov=$('#goOv');if(!ov||ov.hidden)return;
+ if(e.target.closest('[data-goclose]')||e.target===ov){ov.hidden=true;return}
+ const g=e.target.closest('[data-gopick]');if(!g)return;const k=g.dataset.gopick;ov.hidden=true;
+ if(k==='share')shareGpx();else if(k==='gpx')dl();else if(k==='follow'){if(followId==null)follow();$('#map').scrollIntoView({behavior:'smooth',block:'start'})}
+ setGo('going')});
+['#shareBtn','#gpxBtn','#gmapsLink','#toStartBtn'].forEach(q=>{const el=$(q);if(el)el.addEventListener('click',()=>setGo('going'))});
+$('#followBtn').addEventListener('click',()=>setTimeout(()=>{if(followId!=null)setGo('going')},0));
+function goClick(){const m=$('#goBtn').dataset.mode||'';
+ if(m==='Import a walk or ride'){$('#gpxFile').click();return}
+ if(m==='Choose a start'){statusMsg('Choose a start first: search for a place, tap the map, or use your location.');window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('#startIn').focus(),300);return}
+ if(m==='Let’s go'){goSheet();return}
+ if(/^Done it/.test(m)){openDone();return}
+ if(/Logged/.test(m)){setView('act');$('#doneSec').scrollIntoView({behavior:'smooth',block:'start'});return}
+ plan()}
+
+/* ---------- gpx / share / follow ---------- */
+const fname=n=>n.replace(/\s+/g,'-').replace(/\./g,'_')+'.gpx';
+function gpxData(){const name=`Milestone ${(last.km/KM).toFixed(1)} mi ${last.act}`;
+ const pts=last.coords.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null?`<ele>${(+c[2]).toFixed(1)}</ele>`:''}</trkpt>`).join('\n');
+ return{name,x:`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Milestone" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${(last.data?.vias||[]).map(v=>`<wpt lat="${v.lat}" lon="${v.lon}"><name>${esc(v.name)}</name></wpt>\n`).join('')}${(last.data?.stopRes||(last.data?.stop?[last.data.stop]:[])).filter(o=>o.pick).map(o=>`<wpt lat="${o.pick.lat}" lon="${o.pick.lon}"><name>${esc(o.pick.name)}</name></wpt>\n`).join('')}<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`}}
+function gpxFile(){const{name,x}=gpxData();return new File([x],fname(name),{type:'application/gpx+xml'})}
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function gpx(){if(!last)return;if(standalone&&navigator.canShare){try{if(navigator.canShare({files:[gpxFile()]}))return shareGpx()}catch(e){}}dl()}
+function dl(){const{name,x}=gpxData();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=fname(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+async function shareGpx(){if(!last)return;try{await navigator.share({files:[gpxFile()],title:'Milestone route'})}catch(e){if(e.name!=='AbortError')dl()}}
+function follow(){const b=$('#followBtn');
+ if(followId!=null){navigator.geolocation.clearWatch(followId);followId=null;b.classList.remove('on');b.lastChild.textContent='Follow me';try{wakeOff()}catch(e){}return}
+ if(!navigator.geolocation)return statusMsg('Location isn’t available in this browser.','err');
+ b.classList.add('on');b.lastChild.textContent='Stop';try{wakeOn()}catch(e){};
+ followId=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
+  if(!youMarker)youMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="you"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map);else youMarker.setLatLng(ll);
+  map.setView(ll,Math.max(map.getZoom(),15))},e=>{statusMsg('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
+
+/* ---------- clear, reset, saved ---------- */
+function clearAll(){start=null;NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
+ if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
+ $('#resCard').hidden=true;$('#homeSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
+function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
+ $('#country').checked=false;$('#wantCafe').checked=false;$('#wantPub').checked=false;$('#leaveIn').value='';setMiles(10);syncUI();statusMsg('Options reset.')}
+const SKEY='milestone-saved';
+const getSaved=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch(e){return[]}};
+function putSaved(a){try{localStorage.setItem(SKEY,JSON.stringify(a));return true}catch(e){statusMsg('Couldn’t save: your phone’s storage for this site is full. Delete an old saved route.','err');return false}}
+const ACTN={hike:'Hike',road:'Road bike',trail:'Trail bike'},ACTI={hike:'hike',road:'bike',trail:'mtb'};
+function routeName(d){return d.trip==='round'?'Round route':d.trip==='half'?'Half way & back':d.place?'To '+d.place.name:'One way'}
+function setSaved(){const on=!!(last&&getSaved().some(x=>x.t===last.data.t)),b=$('#saveBtn');b.classList.toggle('on',on);b.lastChild.textContent=on?'Saved':'Save'}
+function toggleSave(){if(!last)return;const a=getSaved(),d=last.data,i=a.findIndex(x=>x.t===d.t);
+ if(i>=0)a.splice(i,1);else{const step=Math.max(1,Math.ceil(d.c.length/1500));a.unshift({...d,c:d.c.filter((_,k)=>k%step===0||k===d.c.length-1),name:routeName(d)})}
+ if(putSaved(a)){setSaved();renderSaved();if(i<0)statusMsg('Route saved on this phone.')}}
+function renderSaved(){const a=getSaved();$('#savedSec').hidden=!a.length;
+ $('#savedList').innerHTML=a.map((d,i)=>{const km=d.trip==='half'?d.km*2:d.km,asc=d.asc==null?null:(d.trip==='half'?d.asc*2:d.asc);
+  return`<div class="swipe"><button type="button" class="swipe-del" data-del="${i}" tabindex="-1">Delete</button><div class="item saved swipe-row"><div class="dot">${ic(ACTI[d.act])}</div><div style="flex:1"><b>${esc(d.name||routeName(d))}</b><small>${(km/KM).toFixed(1)} mi${asc!=null?' · '+Math.round(asc*3.281).toLocaleString()+' ft':''} · ${ACTN[d.act]} · from ${esc(d.label||'pinned start')} · ${new Date(d.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</small>
+  <div class="pills"><button type="button" class="pill hot" data-open="${i}">${ic('route')}Open</button></div></div></div></div>`}).join('')}
+$('#savedList').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-del]');const a=getSaved();
+ if(o){const d=a[+o.dataset.open];if(!d)return;start=null;setStart(d.start,d.label||'Saved start');render(d,false);if(innerWidth>860)return}
+ if(x){a.splice(+x.dataset.del,1);putSaved(a);renderSaved();setSaved();statusMsg('Saved route deleted.')}});
+
+/* ---------- events ---------- */
+$('#locBtn').addEventListener('click',()=>{if(!navigator.geolocation)return statusMsg('Location isn’t available here.','err');statusMsg('Finding you…','busy');
+ navigator.geolocation.getCurrentPosition(p=>{setStart({lat:p.coords.latitude,lon:p.coords.longitude},'My location');map.setView([p.coords.latitude,p.coords.longitude],13);statusMsg('Start set to your location.')},e=>statusMsg('Couldn’t get your location: '+e.message,'err'),{enableHighAccuracy:true,timeout:15000})});
+$('#searchForm').addEventListener('submit',async e=>{e.preventDefault();const q=$('#startIn').value.trim();if(!q)return;
+ if(!sug.hidden&&sugItems.length){pick(sugItems[0]);return}hideSug();$('#startIn').blur();
+ try{statusMsg('Finding your start…','busy');const g=await geocode(q);setStart(g,g.label);map.setView([g.lat,g.lon],12);statusMsg('Start set. Choose your options and plan.')}catch(err){statusMsg(err.message||'Couldn’t find that place.','err')}});
+let sugT=0,sugSeq=0,sugItems=[];
+const sug=$('#sugg'),sIn=$('#startIn');
+function hideSug(){sug.hidden=true;sIn.setAttribute('aria-expanded','false')}
+async function suggest(q){
+ const seq=++sugSeq,ql=q.toLowerCase(),tasks=[];
+ if(/^[a-z]{1,2}\d/i.test(q))tasks.push(getJSON('https://api.postcodes.io/postcodes/'+encodeURIComponent(q.replace(/\s+/g,''))+'/autocomplete',{},6000).then(j=>(j.result||[]).slice(0,3).map(pc=>({label:pc,sub:'Postcode',pc,icon:'home'}))).catch(()=>[]));
+ tasks.push(getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=7&lang=en&bbox=-8.65,49.86,1.77,60.86`,{},6000).then(j=>(j.features||[]).filter(f=>!f.properties.countrycode||f.properties.countrycode==='GB').map(f=>{const p=f.properties;const label=p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||p.postcode;
+  return{label,sub:[p.city&&p.city!==label?p.city:'',p.county||p.state,p.postcode].filter(Boolean).join(', '),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],icon:'search'}}).filter(x=>x.label)).catch(()=>[]));
+ const st=STATIONS.filter(s=>s.name.toLowerCase().startsWith(ql)).slice(0,2).map(s=>({label:s.name+' station',sub:s.crs,lat:s.lat,lon:s.lon,icon:'train'}));
+ const res=(await Promise.all(tasks)).flat().concat(st);
+ if(seq!==sugSeq||sIn.value.trim()!==q)return;
+ const seen=new Set();sugItems=res.filter(x=>{const k=x.label+'|'+x.sub;return!seen.has(k)&&seen.add(k)}).slice(0,7);
+ sug.innerHTML=sugItems.length?sugItems.map((x,i)=>`<button type="button" role="option" data-i="${i}">${ic(x.icon)}<span><b>${esc(x.label)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}</span></button>`).join(''):'<div class="empty">No matches in the UK yet. Keep typing, or tap the map.</div>';
+ sug.hidden=false;sIn.setAttribute('aria-expanded','true')}
+async function pick(x){hideSug();sIn.blur();
+ try{let p=x;if(x.pc){statusMsg('Finding your start…','busy');const j=await getJSON('https://api.postcodes.io/postcodes/'+encodeURIComponent(x.pc.replace(/\s+/g,'')));p={lat:j.result.latitude,lon:j.result.longitude}}
+  setStart(p,x.label);map.setView([p.lat,p.lon],13);statusMsg('Start set. Choose your options and plan.')}catch(e){statusMsg('Couldn’t look up that postcode. Try again.','err')}}
+sIn.addEventListener('input',()=>{start=null;$('#clrBtn').hidden=!sIn.value;clearTimeout(sugT);const q=sIn.value.trim();if(q.length<2){hideSug();return}sugT=setTimeout(()=>suggest(q),250)});
+sIn.addEventListener('focus',()=>{if(sugItems.length&&sIn.value.trim().length>1&&!start){sug.hidden=false}});
+sug.addEventListener('pointerdown',e=>e.preventDefault());
+sug.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(sugItems[+b.dataset.i])});
+sIn.addEventListener('blur',()=>setTimeout(hideSug,150));
+sIn.addEventListener('keydown',e=>{if(e.key==='Escape')hideSug()});
+$('#milesR').addEventListener('input',e=>setMiles(e.target.value));
+$('#miles').addEventListener('change',e=>setMiles(e.target.value));
+$('#minus').addEventListener('click',()=>setMiles(+$('#miles').value-1));
+$('#plus').addEventListener('click',()=>setMiles(+$('#miles').value+1));
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMiles(b.dataset.m)});
+document.querySelectorAll('input[type=radio]').forEach(r=>r.addEventListener('change',syncUI));$('#country').addEventListener('change',()=>{summary();save()});
+['#wantCafe','#wantPub'].forEach(q=>$(q).addEventListener('change',syncUI));$('#leaveIn').addEventListener('change',syncUI);$('#leaveNow').addEventListener('click',()=>{$('#leaveIn').value='';syncUI()});
+$('#psum').addEventListener('click',()=>{const c=$('#planCard');c.classList.remove('collapsed');$('#psum').setAttribute('aria-expanded','true');c.scrollIntoView({block:'start',behavior:'smooth'})});
+$('#goBtn').addEventListener('click',goClick);$('#newBtn').addEventListener('click',newRoute);$('#againBtn').addEventListener('click',()=>plan({again:true}));$('#startIn').addEventListener('input',()=>btnUi());
+$('#gpxBtn').addEventListener('click',gpx);$('#saveBtn').addEventListener('click',toggleSave);$('#clrBtn').addEventListener('click',clearAll);$('#resetBtn').addEventListener('click',resetOpts);$('#shareBtn').addEventListener('click',shareGpx);$('#followBtn').addEventListener('click',follow);
+{const d=new Date(),h=d.getHours();$('#greet').textContent=`${h<12?'Good morning':h<18?'Good afternoon':'Good evening'} · ${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}`}
+setRadio('poi','off');load();syncUI();renderSaved();if($('#startIn').value)$('#clrBtn').hidden=false;

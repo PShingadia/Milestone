@@ -3,11 +3,12 @@
    - Libraries, fonts, icons: cached after first use.
    - Map tiles: cached as you view them (no bulk downloading, per OpenStreetMap's tile policy), capped in size.
    - Routing, search, trains, pubs: always live (they need signal). */
-const VERSION = 'milestone-v2';
+const VERSION = 'milestone-v3';
 const SHELL = VERSION + '-shell';
 const TILES = 'milestone-tiles';
 const MAX_TILES = 1500;
-const CORE = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
+const CODE = ['./css/app.css', './js/errors.js', './js/core.js', './js/stops.js', './js/home.js', './js/plan.js', './js/ai.js', './js/activity.js', './js/phone.js', './js/where.js', './js/pubs.js'];
+const CORE = ['./', './index.html', ...CODE, './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -43,7 +44,16 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Our own files, libraries and fonts: cache first
+  // Our own code and styles: network first (so updates arrive straight away), saved copy offline
+  if (u.origin === location.origin && /\.(js|css)$/.test(u.pathname)) {
+    e.respondWith(fetch(req).then(r => {
+      if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); }
+      return r;
+    }).catch(() => caches.match(req)));
+    return;
+  }
+
+  // Icons, libraries and fonts: cache first
   if (u.origin === location.origin || isStatic(u)) {
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
       if (r.ok || r.type === 'opaque') { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); }
