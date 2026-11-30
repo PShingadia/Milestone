@@ -514,8 +514,14 @@ async function getJSON(url,opt={},ms=25000){const c=new AbortController(),t=setT
 let PLANGEN=0,PLANNING=0,STALE=0;
 function status(m,kind){if(kind==='busy'&&!PLANNING&&Date.now()<STALE)return;const s=$('#status');if(!m){s.innerHTML='';return}s.className='status'+(kind==='err'?' err':'');s.innerHTML=(kind==='busy'?'<span class="spin"></span>':'')+'<span></span>';s.lastChild.textContent=m}
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-async function overpassRace(q,secs=20){const data=encodeURIComponent(`[out:json][timeout:${secs}];`+q);
- return await Promise.any(OVERPASS.map(u=>getJSON(u+'?data='+data,{},secs*1000))).catch(e=>{throw new Error('busy')})}
+async function overpassRace(q,secs=15){const body='data='+encodeURIComponent(`[out:json][timeout:${secs}];`+q),opt={method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body};
+ const urls=OVERPASS.concat(['https://maps.mail.ru/osm/tools/overpass/api/interpreter']);
+ return await new Promise((ok,no)=>{let left=urls.length;urls.forEach(u=>getJSON(u,opt,secs*1000+2000).then(j=>{if(j&&Array.isArray(j.elements))ok(j);else if(--left===0)no(new Error('busy'))},()=>{if(--left===0)no(new Error('busy'))}))})}
+// Backup source when every Overpass server is busy: Photon (same OSM data, no opening hours)
+async function photonPlaces(kinds,bb){const out=[];
+ await Promise.all(kinds.map(k=>getJSON(`https://photon.komoot.io/api/?q=${k==='pub'?'pub':'cafe'}&osm_tag=amenity:${k}&limit=50&bbox=${bb.w.toFixed(4)},${bb.s.toFixed(4)},${bb.e.toFixed(4)},${bb.n.toFixed(4)}`,{},10000)
+  .then(j=>(j.features||[]).forEach(f=>{const pr=f.properties||{},c=f.geometry&&f.geometry.coordinates;if(!c||!pr.name)return;out.push({lat:c[1],lon:c[0],tags:{name:pr.name,amenity:k,'addr:street':pr.street||'','addr:housenumber':pr.housenumber||'','addr:city':pr.city||'','addr:postcode':pr.postcode||''}})})).catch(()=>{})));
+ return{elements:out,fromPhoton:true}}
 async function overpass(q,secs=12){const data=encodeURIComponent(`[out:json][timeout:${secs}];`+q);let err;
  for(const u of OVERPASS){try{return await getJSON(u+'?data='+data,{},secs*1000+3000)}catch(e){err=e}}throw err}
 const pt=e=>({lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,tags:e.tags||{}});
@@ -1342,29 +1348,32 @@ async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#po
  const onRoute=!!(last&&last.data&&last.data.c);let q,base=null,act=(last&&last.act)||val('act');
  note.innerHTML='<span class="spin"></span> '+(onRoute?'Looking along your route…':'Finding you…');
  try{
+  let bb;
   if(onRoute){const c=last.data.c,la=c.map(x=>x[0]),lo=c.map(x=>x[1]),pad=act==='hike'?0.006:0.01;
-   q=`nwr["amenity"~"${re}"]["name"](${(Math.min(...la)-pad).toFixed(4)},${(Math.min(...lo)-pad*1.6).toFixed(4)},${(Math.max(...la)+pad).toFixed(4)},${(Math.max(...lo)+pad*1.6).toFixed(4)});out center tags;`}
-  else{base=await hereNow();q=`nwr["amenity"~"${re}"]["name"](around:${act==='hike'?1610:4000},${base.lat},${base.lon});out center tags;`;NEAR.me=base;NEAR.act=act;
+   bb={s:Math.min(...la)-pad,w:Math.min(...lo)-pad*1.6,n:Math.max(...la)+pad,e:Math.max(...lo)+pad*1.6};
+   q=`nwr["amenity"~"${re}"]["name"](${bb.s.toFixed(4)},${bb.w.toFixed(4)},${bb.n.toFixed(4)},${bb.e.toFixed(4)});out center tags;`}
+  else{base=await hereNow();const r=act==='hike'?0.0145:0.036;bb={s:base.lat-r,n:base.lat+r,w:base.lon-r*1.6,e:base.lon+r*1.6};q=`nwr["amenity"~"${re}"]["name"](around:${act==='hike'?1610:4000},${base.lat},${base.lon});out center tags;`;NEAR.me=base;NEAR.act=act;
    if(youMarker)youMarker.setLatLng([base.lat,base.lon]);else youMarker=L.circleMarker([base.lat,base.lon],{radius:8,color:'#fff',weight:3,fillColor:'#3d8bff',fillOpacity:1}).addTo(map)}
   if(gen===PX.busy)note.innerHTML='<span class="spin"></span> Looking for '+(mode==='both'?'pubs and cafés':STOPN[mode]+'s')+'…';
-  const j=await overpassRace(q,20);if(gen!==PX.busy||val('poi')!==mode)return;
+  let j;try{j=await overpassRace(q,15)}catch(e){if(gen===PX.busy)note.innerHTML='<span class="spin"></span> Main map server busy, trying the backup…';j=await photonPlaces(kinds,bb);if(!j.elements.length)throw new Error('busy')}
+  if(gen!==PX.busy||val('poi')!==mode)return;
   const d=onRoute?last.data:null,c=onRoute?d.c:null,leave=onRoute?Math.max(Date.now(),+d.leave||0):Date.now(),H=onRoute?estHours(d):0,len=onRoute?c.length-1:1;
   const seen={};PX.list=j.elements.map(pt).filter(e=>e.lat&&e.tags.name&&e.tags.access!=='private'&&e.tags.disused!=='yes').map(e=>{
    let off=0,frac=0,i=0;if(onRoute){const n=nearestOn(c,e);off=n.d;i=n.i;frac=n.i/len}else off=hav(base,e);
    const eta=new Date(leave+H*(d&&d.trip==='half'?frac/2:frac)*3600e3);return{...poiPlace(e,onRoute?eta:new Date()),off,frac,i}})
    .filter(p=>!onRoute||p.off<=(act==='hike'?0.45:0.9)).filter(p=>{const k=p.name+'|'+p.type;if(seen[k])return false;seen[k]=1;return true})
    .sort((a,b)=>onRoute?a.frac-b.frac:a.off-b.off).slice(0,40);
-  PX.onRoute=onRoute;
+  PX.onRoute=onRoute;PX.fromPhoton=!!j.fromPhoton;
   if(!PX.list.length){note.textContent=`No ${mode==='both'?'pubs or cafés':STOPN[mode]+'s'} found ${onRoute?'within '+(act==='hike'?'¼ mile':'½ mile')+' of your route':'within '+(act==='hike'?'1 mile':'2½ miles')+' of you'}.`;return}
   PX.list.forEach((p,k)=>{const cl=p.open&&p.open.st==='closed';
    L.marker([p.lat,p.lon],{icon:L.divIcon({className:'altpin',html:`<span class="${cl?'cl':p.type}">${p.type==='pub'?'P':'C'}</span>`,iconSize:[24,24],iconAnchor:[12,12]}),title:p.name}).addTo(poiLayer)
     .bindPopup(`<div class="poipop"><b>${esc(p.name)}</b><br>${p.type==='pub'?'Pub':'Café'} · ${onRoute?(p.off<0.03?'on your route':distTxt(p.off)+' off your route'):distTxt(p.off)+' away'}<br>${poiOpenTxt(p,onRoute)}<br><button type="button" class="pb" data-poisel="${k}">${onRoute?'Add to my route':'Take me there'}</button><br><a href="${poiGoogle(p)}" target="_blank" rel="noopener">Reviews &amp; photos on Google</a></div>`)});
   try{const pts=PX.list.map(p=>[p.lat,p.lon]);if(onRoute)last.data.c.forEach(x=>pts.push([x[0],x[1]]));map.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[30,110],paddingBottomRight:[30,30]});$('#map').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
   const nOpen=PX.list.filter(p=>p.open&&p.open.st==='open').length;
-  note.innerHTML=`${PX.list.length} ${mode==='both'?'pubs and cafés':STOPN[mode]+'s'} ${onRoute?'along your route':'near you'}${nOpen?` (${nOpen} open${onRoute?' when you’d pass':' now'})`:''}. <span class="lg cafe"></span>Café <span class="lg pub"></span>Pub <span class="lg cl"></span>Closed. Tap one on the map, or pick below.`;
+  note.innerHTML=`${PX.list.length} ${mode==='both'?'pubs and cafés':STOPN[mode]+'s'} ${onRoute?'along your route':'near you'}${nOpen?` (${nOpen} open${onRoute?' when you’d pass':' now'})`:''}. <span class="lg cafe"></span>Café <span class="lg pub"></span>Pub <span class="lg cl"></span>Closed. Tap one on the map, or pick below.`+(PX.fromPhoton?' (Backup map data: opening hours not available.)':'');
   const sel=$('#poiSel');sel.innerHTML='<option value="">Choose a pub or café…</option>'+PX.list.map((p,k)=>`<option value="${k}">${p.type==='pub'?'🍺':'☕'} ${esc(p.name)} · ${onRoute?(p.frac*((d.trip==='half'?d.km*2:d.km)/KM)*(d.trip==='half'?0.5:1)).toFixed(1)+' mi in':distTxt(p.off)}${p.open&&p.open.st==='closed'?' · closed':''}</option>`).join('');
   $('#poiPick').hidden=false;$('#poiInfo').innerHTML='';
- }catch(e){if(gen===PX.busy)note.innerHTML=/location/i.test(e.message||'')?esc(e.message):'The map data service is busy right now. <button type="button" class="pill" id="poiRetry">Try again</button>'}}
+ }catch(e){if(gen===PX.busy)note.innerHTML=/location/i.test(e.message||'')?esc(e.message):e.message==='busy'?'The map data services are busy right now. <button type="button" class="pill" id="poiRetry">Try again</button>':'Something went wrong showing them ('+esc(String(e.message||e).slice(0,80))+'). <button type="button" class="pill" id="poiRetry">Try again</button>'}}
 document.addEventListener('click',e=>{if(e.target.closest('#poiRetry'))poiRefresh()});
 function poiShow(k){const p=PX.list[+k];if(!p)return;const on=PX.onRoute;$('#poiSel').value=String(k);
  const mode=(last&&last.act)==='hike'||!last?'walking':'bicycling',extra=on?Math.max(0.05,p.off*2.4):0;
