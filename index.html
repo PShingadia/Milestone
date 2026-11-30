@@ -226,6 +226,21 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
  .side{overflow:visible;padding:12px}
  .top span{display:none}
 }
+/* phones: full-screen map, panel slides up over it */
+.sheet-grab{display:none}
+body.sheet-mode{overflow:hidden;padding-bottom:0;height:100dvh;overscroll-behavior:none}
+body.sheet-mode .top{position:fixed;top:0;left:0;right:0}
+body.sheet-mode .mapwrap{position:fixed;top:var(--toph,64px);left:0;right:0;bottom:0;height:auto;min-height:0}
+body.sheet-mode .side{position:fixed;left:0;right:0;bottom:0;height:calc(100dvh - var(--toph,64px) - 10px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:24px 24px 0 0;border-top:1px solid var(--line);box-shadow:0 -10px 30px #0009;z-index:700;padding:0 12px calc(120px + env(safe-area-inset-bottom));will-change:transform}
+body.sheet-mode .sheet-grab{display:block;position:sticky;top:0;z-index:5;margin:0 -12px 6px;padding:10px 0 8px;background:var(--bg);cursor:grab;touch-action:none}
+body.sheet-mode .sheet-grab i{display:block;width:44px;height:5px;border-radius:3px;background:#4a515a;margin:0 auto}
+body.sheet-mode .leaflet-bottom{bottom:var(--sheetVis,0px);transition:bottom .28s cubic-bezier(.2,.8,.2,1)}
+/* swipe a row left to reveal Delete */
+.swipe{position:relative;overflow:hidden;border-radius:16px}
+.swipe+.swipe{margin-top:8px}
+.swipe .swipe-row{position:relative;z-index:1;background:var(--soft);touch-action:pan-y}
+.swipe-del{position:absolute;right:0;top:0;bottom:0;width:96px;border:0;background:#e5484d;color:#fff;font:700 14px Inter,sans-serif;cursor:pointer;visibility:hidden}
+.swipe.open .swipe-del{visibility:visible}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:2s!important}}
 .aibadge{font:800 11px Inter,sans-serif;letter-spacing:.06em;color:#0c0e10;background:#c6f432;border-radius:999px;padding:3px 8px}
 .aicard{border-color:#c6f43255;background:linear-gradient(160deg,#c6f43212,#c6f43203 60%),var(--card)}
@@ -352,6 +367,7 @@ body:not(.v-act) #doneSec{display:none}
 </main>
 
 <aside class="side">
+  <div class="sheet-grab" aria-label="Drag up or down"><i></i></div>
   <div class="viewsw" role="group" aria-label="Screen"><button type="button" id="vPlan" aria-pressed="true"><svg class="ic"><use href="#i-route"/></svg>Plan</button><button type="button" id="vAct" aria-pressed="false"><svg class="ic"><use href="#i-flag"/></svg>Activity</button></div>
   <section id="planSec">
   <div class="card" id="planCard">
@@ -1040,9 +1056,9 @@ function gpx(){if(!last)return;if(standalone&&navigator.canShare){try{if(navigat
 function dl(){const{name,x}=gpxData();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=fname(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function shareGpx(){if(!last)return;try{await navigator.share({files:[gpxFile()],title:'Milestone route'})}catch(e){if(e.name!=='AbortError')dl()}}
 function follow(){const b=$('#followBtn');
- if(followId!=null){navigator.geolocation.clearWatch(followId);followId=null;b.classList.remove('on');b.lastChild.textContent='Follow me';return}
+ if(followId!=null){navigator.geolocation.clearWatch(followId);followId=null;b.classList.remove('on');b.lastChild.textContent='Follow me';try{wakeOff()}catch(e){}return}
  if(!navigator.geolocation)return status('Location isn’t available in this browser.','err');
- b.classList.add('on');b.lastChild.textContent='Stop';
+ b.classList.add('on');b.lastChild.textContent='Stop';try{wakeOn()}catch(e){};
  followId=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
   if(!youMarker)youMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="you"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map);else youMarker.setLatLng(ll);
   map.setView(ll,Math.max(map.getZoom(),15))},e=>{status('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
@@ -1064,11 +1080,11 @@ function toggleSave(){if(!last)return;const a=getSaved(),d=last.data,i=a.findInd
  if(putSaved(a)){setSaved();renderSaved();if(i<0)status('Route saved on this phone.')}}
 function renderSaved(){const a=getSaved();$('#savedSec').hidden=!a.length;
  $('#savedList').innerHTML=a.map((d,i)=>{const km=d.trip==='half'?d.km*2:d.km,asc=d.asc==null?null:(d.trip==='half'?d.asc*2:d.asc);
-  return`<div class="item saved"><div class="dot">${ic(ACTI[d.act])}</div><div style="flex:1"><b>${esc(d.name||routeName(d))}</b><small>${(km/KM).toFixed(1)} mi${asc!=null?' · '+Math.round(asc*3.281).toLocaleString()+' ft':''} · ${ACTN[d.act]} · from ${esc(d.label||'pinned start')} · ${new Date(d.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</small>
-  <div class="pills"><button type="button" class="pill hot" data-open="${i}">${ic('route')}Open</button><button type="button" class="pill" data-del="${i}">${ic('x')}Delete</button></div></div></div>`}).join('')}
+  return`<div class="swipe"><button type="button" class="swipe-del" data-del="${i}" tabindex="-1">Delete</button><div class="item saved swipe-row"><div class="dot">${ic(ACTI[d.act])}</div><div style="flex:1"><b>${esc(d.name||routeName(d))}</b><small>${(km/KM).toFixed(1)} mi${asc!=null?' · '+Math.round(asc*3.281).toLocaleString()+' ft':''} · ${ACTN[d.act]} · from ${esc(d.label||'pinned start')} · ${new Date(d.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</small>
+  <div class="pills"><button type="button" class="pill hot" data-open="${i}">${ic('route')}Open</button></div></div></div></div>`}).join('')}
 $('#savedList').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-del]');const a=getSaved();
  if(o){const d=a[+o.dataset.open];if(!d)return;start=null;setStart(d.start,d.label||'Saved start');render(d,false);if(innerWidth>860)return}
- if(x){if(x.dataset.sure){a.splice(+x.dataset.del,1);putSaved(a);renderSaved();setSaved()}else{x.dataset.sure='1';x.classList.add('warn');x.lastChild.textContent='Tap again to delete'}}});
+ if(x){a.splice(+x.dataset.del,1);putSaved(a);renderSaved();setSaved();status('Saved route deleted.')}});
 
 /* ---------- events ---------- */
 $('#locBtn').addEventListener('click',()=>{if(!navigator.geolocation)return status('Location isn’t available here.','err');status('Finding you…','busy');
@@ -1364,9 +1380,9 @@ function renderDone(){const a=getDone(),sec=$('#doneSec');if(!sec)return;const s
   <p class="actsub">Momentum</p>${mom}
   <p class="actsub">Miles per week</p><div class="actchart" aria-label="Miles in each of the last 12 weeks">${wv.map((v,i)=>`<i class="${i===11?'now':''}" style="height:${Math.max(2,Math.round(v/mx*100))}%" title="w/c ${ukDate(wk[i])}: ${v.toFixed(1)} mi"></i>`).join('')}</div><div class="actax"><span>12 weeks ago</span><span>max ${mx.toFixed(1)} mi</span><span>this week</span></div>
   ${bw||br||bc?`<p class="actsub">Personal bests</p><div class="actpb">${pb('Longest walk',bw,bw&&bw.mi+' mi')}${pb('Longest ride',br,br&&br.mi+' mi')}${pb('Most climbing',bc,bc&&bc.ft.toLocaleString()+' ft')}</div>`:''}`;
- $('#doneList').innerHTML=a.slice(0,30).map((r,i)=>`<div class="item"><div class="dot">${ic(ACTI[r.act])}</div><div style="flex:1"><b>${esc(r.name)}</b><small>${ukDate(r.date)} · ${r.mi} mi · ${r.ft.toLocaleString()} ft${r.src==='gpx'?' · GPX':''}</small>
+ $('#doneList').innerHTML=a.slice(0,30).map((r,i)=>`<div class="swipe"><button type="button" class="swipe-del" data-dndel="${i}" tabindex="-1">Delete</button><div class="item swipe-row"><div class="dot">${ic(ACTI[r.act])}</div><div style="flex:1"><b>${esc(r.name)}</b><small>${ukDate(r.date)} · ${r.mi} mi · ${r.ft.toLocaleString()} ft${r.src==='gpx'?' · GPX':''}</small>
    <small style="display:block;margin-top:2px">Momentum: ${esc(r.as||ACTWORD[r.act])} · ${durTxt(r.mins)} · ${r.kcal} kcal · ${r.intensity||'moderate'}</small>
-   <div class="pills">${r.sent?`<span class="pill okp">✓ In Momentum</span>`:`<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track?`<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>`:''}<button type="button" class="pill" data-dndel="${i}">${ic('x')}Delete</button></div></div></div>`).join('')}
+   <div class="pills">${r.sent?`<span class="pill okp">✓ In Momentum</span>`:`<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track?`<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>`:''}</div></div></div></div>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-actper]');if(!b)return;try{localStorage.setItem(ACTPER_KEY,b.dataset.actper)}catch(x){}renderDone()});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-dnsendall]');if(!b)return;
  if(!(await aiSession())){status('Sign in in Ask Claude first (your Momentum email), then tap Send again.','err');return}
@@ -1384,10 +1400,62 @@ document.addEventListener('click',async e=>{const s=e.target.closest('[data-dnse
  if(s){const r=a[+s.dataset.dnsend];if(!r)return;s.textContent='Sending…';
   try{if(!(await aiSession()))throw new Error('Sign in in Ask Claude first (your Momentum email).');if(!r.as)r.as=ACTWORD[r.act];await sendToMomentum(r);r.sent=true;putDone(a);renderDone();status('Added to Momentum.')}
   catch(err){s.textContent='Send to Momentum';status(err.message||'Couldn’t reach Momentum.','err')}}
- if(x){if(!x.dataset.sure){x.dataset.sure='1';x.classList.add('warn');x.lastChild.textContent=a[+x.dataset.dndel]&&a[+x.dataset.dndel].sent?'Tap again (also removes it from Momentum)':'Tap again to delete';return}
-  const r=a.splice(+x.dataset.dndel,1)[0];putDone(a);renderDone();
+ if(x){const r=a.splice(+x.dataset.dndel,1)[0];putDone(a);renderDone();status(r&&r.sent?'Deleted here and from Momentum.':'Deleted.');
   if(r&&r.sent)try{const ss=await aiSession();if(ss){const c=await aiClient();await c.from('docs').delete().match({user_id:ss.user.id,col:'exercise',id:r.id})}}catch(err){}}});
 renderDone();
+
+/* ---- swipe a row left to reveal Delete ---- */
+{let cur=null,x0=0,y0=0,dx=0,mode='',openEl=null,moved=false;
+ const SWof=el=>{const a=el&&el.querySelector('.swipe-del');return a?a.offsetWidth:96};
+ const setX=(el,x,anim)=>{const e=el.querySelector('.swipe-row');e.style.transition=anim?'transform .2s ease':'none';e.style.transform=x?`translateX(${x}px)`:'';el.classList.toggle('open',x<0)};
+ const closeOpen=ex=>{if(openEl&&openEl!==ex){setX(openEl,0,true);openEl=null}};
+ document.addEventListener('touchstart',e=>{const s=e.target.closest('.swipe');if(!s||e.target.closest('.swipe-del'))return;cur=s;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;mode='';moved=false;closeOpen(s)},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!cur)return;const tx=e.touches[0].clientX-x0,ty=e.touches[0].clientY-y0;
+  if(!mode){if(Math.abs(tx)>8&&Math.abs(tx)>Math.abs(ty)*1.3)mode='h';else if(Math.abs(ty)>8)mode='v'}
+  if(mode!=='h')return;e.preventDefault();moved=true;const SW=SWof(cur),base=cur===openEl?-SW:0;dx=Math.max(-SW*1.3,Math.min(0,base+tx));setX(cur,dx,false)},{passive:false});
+ document.addEventListener('touchend',()=>{if(!cur)return;const SW=SWof(cur);if(mode==='h'){if(dx<-SW/2){setX(cur,-SW,true);openEl=cur}else{setX(cur,0,true);if(openEl===cur)openEl=null}}
+  const c=cur;cur=null;if(moved){c.dataset.justSwiped='1';setTimeout(()=>delete c.dataset.justSwiped,350)}});
+ document.addEventListener('click',e=>{if(openEl&&!e.target.closest('.swipe.open .swipe-del')){const was=openEl;closeOpen();if(e.target.closest('.swipe')===was){e.stopPropagation();e.preventDefault()}}},true);
+ window.__swipe={open:el=>{closeOpen(el);setX(el,-SWof(el),true);openEl=el}};}
+
+/* ---- keep the screen on while Follow me is running ---- */
+let WAKE=null;
+async function wakeOn(){try{if('wakeLock' in navigator&&!WAKE){WAKE=await navigator.wakeLock.request('screen');WAKE.addEventListener('release',()=>{WAKE=null})}}catch(e){}}
+function wakeOff(){try{if(WAKE)WAKE.release()}catch(e){}WAKE=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&followId!=null)wakeOn()});
+
+/* ---- phones: full-screen map with a pull-up panel ---- */
+const SHEET={on:false,state:'mid',y:0};
+function sheetGeom(){const side=$('.side'),H=side.offsetHeight,vh=innerHeight;return{H,full:0,mid:Math.max(0,H-Math.round(vh*0.52)),peek:Math.max(0,H-230)}}
+function sheetTo(st,anim=true){if(!SHEET.on)return;const g=sheetGeom(),side=$('.side');SHEET.state=st;SHEET.y=g[st];
+ side.style.transition=anim?'transform .28s cubic-bezier(.2,.8,.2,1)':'none';side.style.transform=`translateY(${SHEET.y}px)`;side.classList.toggle('sheet-full',st==='full');
+ document.documentElement.style.setProperty('--sheetVis',(g.H-SHEET.y)+'px');if(st!=='full')side.scrollTop=0}
+function sheetSetup(){const mob=matchMedia('(max-width:860px)').matches;SHEET.on=mob;document.body.classList.toggle('sheet-mode',mob);
+ const dk=$('#dock');if(dk){if(mob&&dk.parentElement!==document.body)document.body.appendChild(dk);else if(!mob&&dk.parentElement===document.body){const n=$('.side > p.note:last-of-type');$('.side').insertBefore(dk,n&&n.parentElement===$('.side')?n:null)}}
+ const top=$('.top');document.documentElement.style.setProperty('--toph',(top?top.offsetHeight:64)+'px');
+ if(mob)sheetTo(SHEET.state,false);else{const side=$('.side');side.style.transform='';document.documentElement.style.removeProperty('--sheetVis')}
+ setTimeout(()=>{try{map.invalidateSize()}catch(e){}},50)}
+addEventListener('resize',()=>sheetSetup());
+{const side=$('.side');let y0=0,x0=0,base=0,mode='',t0=0,lastY=0;
+ side.addEventListener('touchstart',e=>{SHEET.touchAt=Date.now()+1e9;if(!SHEET.on)return;y0=lastY=e.touches[0].clientY;x0=e.touches[0].clientX;base=SHEET.y;mode='';t0=Date.now()},{passive:true});
+ side.addEventListener('touchmove',e=>{if(!SHEET.on)return;const y=e.touches[0].clientY,dy=y-y0,dxx=e.touches[0].clientX-x0;
+  if(!mode){if(Math.abs(dy)<6&&Math.abs(dxx)<6)return;if(Math.abs(dxx)>Math.abs(dy))mode='x';
+   else if(e.target.closest('.sheet-grab'))mode='sheet';else if(SHEET.state!=='full')mode='sheet';else if(side.scrollTop<=0&&dy>0)mode='sheet';else mode='scroll'}
+  if(mode!=='sheet')return;e.preventDefault();lastY=y;const g=sheetGeom();SHEET.y=Math.max(0,Math.min(g.H-90,base+dy));side.style.transition='none';side.style.transform=`translateY(${SHEET.y}px)`},{passive:false});
+ side.addEventListener('touchend',()=>{SHEET.touchAt=Date.now()+900;if(!SHEET.on||mode!=='sheet')return;const g=sheetGeom(),v=(lastY-y0)/Math.max(1,Date.now()-t0);
+  const order=['full','mid','peek'];let st=order.reduce((b,k)=>Math.abs(g[k]-SHEET.y)<Math.abs(g[b]-SHEET.y)?k:b,'mid');
+  if(v>0.5)st=order[Math.min(2,order.indexOf(SHEET.state)+1)];else if(v<-0.5)st=order[Math.max(0,order.indexOf(SHEET.state)-1)];
+  sheetTo(st)});
+ $('.sheet-grab').addEventListener('click',()=>sheetTo(SHEET.state==='full'?'mid':SHEET.state==='mid'?'full':'mid'));
+ side.addEventListener('scroll',()=>{if(!SHEET.on)return;const y=side.scrollTop,user=Date.now()<(SHEET.touchAt||0);if(user&&y>SHEET.lastS+10&&y>80)document.body.classList.add('dock-hide');else if(y<SHEET.lastS-10||y<40)dockShow();
+  if(side.scrollTop+side.clientHeight>=side.scrollHeight-40)dockShow();SHEET.lastS=y},{passive:true});SHEET.lastS=0}
+// existing "scroll to the map / to a section" calls become panel moves on phones
+{const orig=Element.prototype.scrollIntoView;Element.prototype.scrollIntoView=function(o){if(SHEET.on){if(this.id==='map'||this.closest('.mapwrap')){sheetTo('peek');return}
+  if(this.closest('.side')){if(SHEET.state!=='full')sheetTo('full');const el=this;return setTimeout(()=>orig.call(el,o),300)}}return orig.call(this,o)};
+ const os=window.scrollTo.bind(window);window.scrollTo=function(a,b){if(SHEET.on){sheetTo('mid');return}return os(a,b)};
+ const fb=L.Map.prototype.fitBounds;L.Map.prototype.fitBounds=function(b,o){o=Object.assign({},o||{});if(SHEET.on&&SHEET.state!=='full'){const g=sheetGeom(),vis=g.H-g[SHEET.state==='peek'?'peek':'mid'],br=L.point(o.paddingBottomRight||o.padding||[30,30]);o.paddingBottomRight=[br.x,br.y+vis];if(!o.paddingTopLeft)o.paddingTopLeft=o.padding||[30,110];delete o.padding}return fb.call(this,b,o)}}
+window.__sheet={to:sheetTo,get state(){return SHEET.state}};
+sheetSetup();
 
 /* ---- Where am I? (address, postcode, OS grid ref, GPS) ---- */
 function osGrid(lat,lon){
