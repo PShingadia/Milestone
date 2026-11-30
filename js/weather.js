@@ -9,11 +9,11 @@ function bearing(a,b){const f1=rad(a[0]),f2=rad(b[0]),dl=rad(b[1]-a[1]);
 
 /* ---------- rain radar (RainViewer: past 2 hours in 10-minute steps; free for personal use) ---------- */
 const RADAR={group:L.layerGroup(),frames:[],layers:[],i:0,timer:null,refresh:null,ctl:null,host:''};
-const RadarCtl=L.Control.extend({options:{position:'bottomleft'},onAdd(){const b=L.DomUtil.create('button','radarCtl');b.type='button';b.setAttribute('aria-label','Play the last 2 hours of rain');
+const RadarCtl=L.Control.extend({options:{position:'bottomright'},onAdd(){const b=L.DomUtil.create('button','radarCtl');b.type='button';b.setAttribute('aria-label','Play the last 2 hours of rain');
  L.DomEvent.disableClickPropagation(b);b.addEventListener('click',radarToggle);return b}});
 function radarLabel(){const b=RADAR.ctl&&RADAR.ctl.getContainer();if(!b)return;const f=RADAR.frames[RADAR.i],latest=RADAR.i===RADAR.frames.length-1;
  b.innerHTML=`<span>${RADAR.timer?'❚❚':'▶'}</span>Rain ${f?(latest?'now':wxTime(f.time*1000)):'…'}`}
-function radarShow(i){RADAR.layers.forEach((l,k)=>l.setOpacity(k===i?.7:0));RADAR.i=i;radarLabel()}
+function radarShow(i){RADAR.layers.forEach((l,k)=>l.setOpacity(k===i?.5:0));RADAR.i=i;radarLabel()}
 async function radarLoad(){
  let j;try{j=await getJSON('https://api.rainviewer.com/public/weather-maps.json',{},10000)}catch(e){statusMsg('Rain radar isn’t available right now.');return}
  if(!map.hasLayer(RADAR.group))return;
