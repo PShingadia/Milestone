@@ -24,6 +24,9 @@ base['Dark'].addTo(map);const layersCtl=L.control.layers(base,null,{position:'bo
 const routeLayer=L.layerGroup().addTo(map);
 /* map tools live in one panel that slides away, so the map itself stays clean */
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+/* map credits fold into a small ⓘ; tap it to read them (they close again after a few seconds) */
+(()=>{const ac=map.attributionControl.getContainer();let t=null;L.DomEvent.disableClickPropagation(ac);ac.setAttribute('role','button');ac.setAttribute('aria-label','Map credits');ac.tabIndex=0;
+ ac.addEventListener('click',e=>{if(!ac.classList.contains('open')){e.preventDefault();ac.classList.add('open');clearTimeout(t);t=setTimeout(()=>ac.classList.remove('open'),6000)}else if(!e.target.closest('a'))ac.classList.remove('open')})})();
 function toTools(el){const r=$('#mRow');if(!r||!el)return;r.insertBefore(el,r.querySelector('.leaflet-control-zoom'))}
 function mapTools(open){const p=$('#mPanel'),b=$('#mToggle');if(!p)return;p.classList.toggle('shut',!open);b.classList.toggle('on',open);b.setAttribute('aria-expanded',String(open));if(!open&&document.activeElement&&p.contains(document.activeElement))document.activeElement.blur()}
 (()=>{const r=$('#mRow');r.appendChild(new WhereCtl().addTo(map).getContainer());const lw=document.createElement('div');lw.className='lwrap';lw.appendChild(layersCtl.getContainer());r.appendChild(lw);r.appendChild(zoomCtl.getContainer())})();
