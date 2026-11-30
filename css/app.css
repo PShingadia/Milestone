@@ -42,6 +42,8 @@ h1,h2,h3,.num{font-family:'Barlow Condensed',Inter,sans-serif;line-height:1.1;ma
 .fab{width:52px;height:52px;border-radius:16px;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 8px #0006,0 10px 30px #0008;border:1px solid var(--line);cursor:pointer}
 .offline{position:sticky;top:0;z-index:900;display:flex;gap:10px;align-items:center;padding:10px 16px;background:#3a2a0c;color:#ffc46b;font-size:14px;font-weight:600}
 .offline .ic{width:18px;height:18px;flex:none}
+.offline[hidden]{display:none}
+.offline.update{width:100%;border:0;font:inherit;font-weight:600;text-align:left;cursor:pointer;background:#3b1a2a;color:#ff9cc0}
 .sechead{margin:0 0 14px}.card .seclbl{margin:0;color:var(--ink);font-size:13.5px}.secdesc{margin:4px 0 0;color:var(--mute);font:14px/1.4 Inter,sans-serif}
 #planCard.collapsed .sechead{margin-bottom:10px}
 .poiopen{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border-radius:16px;border:1px dashed var(--line);background:transparent;color:var(--ink);font:700 15.5px Inter,sans-serif;cursor:pointer}.poiopen .ic{color:#f5a524}

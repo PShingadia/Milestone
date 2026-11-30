@@ -1,9 +1,10 @@
 /* Milestone service worker: keeps the app working without signal.
-   - The app page: network first (so updates arrive), falls back to the saved copy offline.
+   - The app page and our own code: network first, always checking with the server rather than the
+     browser's short-term cache (so a new version shows up straight away), saved copy offline.
    - Libraries, fonts, icons: cached after first use.
    - Map tiles: cached as you view them (no bulk downloading, per OpenStreetMap's tile policy), capped in size.
    - Routing, search, trains, pubs: always live (they need signal). */
-const VERSION = 'milestone-v3';
+const VERSION = 'milestone-v4';
 const SHELL = VERSION + '-shell';
 const TILES = 'milestone-tiles';
 const MAX_TILES = 1500;
@@ -36,7 +37,7 @@ self.addEventListener('fetch', e => {
 
   // The app page itself: network first, offline fallback
   if (req.mode === 'navigate' || (u.origin === location.origin && /\/(index\.html)?$/.test(u.pathname))) {
-    e.respondWith(fetch(req).then(r => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
       const copy = r.clone();
       caches.open(SHELL).then(c => c.put('./index.html', copy));
       return r;
@@ -46,7 +47,7 @@ self.addEventListener('fetch', e => {
 
   // Our own code and styles: network first (so updates arrive straight away), saved copy offline
   if (u.origin === location.origin && /\.(js|css)$/.test(u.pathname)) {
-    e.respondWith(fetch(req).then(r => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); }
       return r;
     }).catch(() => caches.match(req)));

@@ -53,6 +53,7 @@
 </header>
 
 <div class="offline" id="offline" hidden><svg class="ic"><use href="#i-x"/></svg><span>You’re offline. Saved routes and map areas you’ve already viewed still work; planning a new route needs signal.</span></div>
+<button type="button" class="offline update" id="update" hidden><span>A new version of Milestone is ready. Tap to update.</span></button>
 <div class="app">
 <main class="mapwrap">
   <div id="map" aria-label="Route map"></div>
@@ -220,7 +221,14 @@
 
 <script>
 {const o=document.getElementById('offline'),net=()=>{o.hidden=navigator.onLine};addEventListener('online',net);addEventListener('offline',net);net();
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+ // Updates: always fetch sw.js fresh, check again whenever the app comes back on screen,
+ // and swap to the new version. Reopening the app reloads straight away; mid-use it asks first.
+ const sw=navigator.serviceWorker,had=!!sw.controller,up=document.getElementById('update');let shownAt=Date.now(),reg=null;
+ sw.register('sw.js',{updateViaCache:'none'}).then(r=>{reg=r}).catch(()=>{});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){shownAt=Date.now();if(reg)reg.update().catch(()=>{})}});
+ sw.addEventListener('controllerchange',()=>{if(!had)return;if(Date.now()-shownAt<8000)location.reload();else up.hidden=false});
+ up.addEventListener('click',()=>location.reload())}}
 </script>
 <script src="js/errors.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
