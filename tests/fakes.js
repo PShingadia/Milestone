@@ -152,7 +152,8 @@ const photonSearch = {
   ]
 };
 
-/* Wires the fakes into a Playwright page. opts.overpassBusy: map data refuses places-to-stay searches. */
+/* Wires the fakes into a Playwright page. opts.overpassBusy: map data refuses places-to-stay searches;
+   opts.overpassSlow: every map data search takes this many ms (a struggling server). */
 async function useFakes(page, now, opts = {}) {
   await page.route('**/*', async r => {
     const u = r.request().url();
@@ -182,6 +183,7 @@ async function useFakes(page, now, opts = {}) {
     if (u.includes('interpreter')) {
       const q = decodeURIComponent(r.request().postData() || new URL(u).searchParams.get('data') || '');
       if (opts.overpassBusy && q.includes('tourism')) return r.fulfill({status: 429, body: 'busy'});
+      if (opts.overpassSlow) await new Promise(w => setTimeout(w, opts.overpassSlow));
       return r.fulfill({json: overpass(q)});
     }
     if (u.includes('open-meteo')) return r.fulfill({json: weather(now)});

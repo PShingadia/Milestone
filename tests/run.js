@@ -374,6 +374,35 @@ const TESTS = [
     }
   },
   {
+    name: 'places to stay when map data is slow',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b, {overpassSlow: 30000});
+      await run(s => {
+        pick(s);
+        setMiles(30);
+        moreOpen(true);
+        $('input[name=trip][value=full]').click();
+        $('input[name=stay][value=yes]').click();
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 3000);
+      await run(
+        () => {
+          setRadio('poi', 'pubs');
+          poiRefresh();
+        },
+        null,
+        7000
+      );
+      const t1 = await page.evaluate(() => $('#stayCard').textContent + ' | ' + $('#poiNote').textContent);
+      check(/Still looking/.test(t1), 'after a few seconds the spinners say the service is slow', t1.slice(0, 160));
+      await page.waitForTimeout(8000);
+      const t2 = await page.evaluate(() => $('#stayCard').textContent);
+      check(/Backup stay/.test(t2), 'places to stay appear from the backup within about 20 seconds', t2.slice(0, 120));
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'snapshot of planned trips',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

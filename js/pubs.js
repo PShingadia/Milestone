@@ -243,6 +243,10 @@ async function poiRefresh() {
     base = null,
     act = (last && last.act) || val('act');
   note.innerHTML = '<span class="spin"></span> ' + (onRoute ? 'Looking along your route…' : 'Finding you…');
+  setTimeout(() => {
+    if (gen === PX.busy && note.querySelector('.spin') && !/Still looking/.test(note.textContent))
+      note.insertAdjacentHTML('beforeend', ' Still looking: the map data service is slow right now.');
+  }, 8000);
   try {
     let bb;
     if (onRoute) {
@@ -292,7 +296,7 @@ async function poiRefresh() {
     if (hit) j = {elements: C.el};
     else
       try {
-        j = await overpassRace(q, 15);
+        j = await overpassRace(q, 15, true);
         if (onRoute) PX.cache = {bb, el: j.elements, at: Date.now()};
       } catch (e) {
         if (gen === PX.busy) note.innerHTML = '<span class="spin"></span> Main map server busy, trying the backup…';

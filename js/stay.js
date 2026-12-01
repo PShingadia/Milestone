@@ -59,20 +59,34 @@ function stayDedupe(a) {
     return true;
   });
 }
-/* main map data first; if it's busy, wait and try once more, then fall back to Photon (hotels, B&Bs and hostels;
-   it can't tell which pubs have rooms) */
+/* Main map data first (it knows which pubs have rooms); if it fails, one more try. If there's no answer within
+   12 s, or both tries fail, the Photon backup runs too (hotels, B&Bs and hostels) and the first answer wins,
+   so a slow server never leaves you waiting on a spinner. */
 async function staySearch(pts, r, ref) {
   const q = stayQ(pts, r);
+  let done = false;
+  const main = (async () => {
+    try {
+      return await overpassRace(q, 20, true);
+    } catch (e) {
+      await new Promise(w => setTimeout(w, 2500));
+      return await overpassRace(q, 20, true);
+    }
+  })();
+  main.then(
+    () => (done = true),
+    () => {}
+  );
+  const backup = Promise.race([new Promise(w => setTimeout(w, 12000)), main.catch(() => {})]).then(async () => {
+    await null;
+    if (done) throw new Error('not needed');
+    return stayPhoton(pts, r);
+  });
   let j;
   try {
-    j = await overpassRace(q, 20);
+    j = await Promise.any([main, backup]);
   } catch (e) {
-    await new Promise(w => setTimeout(w, 2500));
-    try {
-      j = await overpassRace(q, 20);
-    } catch (e2) {
-      j = await stayPhoton(pts, r);
-    }
+    throw new Error('busy');
   }
   return stayDedupe(j.elements.map(e => stayPlace(e, ref)));
 }
@@ -276,9 +290,13 @@ async function renderStay(d) {
   if (STAY.key !== key) {
     box.innerHTML =
       head + '<div class="status"><span class="spin"></span><span>Looking for places to stay nearby…</span></div>';
+    setTimeout(() => {
+      const t = box.querySelector('.status .spin + span');
+      if (t && gen === STAY.gen) t.textContent = 'Still looking: the map data service is slow right now…';
+    }, 8000);
     try {
       let l = await staySearch([dst], 2500, dst);
-      if (l.length < 3) l = await staySearch([dst], 6000, dst);
+      if (!l.length) l = await staySearch([dst], 6000, dst); // search wider only when nothing is close
       STAY.near = l;
       STAY.key = key;
     } catch (e) {

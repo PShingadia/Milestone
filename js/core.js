@@ -260,21 +260,24 @@ const OVERPASS = [
   'https://overpass.kumi.systems/api/interpreter'
 ];
 /* the map data servers turn away too many searches at once from one phone, so run at most two at a time */
-const OPQ = {n: 0, q: []};
-const opSlot = () =>
+/* At most three at a time. Searches you are waiting on (pubs, places to stay) go to the front of the queue;
+   background ones (buses, taxis, towns to finish in) wait behind them. */
+const OPQ = {n: 0, q: [], max: 3};
+const opSlot = first =>
     new Promise(r => {
-      if (OPQ.n < 2) {
+      if (OPQ.n < OPQ.max) {
         OPQ.n++;
         r();
-      } else OPQ.q.push(r);
+      } else if (first) OPQ.q.unshift(r);
+      else OPQ.q.push(r);
     }),
   opFree = () => {
     const n = OPQ.q.shift();
     if (n) n();
     else OPQ.n--;
   };
-async function overpassRace(q, secs = 15) {
-  await opSlot();
+async function overpassRace(q, secs = 15, first = false) {
+  await opSlot(first);
   try {
     return await overpassRun(q, secs);
   } finally {
