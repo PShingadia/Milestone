@@ -414,3 +414,9 @@ body.mapmode .mapback:not([hidden]){display:flex;position:fixed;left:50%;transfo
 .toin input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:500 16px Inter,sans-serif;outline:none;min-height:48px}
 .toclr{width:40px;height:40px;border:0;background:none;color:var(--mute);border-radius:10px;cursor:pointer;display:grid;place-items:center}
 .tosug{position:relative;top:auto;left:auto;right:auto;margin-top:6px;z-index:3}
+
+.stoprow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #ffffff14}.stoprow:first-of-type{border-top:0}
+.stoprow .sdot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#c6f432;color:#111;font-weight:800;font-size:14px}
+.stoprow .sinfo{flex:1;min-width:0}.stoprow .sinfo b{display:block;font-size:16px}.stoprow .sinfo small{color:var(--mute);font-size:13px}
+.stoprow .srm{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:#ffffff12;color:inherit;font-size:15px;cursor:pointer}
+.stoprow .srm:active{transform:scale(.92);background:#ff5a5a33}

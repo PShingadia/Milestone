@@ -20,11 +20,17 @@ function poiPlace(e,eta){const t=e.tags,kh=t['opening_hours:kitchen']||t.kitchen
 const poiGoogle=p=>`https://www.google.com/maps/search/${encodeURIComponent(p.name+(p.addr?', '+p.addr:''))}/@${p.lat},${p.lon},17z`;
 function poiOpenTxt(p,onRoute){const o=p.open||{st:'unknown'},when=onRoute?'when you’d get there (~'+hhmm(new Date(p.eta))+')':'now';
  return o.st==='open'?`<span class="badge2 open">Open ${when}</span>`:o.st==='closed'?`<span class="badge2 closed">Closed ${when}</span>`:'<span class="badge2 unknown">Opening hours not listed</span>'}
+/* keep at most max places, spread evenly along the whole route (not just the first stretch) */
+function poiSpread(list,max){const B=10,bk=Array.from({length:B},()=>[]);
+ list.forEach(p=>bk[Math.min(B-1,Math.floor(p.frac*B))].push(p));bk.forEach(b=>b.sort((x,y)=>x.off-y.off));
+ const out=[];let r=0;while(out.length<max&&bk.some(b=>b.length>r)){bk.forEach(b=>{if(out.length<max&&b[r])out.push(b[r])});r++}
+ return out.sort((a,b)=>a.frac-b.frac)}
 /* mark the place nearest halfway, and those near the finish/turnaround */
-function poiTags(list,trip){list.forEach(p=>p.tag='');
+function poiTags(list,trip,back){list.forEach(p=>p.tag='');
  if(trip==='half'){list.forEach(p=>{if(p.frac>=0.85)p.tag='at the turnaround'});return}
  let b=null;list.forEach(p=>{if(Math.abs(p.frac-0.5)<=0.2&&(!b||Math.abs(p.frac-0.5)<Math.abs(b.frac-0.5)))b=p});if(b)b.tag='≈ halfway';
- list.forEach(p=>{if(!p.tag&&p.frac>=0.85)p.tag=(trip==='full'||trip==='to')?'near the finish':'near the end'})}
+ list.forEach(p=>{if(!p.tag&&p.frac>=0.85)p.tag=(trip==='full'||(trip==='to'&&!back))?'near the finish':'near the end'});
+ if(trip==='round'||(trip==='to'&&back))list.forEach(p=>{if(!p.tag&&p.frac>0.55)p.tag='on the way back'})}
 /* the map card: name, what/where, open badge, the action, then tidy Phone / Website / Reviews rows */
 function poiPop(p,k,onRoute){
  return`<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">${p.type==='pub'?'Pub':'Café'}${p.tag?' · '+p.tag:''} · ${onRoute?(p.off<0.03?'on your route':distTxt(p.off)+' off your route'):distTxt(p.off)+' away'}</div>${poiOpenTxt(p,onRoute)}
@@ -35,6 +41,25 @@ function poiRows(p,extra){const w=webOf(p);return[...(extra||[]),
  ['Phone',p.phone?kvA('tel:'+telOf(p),esc(p.phone.split(';')[0]),1):kvA(findPhone(p),'Find number')],
  ['Website',w&&kvA(esc(w),esc(hostOf(w)))],
  ['Reviews',kvA(poiGoogle(p),'Google reviews &amp; photos')]]}
+/* draw the pins, the summary line and the list; fit=true zooms the map to them */
+function poiDraw(fit){const mode=PX.mode,onRoute=PX.onRoute,d=last&&last.data,note=$('#poiNote');
+ if(poiLayer)poiLayer.clearLayers();
+ if(!PX.list.length){note.textContent=onRoute?'No more pubs or cafés found along your route.':'None found near you.';$('#poiPick').hidden=true;return}
+  PX.list.forEach((p,k)=>{const cl=p.open&&p.open.st==='closed';
+   L.marker([p.lat,p.lon],{icon:L.divIcon({className:'altpin',html:`<span class="${cl?'cl':p.type}">${p.type==='pub'?'P':'C'}</span>`,iconSize:[24,24],iconAnchor:[12,12]}),title:p.name}).addTo(poiLayer)
+    .bindPopup(poiPop(p,k,onRoute))});
+  if(fit)try{const pts=PX.list.map(p=>[p.lat,p.lon]);if(onRoute)last.data.c.forEach(x=>pts.push([x[0],x[1]]));map.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[30,110],paddingBottomRight:[30,30]});$('#map').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
+  const nOpen=PX.list.filter(p=>p.open&&p.open.st==='open').length;
+  note.innerHTML=`${PX.list.length} ${PX.list.length===1?(mode==='both'?'pub or café':STOPN[mode]):(mode==='both'?'pubs and cafés':STOPN[mode]+'s')} ${onRoute?'along your route':'near you'}${nOpen?` (${nOpen} open${onRoute?' when you’d pass':' now'})`:''}. <span class="lg cafe"></span>Café <span class="lg pub"></span>Pub <span class="lg cl"></span>Closed`+(PX.fromPhoton?' (Backup map data: opening hours not available.)':'');
+  const sel=$('#poiSel');sel.innerHTML='<option value="">Choose a pub or café…</option>'+PX.list.map((p,k)=>`<option value="${k}">${p.type==='pub'?'🍺':'☕'} ${esc(p.name)} · ${onRoute?(p.frac*((d.trip==='half'?d.km*2:d.km)/KM)*(d.trip==='half'?0.5:1)).toFixed(1)+' mi in':distTxt(p.off)}${p.tag?' · '+p.tag:''}${p.open&&p.open.st==='closed'?' · closed':''}</option>`).join('');
+  $('#poiPick').hidden=false;$('#poiInfo').innerHTML='';
+}
+const poiIsAdded=p=>{const d=last&&last.data;return!!(d&&(d.vias||[]).some(v=>v.poi&&v.name===p.name&&hav(v,p)<0.05))};
+/* after the route changes, re-measure each place against the new line (no new search) */
+function poiReproject(){const d=last&&last.data;if(!d||!PX.onRoute||val('poi')==='off')return;const c=d.c,len=c.length-1,leave=Math.max(Date.now(),+d.leave||0),H=estHours(d);
+ PX.list=PX.list.filter(p=>!poiIsAdded(p)).map(p=>{const n=nearestOn(c,p),frac=n.i/len,eta=new Date(leave+H*(d.trip==='half'?frac/2:frac)*3600e3);
+  return{...p,...(p.raw?poiPlace(p.raw,eta):{}),off:n.d,i:n.i,frac}}).sort((a,b)=>a.frac-b.frac);
+ poiTags(PX.list,d.trip,d.back);poiDraw(false)}
 async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#poiNote');
  if(!poiLayer)poiLayer=L.layerGroup().addTo(map);poiLayer.clearLayers();PX.list=[];$('#poiPick').hidden=true;
  if(mode==='off'){note.textContent=PX.open?'Choose cafés, pubs or both to see them along your route.':'';return}
@@ -54,20 +79,13 @@ async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#po
   const d=onRoute?last.data:null,c=onRoute?d.c:null,leave=onRoute?Math.max(Date.now(),+d.leave||0):Date.now(),H=onRoute?estHours(d):0,len=onRoute?c.length-1:1;
   const seen={};PX.list=j.elements.map(pt).filter(e=>e.lat&&e.tags.name&&e.tags.access!=='private'&&e.tags.disused!=='yes').map(e=>{
    let off=0,frac=0,i=0;if(onRoute){const n=nearestOn(c,e);off=n.d;i=n.i;frac=n.i/len}else off=hav(base,e);
-   const eta=new Date(leave+H*(d&&d.trip==='half'?frac/2:frac)*3600e3);return{...poiPlace(e,onRoute?eta:new Date()),off,frac,i}})
+   const eta=new Date(leave+H*(d&&d.trip==='half'?frac/2:frac)*3600e3);return{...poiPlace(e,onRoute?eta:new Date()),off,frac,i,raw:e}})
    .filter(p=>!onRoute||p.off<=(act==='hike'?0.45:0.9)).filter(p=>{const k=p.name+'|'+p.type;if(seen[k])return false;seen[k]=1;return true})
-   .sort((a,b)=>onRoute?a.frac-b.frac:a.off-b.off).slice(0,40);
+     ;PX.list=PX.list.filter(p=>!poiIsAdded(p));;PX.list=onRoute?poiSpread(PX.list,40):PX.list.sort((a,b)=>a.off-b.off).slice(0,40);
   PX.onRoute=onRoute;PX.fromPhoton=!!j.fromPhoton;
-  if(onRoute)poiTags(PX.list,d.trip);
+  if(onRoute)poiTags(PX.list,d.trip,d.back);
   if(!PX.list.length){note.textContent=`No ${mode==='both'?'pubs or cafés':STOPN[mode]+'s'} found ${onRoute?'within '+(act==='hike'?'¼ mile':'½ mile')+' of your route':'within '+(act==='hike'?'1 mile':'2½ miles')+' of you'}.`;return}
-  PX.list.forEach((p,k)=>{const cl=p.open&&p.open.st==='closed';
-   L.marker([p.lat,p.lon],{icon:L.divIcon({className:'altpin',html:`<span class="${cl?'cl':p.type}">${p.type==='pub'?'P':'C'}</span>`,iconSize:[24,24],iconAnchor:[12,12]}),title:p.name}).addTo(poiLayer)
-    .bindPopup(poiPop(p,k,onRoute))});
-  try{const pts=PX.list.map(p=>[p.lat,p.lon]);if(onRoute)last.data.c.forEach(x=>pts.push([x[0],x[1]]));map.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[30,110],paddingBottomRight:[30,30]});$('#map').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
-  const nOpen=PX.list.filter(p=>p.open&&p.open.st==='open').length;
-  note.innerHTML=`${PX.list.length} ${PX.list.length===1?(mode==='both'?'pub or café':STOPN[mode]):(mode==='both'?'pubs and cafés':STOPN[mode]+'s')} ${onRoute?'along your route':'near you'}${nOpen?` (${nOpen} open${onRoute?' when you’d pass':' now'})`:''}. <span class="lg cafe"></span>Café <span class="lg pub"></span>Pub <span class="lg cl"></span>Closed`+(PX.fromPhoton?' (Backup map data: opening hours not available.)':'');
-  const sel=$('#poiSel');sel.innerHTML='<option value="">Choose a pub or café…</option>'+PX.list.map((p,k)=>`<option value="${k}">${p.type==='pub'?'🍺':'☕'} ${esc(p.name)} · ${onRoute?(p.frac*((d.trip==='half'?d.km*2:d.km)/KM)*(d.trip==='half'?0.5:1)).toFixed(1)+' mi in':distTxt(p.off)}${p.tag?' · '+p.tag:''}${p.open&&p.open.st==='closed'?' · closed':''}</option>`).join('');
-  $('#poiPick').hidden=false;$('#poiInfo').innerHTML='';
+  poiDraw(true);
  }catch(e){if(gen===PX.busy)note.innerHTML=/location/i.test(e.message||'')?esc(e.message):e.message==='busy'?'The map data services are busy right now. <button type="button" class="pill" id="poiRetry">Try again</button>':'Something went wrong showing them ('+esc(String(e.message||e).slice(0,80))+'). <button type="button" class="pill" id="poiRetry">Try again</button>'}}
 document.addEventListener('click',e=>{if(e.target.closest('#poiRetry'))poiRefresh()});
 /* ring ahead / book: Call when the map has a number, otherwise a quick way to find it; plus the website if listed */
@@ -81,19 +99,33 @@ function poiShow(k){const p=PX.list[+k];if(!p)return;const on=PX.onRoute;$('#poi
   ${kvRows(poiRows(p,[['Address',p.addr&&esc(p.addr)],['Hours',p.hours&&esc(p.hours)],['Food',p.kitchen?esc(p.kitchen):p.food?'Serves food':''],['Directions',kvA(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}`,'Google Maps')]]))}
   <p class="note" style="margin:10px 0 0">Ring ahead to book a table, especially at weekends or with a group.</p></div>`;
  try{map.setView([p.lat,p.lon],Math.max(map.getZoom(),15))}catch(e){}}
+/* put one stop into a route: detour from the nearest point on the line, there and back */
+async function poiInsert(d,v){const c=d.c,n=nearestOn(c,v),i=Math.min(Math.max(0,n.i),c.length-2),A={lat:c[i][0],lon:c[i][1]},B={lat:c[i+1][0],lon:c[i+1][1]};
+ const r=await route([A,{lat:v.lat,lon:v.lon},B],d.act);
+ const nc=c.slice(0,i).concat(r.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])])).concat(c.slice(i+2));
+ const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([v]),check:mergeCheck(d.check,r.check),t:Date.now()};
+ nd.fp=nd.asc==null?d.fp:Math.round(nd.asc*3.281/((nd.trip==='half'?nd.km*2:nd.km)/KM));return nd}
+PX.kept={};
+function poiApply(nd){PX.hold=1;try{render(nd,false,true)}finally{PX.hold=0}try{map.closePopup()}catch(e){}poiReproject();poiAddedUi();poiSectionUi()}
 async function poiAdd(k){const p=PX.list[+k];if(!p)return;
  if(!PX.onRoute||!last||!last.data){NEAR.me=NEAR.me||await hereNow();NEAR.act=NEAR.act||val('act');return nearGo(p)}
- const d=last.data,c=d.c;if(p.off<0.03){statusMsg(p.name+' is right on your route already.');return}
- statusMsg('Adding '+p.name+' to your route…','busy');
- const i=Math.min(Math.max(0,p.i),c.length-2),A={lat:c[i][0],lon:c[i][1]},B={lat:c[i+1][0],lon:c[i+1][1]};
- let r;try{r=await route([A,{lat:p.lat,lon:p.lon},B],d.act)}catch(e){statusMsg('Couldn’t work out the way to '+p.name+'. Try another.','err');return}
- const nc=c.slice(0,i).concat(r.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])])).concat(c.slice(i+2));
- const base=d.preStops||{c:d.c,km:d.km,asc:d.asc,fp:d.fp,vias:d.vias||[],check:d.check||null};
- const nd={...d,c:nc,km:d.km-hav(A,B)+r.km,asc:d.asc==null?null:d.asc+(r.ascent||0),vias:(d.vias||[]).concat([{name:p.name,lat:p.lat,lon:p.lon,poi:true,phone:p.phone||'',web:p.web||'',addr:p.addr||''}]),preStops:base,check:mergeCheck(d.check,r.check),t:Date.now()};
- nd.fp=nd.asc==null?d.fp:Math.round(nd.asc*3.281/((nd.trip==='half'?nd.km*2:nd.km)/KM));
- PX.lastMode=val('poi');PX.open=false;setRadio('poi','off');if(poiLayer)poiLayer.clearLayers();$('#poiPick').hidden=true;$('#poiNote').textContent='';
- render(nd,false,true);poiAddedUi();poiSectionUi();statusMsg(`Added ${p.name}: your route now goes there and back onto the path (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). The ★ marks it.`);
- $('#resCard').scrollIntoView({behavior:'smooth',block:'start'})}
+ if(PX.adding)return;const d=last.data;if(p.off<0.03){statusMsg(p.name+' is right on your route already.');return}
+ PX.adding=1;statusMsg('Adding '+p.name+'…','busy');
+ const base=d.preStops||{c:d.c,km:d.km,asc:d.asc,fp:d.fp,vias:d.vias||[],check:d.check||null};let nd;
+ try{nd=await poiInsert(d,{name:p.name,lat:p.lat,lon:p.lon,poi:true,type:p.type,phone:p.phone||'',web:p.web||'',addr:p.addr||''})}
+ catch(e){PX.adding=0;statusMsg('Couldn’t work out the way to '+p.name+'. Try another.','err');return}
+ nd.preStops=base;PX.kept[p.name]=p;PX.lastMode=val('poi');poiApply(nd);PX.adding=0;$('#poiInfo').innerHTML='';
+ try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+ const n=(nd.vias||[]).filter(v=>v.poi).length;
+ statusMsg(`★ ${p.name} added (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). ${n>1?n+' stops on your route. ':''}Tap another pin to add more.`)}
+/* take one stop off: rebuild from the original route with the others */
+async function poiRemove(name){const d=last&&last.data;if(!d||!d.preStops||PX.adding)return;const b=d.preStops,rest=(d.vias||[]).filter(v=>v.poi&&v.name!==name);
+ PX.adding=1;statusMsg('Removing '+name+'…','busy');let nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,check:b.check||d.check};delete nd.preStops;
+ try{for(const v of rest)nd=await poiInsert(nd,v)}catch(e){PX.adding=0;statusMsg('Couldn’t update the route. Try again.','err');return}
+ if(rest.length)nd.preStops=b;nd.t=Date.now();
+ const back=PX.kept[name];if(back&&PX.onRoute&&val('poi')!=='off')PX.list.push(back);
+ poiApply(nd);PX.adding=0;statusMsg(name+' removed.')}
+document.addEventListener('click',e=>{const x=e.target.closest('[data-poirm]');if(x){e.preventDefault();poiRemove(x.dataset.poirm)}});
 document.querySelectorAll('input[name=poi]').forEach(r=>r.addEventListener('change',poiRefresh));
 $('#poiSel').addEventListener('change',e=>{if(e.target.value!=='')poiShow(e.target.value);else $('#poiInfo').innerHTML=''});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-poisel]');if(a){map.closePopup();poiShow(a.dataset.poisel);poiAdd(a.dataset.poisel);return}
@@ -103,7 +135,8 @@ window.addEventListener('unhandledrejection',e=>{try{const m=e.reason&&e.reason.
 
 function poiAddedUi(){const box=$('#poiAdded');if(!box)return;const d=last&&last.data,added=d&&d.preStops?(d.vias||[]).filter(v=>v.poi):[];
  if(!added.length){box.hidden=true;box.innerHTML='';poiSectionUi();return}
- box.hidden=false;box.innerHTML=`<div class="poiadded"><p class="lbl" style="margin:0 0 4px">On your route</p>${added.map(v=>`<b>★ ${esc(v.name)}</b>${kvRows(poiRows(v))}`).join('')}<button type="button" class="cta ghost" data-poiclear>${ic('route')}Remove and choose again</button></div>`;poiSectionUi()}
+ const len=d.c.length-1,at=v=>nearestOn(d.c,v).i/len,mi=v=>(at(v)*d.km/KM).toFixed(1);added.sort((a,b)=>at(a)-at(b));
+ box.hidden=false;box.innerHTML=`<div class="poiadded"><p class="lbl" style="margin:0 0 4px">Your stops · ${added.length}</p>${added.map(v=>`<div class="stoprow"><span class="sdot ${v.type||''}">★</span><div class="sinfo"><b>${esc(v.name)}</b><small>${mi(v)} mi in${(d.trip==='round'||(d.trip==='to'&&d.back))&&at(v)>0.55?' · on the way back':''}</small>${kvRows(poiRows(v))}</div><button type="button" class="srm" data-poirm="${esc(v.name)}" aria-label="Remove ${esc(v.name)}">✕</button></div>`).join('')}${added.length>1?`<button type="button" class="cta ghost" data-poiclear>${ic('route')}Remove all stops</button>`:''}</div>`;poiSectionUi()}
 function poiClear(){const d=last&&last.data;if(!d||!d.preStops)return;const b=d.preStops,nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,check:b.check||d.check,t:Date.now()};delete nd.preStops;
  render(nd,false,true);poiAddedUi();try{foldOpen('poi')}catch(e){}setRadio('poi',PX.lastMode||'both');poiSectionUi();poiRefresh();statusMsg('Stops removed: back to your original route. Pick another from the map or the list.');$('#poiSec').scrollIntoView({behavior:'smooth',block:'start'})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-poiclear]'))poiClear()});
@@ -111,7 +144,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-poiclear]'))poi
 function poiSectionUi(){const sec=$('#poiSec');if(!sec)return;const has=!!(last&&last.data);sec.hidden=!has;if(!has)return;
  const on=PX.open||val('poi')!=='off';$('#poiBox').hidden=!on;$('#poiOpen').hidden=on;
  const planned=!$('#stopSec').hidden,added=!$('#poiAdded').hidden;
- $('#poiOpen').lastChild.textContent=added||planned?'Find a different pub or café':'Add a pub or café stop'}
+ $('#poiOpen').lastChild.textContent=added?'Add another stop':planned?'Find a different pub or café':'Add a pub or café stop'}
 /* opening the section starts with nothing picked: you choose cafés, pubs or both */
 $('#poiOpen').addEventListener('click',()=>{PX.open=true;setRadio('poi','off');poiSectionUi();poiRefresh()});
 document.querySelectorAll('input[name=poi]').forEach(r=>r.addEventListener('change',()=>{if(val('poi')==='off'){PX.open=false;poiSectionUi()}}));

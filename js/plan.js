@@ -136,7 +136,7 @@ function render(d,fresh,keep){
   if(!fresh){statusMsg('Saved route opened.');setTimeout(()=>{if($('#status').textContent==='Saved route opened.')statusMsg('')},3000)}
   else statusMsg(note+(off>0.12?`This is the closest match I found (${(km/KM).toFixed(1)} mi). Tap "Another route" to try again.`:'Route ready.'));
   if(fresh&&off<=0.12&&!note)setTimeout(()=>{if($('#status').textContent==='Route ready.')statusMsg('')},3000);
-  if(keep&&val('poi')!=='off')setTimeout(poiRefresh,50);
+  if(keep&&val('poi')!=='off'&&!PX.hold)setTimeout(poiRefresh,50);
   setTimeout(()=>{try{poiAddedUi()}catch(e){}},0);
   if(innerWidth<=860)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   last.hours=hours;
