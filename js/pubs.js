@@ -109,19 +109,29 @@ PX.kept={};
 function poiApply(nd){PX.hold=1;try{render(nd,false,true)}finally{PX.hold=0}try{map.closePopup()}catch(e){}poiReproject();poiAddedUi();poiSectionUi()}
 async function poiAdd(k){const p=PX.list[+k];if(!p)return;
  if(!PX.onRoute||!last||!last.data){NEAR.me=NEAR.me||await hereNow();NEAR.act=NEAR.act||val('act');return nearGo(p)}
- if(PX.adding)return;const d=last.data;if(p.off<0.03){statusMsg(p.name+' is right on your route already.');return}
- PX.adding=1;statusMsg('Adding '+p.name+'…','busy');
+ if(PX.adding)return;const d=last.data;if(poiIsAdded(p)){statusMsg(p.name+' is already one of your stops.');return}
+ const on=p.off<0.03;PX.adding=1;statusMsg('Adding '+p.name+'…','busy');
  const base=d.preStops||{c:d.c,km:d.km,asc:d.asc,fp:d.fp,vias:d.vias||[],check:d.check||null};let nd;
- try{nd=await poiInsert(d,{name:p.name,lat:p.lat,lon:p.lon,poi:true,type:p.type,phone:p.phone||'',web:p.web||'',addr:p.addr||''})}
+ const v={name:p.name,lat:p.lat,lon:p.lon,poi:true,type:p.type,phone:p.phone||'',web:p.web||'',addr:p.addr||'',on};
+ /* right on the route: no detour needed, just mark it as a stop */
+ if(on)nd={...d,vias:(d.vias||[]).concat([v]),t:Date.now()};
+ else try{nd=await poiInsert(d,v)}
  catch(e){PX.adding=0;statusMsg('Couldn’t work out the way to '+p.name+'. Try another.','err');return}
  nd.preStops=base;PX.kept[p.name]=p;PX.lastMode=val('poi');poiApply(nd);PX.adding=0;$('#poiInfo').innerHTML='';
  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+ poiFocus();
  const n=(nd.vias||[]).filter(v=>v.poi).length;
- statusMsg(`★ ${p.name} added (+${distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). ${n>1?n+' stops on your route. ':''}Tap another pin to add more.`)}
+ statusMsg(`★ ${p.name} added (${on?'right on your route':'+'+distTxt(Math.max(0,nd.km-d.km)*(d.trip==='half'?2:1))}). ${n>1?n+' stops on your route. ':''}Tap “Add another stop” to add more.`)}
+/* once a stop is picked: clear the other pins and the list, and show the route with your stops on the map */
+function poiFocus(){PX.open=false;PX.list=[];PX.busy++;if(poiLayer)poiLayer.clearLayers();setRadio('poi','off');
+ $('#poiPick').hidden=true;$('#poiNote').innerHTML='';$('#poiInfo').innerHTML='';poiSectionUi();
+ try{map.closePopup()}catch(e){}
+ const fit=()=>{try{const d=last.data;map.fitBounds(L.polyline(d.c.map(x=>[x[0],x[1]])).getBounds(),{paddingTopLeft:[40,110],paddingBottomRight:[40,40]})}catch(e){}};
+ try{$('#map').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}setTimeout(fit,320)}
 /* take one stop off: rebuild from the original route with the others */
 async function poiRemove(name){const d=last&&last.data;if(!d||!d.preStops||PX.adding)return;const b=d.preStops,rest=(d.vias||[]).filter(v=>v.poi&&v.name!==name);
  PX.adding=1;statusMsg('Removing '+name+'…','busy');let nd={...d,c:b.c,km:b.km,asc:b.asc,fp:b.fp,vias:b.vias,check:b.check||d.check};delete nd.preStops;
- try{for(const v of rest)nd=await poiInsert(nd,v)}catch(e){PX.adding=0;statusMsg('Couldn’t update the route. Try again.','err');return}
+ try{for(const v of rest)nd=v.on?{...nd,vias:(nd.vias||[]).concat([v])}:await poiInsert(nd,v)}catch(e){PX.adding=0;statusMsg('Couldn’t update the route. Try again.','err');return}
  if(rest.length)nd.preStops=b;nd.t=Date.now();
  const back=PX.kept[name];if(back&&PX.onRoute&&val('poi')!=='off')PX.list.push(back);
  poiApply(nd);PX.adding=0;statusMsg(name+' removed.')}

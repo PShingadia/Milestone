@@ -192,6 +192,9 @@
     <button class="donebtn" id="doneBtn" type="button" hidden>✓ Done it: log this walk</button>
   </div></section>
 
+  <section id="tripSec" hidden>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Trip summary</p><p class="secdesc">Start, stops and finish with distances · updates as you go</p></div><div id="tripCard"></div></div></section>
+
   <section id="checkSec" hidden>
   <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-up"/></svg>Before you go</p><p class="secdesc">Surface, safety check, weather and what to take</p></div><div id="checkCard"></div></div></section>
 
@@ -270,6 +273,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/phone.js"></script>
 <script src="js/where.js"></script>
 <script src="js/pubs.js"></script>
+<script src="js/trip.js"></script>
 <script src="js/fold.js"></script>
 </body>
 </html>

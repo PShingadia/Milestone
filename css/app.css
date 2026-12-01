@@ -320,7 +320,7 @@ body:not(.v-act) #doneSec{display:none}
 .wxwind{display:inline-flex;align-items:center;gap:4px}.warrow{width:15px;height:15px;fill:none;stroke:#6fc3ff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 /* Weather card */
 .wxnow{display:flex;gap:12px;align-items:center}.wxnow .big{font-size:40px;line-height:1}.wxnow b{font:800 30px 'Barlow Condensed',Inter,sans-serif}.wxnow small{display:block;color:var(--mute);font-size:13px}
-.wxhours{display:flex;gap:6px;overflow-x:auto;margin:12px -4px 0;padding:0 4px 4px;scrollbar-width:none;touch-action:pan-x}.wxhours::-webkit-scrollbar{display:none}
+.wxhours{display:flex;gap:6px;overflow-x:auto;margin:12px -4px 0;padding:0 4px 4px;scrollbar-width:none;touch-action:pan-x pan-y}.wxhours::-webkit-scrollbar{display:none}
 .wxh{flex:none;width:50px;text-align:center;background:var(--soft);border-radius:12px;padding:8px 0;display:flex;flex-direction:column;gap:2px;font-size:13px}.wxh span{font-size:18px}.wxh small{color:var(--mute);font-size:11px}.wxh small.wet{color:#6cb6ff;font-weight:700}
 .wxtip{margin:10px 2px 0;font-size:13.5px;color:var(--mute)}.wxtip b{color:var(--ink)}
 .wxdays{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.wxd{background:var(--soft);border-radius:12px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:2px;font-size:13px}.wxd span:first-of-type{font-size:20px}.wxd small{color:var(--mute);font-size:11px}
@@ -420,3 +420,15 @@ body.mapmode .mapback:not([hidden]){display:flex;position:fixed;left:50%;transfo
 .stoprow .sinfo{flex:1;min-width:0}.stoprow .sinfo b{display:block;font-size:16px}.stoprow .sinfo small{color:var(--mute);font-size:13px}
 .stoprow .srm{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:#ffffff12;color:inherit;font-size:15px;cursor:pointer}
 .stoprow .srm:active{transform:scale(.92);background:#ff5a5a33}
+/* trip summary */
+.tnums{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute);margin:2px 2px 8px}.tnums b{font:800 22px 'Barlow Condensed',Inter,sans-serif;color:var(--ink)}
+.tprog{margin-bottom:6px}.tbar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin:4px 0 8px}.tbar i{display:block;height:100%;background:#ff9a1f;border-radius:4px;transition:width .4s ease}
+.tlist{position:relative}
+.trow{position:relative;display:flex;gap:12px;align-items:flex-start;padding:9px 0}
+.trow:not(:last-child)::after{content:'';position:absolute;left:13px;top:38px;bottom:-8px;width:2px;background:#ffffff1f}
+.trow .tdot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#111;background:#ff9a1f;position:relative;z-index:1}
+.trow.start .tdot{background:#ff5d8f;color:#fff}.trow.stop .tdot{background:#c6f432}.trow.turn .tdot{background:#3ddbb0}
+.trow .tinfo{flex:1;min-width:0}.trow .tinfo b{display:block;font-size:15.5px;overflow-wrap:break-word}.trow .tinfo small{display:block;color:var(--mute);font-size:13px}
+.trow .tmi{flex:none;font:800 20px 'Barlow Condensed',Inter,sans-serif;color:var(--ink)}.trow .tmi small{font-size:12px;color:var(--mute);margin-left:2px}
+.trow.past{opacity:.45}.trow.past .tdot{background:#4a515a;color:#fff}
+.trow.next .tinfo b{color:#ff9a1f}.tnext{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#ff9a1f22;color:#ffb85c;font-size:12.5px;font-weight:600}

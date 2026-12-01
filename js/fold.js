@@ -10,7 +10,7 @@ const FOLDSUM={
  check(){const n=document.querySelectorAll('#checkCard .cklist li:not(.ok)').length,pv=[...document.querySelectorAll('#checkCard .surfleg span')].find(s=>/tarmac/i.test(s.textContent));
   if(!$('#checkCard .cklist'))return'Surface, road safety, weather and what to take';
   return(n?`${n} thing${n===1?'':'s'} to watch`:'Nothing to worry about')+(pv?` · ${foldTxt(pv.querySelector('b'))} tarmac`:'')},
- poi(){const add=$('#poiAdded');if(add&&!add.hidden){const n=[...add.querySelectorAll('.poiadded>b')].map(b=>b.textContent.replace('★','').trim());if(n.length)return'★ '+n.join(', ')+' · on your route'}
+ poi(){const add=$('#poiAdded');if(add&&!add.hidden){const n=[...add.querySelectorAll('.sinfo>b')].map(b=>b.textContent.replace('★','').trim());if(n.length)return'★ '+n.join(', ')+' · on your route'}
   const st=$('#stopSec');if(st&&!st.hidden){const b=$('#stopCard .item.first b'),bd=$('#stopCard .item.first .badge2');if(b){const o=foldTxt(bd);return'★ '+foldTxt(b)+(/^open/i.test(o)?' · open when you arrive':/^closed/i.test(o)?' · closed when you arrive':'')}}
   return'Add a pub or café on the way'},
  home(){const from=$('#homeCard .leg b'),fare=$('#homeCard .fare');

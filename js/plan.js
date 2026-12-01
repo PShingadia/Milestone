@@ -59,7 +59,7 @@ async function plan(opt){
  if($('#wantCafe').checked||$('#wantPub').checked){$('#wantCafe').checked=false;$('#wantPub').checked=false;$$stop();$('#stopHint').textContent=''}
  const gen=++PLANGEN;PLANNING=gen;STALE=0;NEWMODE=0;
  const btn=$('#goBtn');btn.disabled=true;btn.className='go';$('#newBtn').hidden=true;btn.lastChild.textContent='Planning…';$('#againBtn').disabled=true;
- routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
+ routeLayer.clearLayers();clearInterval(depTimer);$('#resCard').hidden=true;$('#tripSec').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();last=null;drawElev();
  try{
   if(!navigator.onLine)throw new Error('You’re offline. Planning a route needs signal, but your saved routes below still work.');
   const q=$('#startIn').value.trim();
@@ -143,6 +143,7 @@ function render(d,fresh,keep){
   if(trip==='full'||(trip==='to'&&!d.back))gettingHome(end,act);else $('#homeSec').hidden=true;
   try{renderCheck(d)}catch(e){}
   poiSectionUi();
+  try{renderTrip()}catch(e){}
   PSIG=optSig();btnUi();
 }
 /* everything that belongs to the previous route is cleared when a new one is shown */
@@ -207,12 +208,12 @@ function gpx(){if(!last)return;if(standalone&&navigator.canShare){try{if(navigat
 function dl(){const{name,x}=gpxData();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=fname(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function shareGpx(){if(!last)return;try{await navigator.share({files:[gpxFile()],title:'Milestone route'})}catch(e){if(e.name!=='AbortError')dl()}}
 function follow(){const b=$('#followBtn');
- if(followId!=null){navigator.geolocation.clearWatch(followId);followId=null;b.classList.remove('on');b.lastChild.textContent='Follow me';try{wakeOff()}catch(e){}return}
+ if(followId!=null){navigator.geolocation.clearWatch(followId);followId=null;b.classList.remove('on');b.lastChild.textContent='Follow me';try{wakeOff()}catch(e){}try{renderTrip()}catch(e){}return}
  if(!navigator.geolocation)return statusMsg('Location isn’t available in this browser.','err');
  b.classList.add('on');b.lastChild.textContent='Stop';try{wakeOn()}catch(e){};
  followId=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
   if(!youMarker)youMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="you"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map);else youMarker.setLatLng(ll);
-  map.setView(ll,Math.max(map.getZoom(),15))},e=>{statusMsg('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
+  map.setView(ll,Math.max(map.getZoom(),15));try{tripLive(ll)}catch(e){}},e=>{statusMsg('Couldn’t get your location: '+e.message,'err');b.classList.remove('on');b.lastChild.textContent='Follow me';followId=null},{enableHighAccuracy:true,maximumAge:5000})}
 
 /* ---------- clear, reset, saved ---------- */
 function clearAll(){start=null;try{mapMode(false)}catch(e){}setTimeout(()=>{try{searchMini()}catch(e){}},0);setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
