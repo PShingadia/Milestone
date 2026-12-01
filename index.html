@@ -87,16 +87,6 @@
         <label class="opt"><input type="radio" name="act" value="trail"><span><svg class="ic"><use href="#i-mtb"/></svg>Trail bike</span></label>
       </div>
     </div>
-    <div class="blk" id="distBlk">
-      <p class="lbl">Total distance</p>
-      <div class="dist">
-        <button class="step" id="minus" type="button" aria-label="Fewer miles">−</button>
-        <div class="grow" style="text-align:center"><span class="num"><input type="number" id="miles" min="1" max="150" value="10" inputmode="decimal" aria-label="Miles"><small>miles</small></span></div>
-        <button class="step" id="plus" type="button" aria-label="More miles">+</button>
-      </div>
-      <input type="range" id="milesR" min="1" max="100" value="10" aria-label="Distance slider">
-      <div class="presets" id="presets"></div>
-    </div>
     <div class="blk">
       <p class="lbl">Trip type</p>
       <div class="opts four4">
@@ -132,6 +122,16 @@
         <label class="opt row"><input type="radio" name="ret" value="town"><span><svg class="ic"><use href="#i-home"/></svg>End in a town or village</span></label>
       </div>
       <p class="hint">It may finish a little short or long so you end somewhere you can get home from.</p>
+    </div>
+    <div class="blk" id="distBlk">
+      <p class="lbl">Total distance</p>
+      <div class="dist">
+        <button class="step" id="minus" type="button" aria-label="Fewer miles">−</button>
+        <div class="grow" style="text-align:center"><span class="num"><input type="number" id="miles" min="1" max="150" value="10" inputmode="decimal" aria-label="Miles"><small>miles</small></span></div>
+        <button class="step" id="plus" type="button" aria-label="More miles">+</button>
+      </div>
+      <input type="range" id="milesR" min="1" max="100" value="10" aria-label="Distance slider">
+      <div class="presets" id="presets"></div>
     </div>
     <div class="blk" id="diffBlk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-up"/></svg>Difficulty</p>
