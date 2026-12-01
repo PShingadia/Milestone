@@ -78,7 +78,7 @@ function syncUI() {
   summary();
   const ws = wantedStops();
   $$stop();
-  $('#leaveBlk').hidden = !full;
+  $('#leaveBlk').hidden = false; // the time is used on every trip (opening times, weather, sunset)
   $('#leaveRow').hidden = false;
   $('#stopHint').textContent = ws.length
     ? ws
@@ -109,7 +109,8 @@ function syncUI() {
   const TO = t === 'to';
   $('#leaveHint').textContent = TO
     ? 'Used for your arrival time' + (val('toback') === 'one' ? ' and trains home.' : '.')
-    : 'Used for train times home.';
+    : 'Used for pub and café opening times, the weather for your hours and sunset' +
+      (val('trip') === 'full' ? ', and train times home.' : '.');
   $('#toBlk').hidden = !TO;
   $('#distBlk').hidden = TO;
   $('#diffBlk').hidden = TO;
@@ -654,7 +655,8 @@ function render(d, fresh, keep) {
       poiAddedUi();
     } catch (e) {}
   }, 0);
-  if (innerWidth <= 860)
+  // a new route starts you at the top of the panel; redraws (stops added, overnight chosen) leave you where you are
+  if (innerWidth <= 860 && !keep)
     window.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   last.hours = hours;
   if (trip === 'full' || (trip === 'to' && !d.back)) gettingHome(end, act);
@@ -716,7 +718,7 @@ function optSig() {
     $('#country').checked,
     String($('#miles').value),
     start ? start.lat.toFixed(5) + ',' + start.lon.toFixed(5) : '',
-    val('trip') === 'full' || val('trip') === 'to' ? $('#leaveIn').value : '',
+    $('#leaveIn').value,
     AIVIA.map(v => v.name).join('|')
   ]);
 }
@@ -1177,7 +1179,7 @@ $('#savedList').addEventListener('click', e => {
     if (!d) return;
     start = null;
     setStart(d.start, d.label || 'Saved start');
-    render(d, false);
+    render({...d, sig: null}, false); // opening a saved route isn't a change of options
     if (innerWidth > 860) return;
   }
   if (x) {

@@ -144,7 +144,15 @@ function sheetTo(st, anim = true) {
   side.style.transform = `translateY(${SHEET.y}px)`;
   side.classList.toggle('sheet-full', st === 'full');
   document.documentElement.style.setProperty('--sheetVis', g.H - SHEET.y + 'px');
-  if (st !== 'full') side.scrollTop = 0;
+  /* only a full panel scrolls: remember your place when it lowers, and go back there when it's full again */
+  if (st !== 'full') {
+    if (side.scrollTop > 0) SHEET.keep = side.scrollTop;
+    side.scrollTop = 0;
+  } else if (SHEET.keep) {
+    const y = SHEET.keep;
+    SHEET.keep = 0;
+    requestAnimationFrame(() => (side.scrollTop = y));
+  }
 }
 /* Sets up the draggable bottom sheet on phones. */
 function sheetSetup() {
@@ -277,6 +285,7 @@ addEventListener('load', topH);
         return;
       }
       if (this.closest('.side')) {
+        SHEET.keep = 0;
         if (SHEET.state !== 'full') sheetTo('full');
         const el = this;
         return setTimeout(() => orig.call(el, o), 300);
@@ -287,6 +296,7 @@ addEventListener('load', topH);
   const os = window.scrollTo.bind(window);
   window.scrollTo = function (a, b) {
     if (SHEET.on) {
+      SHEET.keep = 0;
       sheetTo('mid');
       return;
     }
@@ -324,7 +334,7 @@ function mapMode(on) {
     } catch (e) {}
   } else {
     b.hidden = true;
-    sheetTo('peek');
+    sheetTo('mid');
   }
   setTimeout(() => {
     try {
@@ -341,9 +351,6 @@ $('#mapBack').addEventListener('click', () => {
         openDone();
       } catch (e) {}
     }, 300);
-});
-map.on('dragstart', () => {
-  if (SHEET.on && last && last.data && !document.body.classList.contains('v-act')) mapMode(true);
 });
 window.__sheet = {
   to: sheetTo,

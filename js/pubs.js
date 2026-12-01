@@ -160,7 +160,6 @@ function poiDraw(fit) {
       const pts = PX.list.map(p => [p.lat, p.lon]);
       if (onRoute) last.data.c.forEach(x => pts.push([x[0], x[1]]));
       map.fitBounds(L.latLngBounds(pts), {paddingTopLeft: [30, 110], paddingBottomRight: [30, 30]});
-      $('#map').scrollIntoView({behavior: 'smooth', block: 'start'});
     } catch (e) {}
   const nOpen = PX.list.filter(p => p.open && p.open.st === 'open').length;
   note.innerHTML =
@@ -516,10 +515,7 @@ function poiFocus() {
       });
     } catch (e) {}
   };
-  try {
-    $('#map').scrollIntoView({behavior: 'smooth', block: 'start'});
-  } catch (e) {}
-  setTimeout(fit, 320);
+  fit();
 }
 /* take one stop off: rebuild from the original route with the others */
 async function poiRemove(name) {

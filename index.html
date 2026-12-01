@@ -134,7 +134,6 @@
         <label class="opt row"><input type="radio" name="toback" value="back"><span><svg class="ic"><use href="#i-loop"/></svg>There and back</span></label>
       </div>
       <p class="hint" id="backHint"></p>
-      </div>
     </div>
     <div class="blk" id="retBox" hidden>
       <p class="lbl">Getting home</p>
@@ -143,6 +142,16 @@
         <label class="opt row"><input type="radio" name="ret" value="town"><span><svg class="ic"><use href="#i-home"/></svg>End in a town or village</span></label>
       </div>
       <p class="hint">It may finish a little short or long so you end somewhere you can get home from.</p>
+    </div>
+    <div class="blk" id="dirBlk">
+      <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-compass"/></svg>Head roughly</p>
+      <div class="dirs">
+        <label class="opt"><input type="radio" name="dir" value="any" checked><span>Any</span></label>
+        <label class="opt"><input type="radio" name="dir" value="0"><span>N</span></label>
+        <label class="opt"><input type="radio" name="dir" value="90"><span>E</span></label>
+        <label class="opt"><input type="radio" name="dir" value="180"><span>S</span></label>
+        <label class="opt"><input type="radio" name="dir" value="270"><span>W</span></label>
+      </div>
     </div>
     <div class="blk" id="stayBlk" hidden>
       <p class="lbl">Overnight</p>
@@ -156,6 +165,7 @@
         <div class="stayday"><span>Day 1 about</span><input type="number" id="stayMi" min="2" max="120" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
         <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
         <div id="stayFound"></div>
+      </div>
     </div>
     <div class="blk" id="diffBlk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-up"/></svg>Difficulty</p>
@@ -181,16 +191,6 @@
       </div>
       <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
       <p class="hint" id="leaveHint">Used for train times home.</p>
-    </div>
-    <div class="blk" id="dirBlk">
-      <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-compass"/></svg>Head roughly</p>
-      <div class="dirs">
-        <label class="opt"><input type="radio" name="dir" value="any" checked><span>Any</span></label>
-        <label class="opt"><input type="radio" name="dir" value="0"><span>N</span></label>
-        <label class="opt"><input type="radio" name="dir" value="90"><span>E</span></label>
-        <label class="opt"><input type="radio" name="dir" value="180"><span>S</span></label>
-        <label class="opt"><input type="radio" name="dir" value="270"><span>W</span></label>
-      </div>
     </div>
       </div>
     </div>

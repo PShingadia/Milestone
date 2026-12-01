@@ -330,13 +330,13 @@ document.addEventListener('click', e => {
     /* half way & back / full distance: re-plan so Day 1 ends at its door; to a place: it becomes the destination */
     if (b.dataset.stay === 'near' && val('trip') !== 'to') {
       statusMsg('Planning your route to ' + p.name + '…', 'busy');
-      plan({stayPick: p});
+      stayReplan({stayPick: p});
       return;
     }
     setDest({lat: p.lat, lon: p.lon, name: p.name, stay: p});
     if (b.dataset.stay === 'near') {
       statusMsg('Planning your route to ' + p.name + '…', 'busy');
-      plan();
+      stayReplan();
     } else {
       $('#stayFound').innerHTML =
         `<p class="note" style="margin-top:10px">★ ${esc(p.name)} is your destination. Tap <b>Plan my route</b>.</p>`;
@@ -379,4 +379,29 @@ function stayEta(d, leave, frac, H) {
   return frac <= f1
     ? leave + H * f1 * (frac / f1) * 3600e3
     : stayDay2(d) + H * (1 - f1) * ((frac - f1) / (1 - f1)) * 3600e3;
+}
+
+/* Picking a stay re-plans the route so Day 1 ends at its door. Stops come before the night in the plan, so any pub
+   or café stops already added are put back on the new route rather than lost. */
+async function stayReplan(opt) {
+  const old = last && last.data,
+    pois = ((old && old.vias) || []).filter(v => v.poi);
+  await plan(opt);
+  // back to Your night away, to see the stay you just chose (re-planning starts the panel at the top)
+  if (last && last.data !== old) setTimeout(() => $('#staySec').scrollIntoView({block: 'start', behavior: 'smooth'}), 350);
+  if (!pois.length || !last || !last.data || last.data === old) return;
+  let nd = last.data;
+  const base = {c: nd.c, km: nd.km, asc: nd.asc, fp: nd.fp, vias: nd.vias || [], check: nd.check || null};
+  try {
+    for (const v of pois) nd = await poiInsert(nd, {...v, on: false});
+    nd.preStops = base;
+    poiApply(nd);
+    statusMsg(
+      pois.length === 1
+        ? pois[0].name + ' is still on your route.'
+        : `Your ${pois.length} stops are still on your route.`
+    );
+  } catch (e) {
+    statusMsg('The new route is ready, but your stops couldn’t be put back. Add them again under Stops.', 'err');
+  }
 }
