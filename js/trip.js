@@ -11,10 +11,10 @@ function tripPoints(){const d=last.data,co=last.coords,cum=TRIP.cum,tot=cum[cum.
  pts.push({k:'start',name:d.label&&!/^(my|your) location|^current/i.test(d.label)?d.label.split(',')[0]:'Start',km:0});
  (d.vias||[]).forEach(v=>pts.push({k:'stop',name:v.name,type:v.type,km:at(v)}));
  (d.stopRes||[]).forEach(s=>{if(s.pick&&(s.via||s.where==='end')&&!pts.some(p=>p.name===s.pick.name))pts.push({k:'stop',name:s.pick.name,type:s.kind,km:s.via?at(s.pick):Math.min(tot,at(s.pick)),planned:1})});
- if(d.trip==='half')pts.push({k:'turn',name:'Turn round',km:cum[d.c.length-1]});
+ if(d.trip==='half')pts.push(d.stay?{k:'night',name:d.stayAt?d.stayAt.name:'Turn round',km:cum[d.c.length-1],sub:'Overnight'}:{k:'turn',name:'Turn round',km:cum[d.c.length-1]});
  if(d.trip==='to'&&d.back&&d.dest)pts.push(d.stay?{k:'night',name:d.dest.name,km:at(d.dest),sub:'Overnight'}:{k:'turn',name:d.dest.name,km:at(d.dest),sub:'Your destination'});
  const fin=loop?'Back at the start':d.trip==='to'?(d.dest?d.dest.name:'Your destination'):d.trip==='half'?'Back at the start':d.place?d.place.name+(d.place.type==='station'?' station':''):'Finish';
- pts.push(d.stay&&!d.back?{k:'night',name:fin,km:tot,sub:'Overnight, then home by train, bus or taxi'}:{k:'end',name:fin,km:tot});
+ pts.push(d.stay&&(d.trip==='full'||(d.trip==='to'&&!d.back))?{k:'night',name:fin,km:tot,sub:'Overnight, then home by train, bus or taxi'}:{k:'end',name:fin,km:tot});
  return pts.sort((a,b)=>a.km-b.km||(a.k==='end')-(b.k==='end'))}
 function renderTrip(){const sec=$('#tripSec');if(!sec)return;if(!last||!last.data||!last.coords){sec.hidden=true;return}
  const key=(last.data.t||0)+'|'+last.coords.length+'|'+(last.data.vias||[]).length;
@@ -33,7 +33,10 @@ function renderTrip(){const sec=$('#tripSec');if(!sec)return;if(!last||!last.dat
   ${TRIP.off>0.25?`<p class="note" style="margin:6px 0 0;color:#ff8fb1">You’re about ${distTxt(TRIP.off)} off the route.</p>`:''}</div>`
   :ni>=0&&ni<pts.length-1?`<div class="daysplit"><span><b>${tripMi(pts[ni].km)} mi</b>Day 1</span><span><b>${tripMi(tot-pts[ni].km)} mi</b>Day 2</span><span><b>${tripMi(tot)} mi</b>In all</span></div>`:`<div class="tnums"><span><b>${tripMi(tot)}</b> mi in all</span><span>${nStops?nStops+' stop'+(nStops===1?'':'s'):'No stops yet'}</span></div>`;
  const btn=followId==null?`<button type="button" class="pill hot" id="tripTrack">${ic('nav')}${TRIP.live?'Carry on tracking':'Track my progress'}</button>`:'';
- $('#tripCard').innerHTML=bar+`<div class="tlist">${rows}</div>`+`<div class="pills" style="margin-top:10px">${btn}<button type="button" class="pill" id="bedNear">${ic('bed')}Find a bed near me</button></div>`;
+ /* a long day that would end late: offer to make it an overnight trip */
+ const d0=last.data,fin=new Date(Math.max(Date.now(),+d0.leave||0)+(last.hours||0)*3600e3),late=!d0.stay&&d0.trip!=='round'&&!TRIP.live&&(fin.getHours()>=21||fin.getHours()<5||fin.toDateString()!==new Date(Math.max(Date.now(),+d0.leave||0)).toDateString());
+ const lateBox=late?`<div class="tlate"><b>You’d finish about ${fin.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}${fin.toDateString()!==new Date().toDateString()?' '+fin.toLocaleDateString('en-GB',{weekday:'short'}):''}.</b> That’s a long day. Make it two days and stay the night ${d0.trip==='half'?'near the turnaround':d0.trip==='full'?'where you finish':'there'}?<div class="pills" style="margin-top:8px"><button type="button" class="pill hot" id="tripStay">${ic('bed')}Make it overnight</button></div></div>`:'';
+ $('#tripCard').innerHTML=lateBox+bar+`<div class="tlist">${rows}</div>`+`<div class="pills" style="margin-top:10px">${btn}<button type="button" class="pill" id="bedNear">${ic('bed')}Find a bed near me</button></div>`;
  sec.hidden=false;
  if(TRIP.live&&document.body.classList.contains('mapmode')&&GOSTATE==='going'){const b=$('#mapBack'),nx=pts[nextIx];
   if(b)b.lastChild.textContent=`${tripMi(done)} of ${tripMi(tot)} mi`+(nx&&nx.k!=='end'?` · ${nx.name} in ${tripMi(nx.km-done)} mi`:'')}}
@@ -63,3 +66,5 @@ async function bedNear(){const box=$('#tripBeds');box.innerHTML='<div class="sta
   :'<p class="note">No places to stay on the map within about 5 miles of you. Try a Google search for rooms nearby.</p>')
   +`<p class="note"><a href="https://www.google.com/maps/search/hotels+B%26B/@${me.lat},${me.lon},13z" target="_blank" rel="noopener">Search Google Maps nearby</a></p>`}
 document.addEventListener('click',e=>{if(e.target.closest('#bedNear,#bedNear2'))bedNear()});
+/* keep the route you were shown; just make it two days */
+document.addEventListener('click',e=>{if(e.target.closest('#tripStay')&&last&&last.data){setRadio('stay','yes');try{syncUI()}catch(_){}render({...last.data,stay:true,stayAt:null},true)}});

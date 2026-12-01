@@ -7,8 +7,10 @@ const PRE=[3,5,10,15,20,30,50];
 $('#presets').innerHTML=PRE.map(n=>`<button type="button" data-m="${n}">${n} mi</button>`).join('');
 function setMiles(m){m=clamp(Math.round(+m||1),1,150);$('#miles').value=m;$('#milesR').value=Math.min(100,m);summary();save()}
 const diffHints={any:'No preference: just the best match for distance.',easy:'Flattest route I can find.',mod:'Some hills, nothing too steep for long.',hard:'Hilliest route I can find for the distance.'};
-function summary(){const n={hike:'Hike',road:'Road bike',trail:'Trail bike'},TO=val('trip')==='to',t={round:'Round',half:'Half way & back',full:'Full distance',to:'To '+(typeof DEST!=='undefined'&&DEST?DEST.name:'a place')+(val('toback')==='back'?' and back':val('toback')==='stay'?' and back, staying the night':val('toback')==='stayone'?', staying the night':'')+(val('tostyle')==='scenic'?' (scenic)':'')},d={any:'',easy:'Easy',mod:'Moderate',hard:'Challenging'};
- $('#planSum').textContent=[TO?'':($('#miles').value||10)+' mi',n[val('act')],t[val('trip')],TO?'':d[val('diff')],$('#country').checked?'Countryside':'',...wantedStops().map(w=>(w.kind==='pub'?'Pub':'Café')+(w.where==='half'?(val('trip')==='half'?' at turnaround':' halfway'):' at end')),$('#leaveIn').value?'Leave '+$('#leaveIn').value:''].filter(Boolean).join(' · ')}
+/* overnight applies to every trip type except Round */
+const STAYON=()=>val('trip')!=='round'&&val('stay')==='yes';
+function summary(){const n={hike:'Hike',road:'Road bike',trail:'Trail bike'},TO=val('trip')==='to',t={round:'Round',half:'Half way & back',full:'Full distance',to:'To '+(typeof DEST!=='undefined'&&DEST?DEST.name:'a place')+(val('toback')==='back'?' and back':'')+(val('tostyle')==='scenic'?' (scenic)':'')},d={any:'',easy:'Easy',mod:'Moderate',hard:'Challenging'};
+ $('#planSum').textContent=[TO?'':($('#miles').value||10)+' mi',n[val('act')],t[val('trip')],STAYON()?'Overnight':'',TO?'':d[val('diff')],$('#country').checked?'Countryside':'',...wantedStops().map(w=>(w.kind==='pub'?'Pub':'Café')+(w.where==='half'?(val('trip')==='half'?' at turnaround':' halfway'):' at end')),$('#leaveIn').value?'Leave '+$('#leaveIn').value:''].filter(Boolean).join(' · ')}
 function $$stop(){document.querySelectorAll('.stoprow').forEach((r,i)=>r.classList.toggle('off',!(i?$('#wantPub'):$('#wantCafe')).checked))}
 function syncUI(){const tt=val('trip'),full=tt==='full';
  document.querySelectorAll('.endOpt').forEach(l=>{l.hidden=!full;l.parentElement.classList.toggle('one',!full)});
@@ -17,11 +19,12 @@ function syncUI(){const tt=val('trip'),full=tt==='full';
  summary();const ws=wantedStops();$$stop();$('#leaveBlk').hidden=!full;$('#leaveRow').hidden=false;$('#stopHint').textContent=ws.length?ws.map(w=>(w.kind==='pub'?'Pub':'Café')+' '+(w.where==='half'?(val('trip')==='half'?'at the turnaround':'about halfway'):(val('trip')==='full'?'near the finish':'near your start when you get back'))).join(' · ')+'. I’ll pick places that should be open when you arrive.':'';const t=val('trip');$('#tripHint').textContent=tripHints[t];const d=val('diff'),b=BANDS[val('act')][d];$('#diffHint').textContent=diffHints[d]+(d!=='any'?` Aiming for ${d==='hard'?'over '+b[0]:d==='easy'?'under '+b[1]:b[0]+'–'+b[1]} ft of climbing per mile.`:'');$('#retBox').hidden=t!=='full';
  const TO=t==='to';$('#leaveHint').textContent=TO?'Used for your arrival time'+(val('toback')==='one'?' and trains home.':'.'):'Used for train times home.';$('#toBlk').hidden=!TO;$('#distBlk').hidden=TO;$('#diffBlk').hidden=TO;$('#dirBlk').hidden=TO;if(TO)$('#leaveBlk').hidden=false;
  $('#styleHint').textContent=val('tostyle')==='scenic'?'Up to about a third longer, to use paths, tracks and quiet lanes.':'The best walking or cycling way there, not just the shortest.';
- $('#backHint').textContent=val('toback')==='back'?'Comes back a different way where it can.':val('toback')==='stay'?'Day 1 there, stay the night, Day 2 back a different way where it can.':val('toback')==='stayone'?'Day 1 there and stay the night. Day 2 home by train, bus or taxi.':'Ends there, with trains, buses and taxis home.';
+ $('#backHint').textContent=val('toback')==='back'?'Comes back a different way where it can.':'Ends there, with trains, buses and taxis home.';
+ $('#stayBlk').hidden=t==='round';$('#stayHint').textContent=val('stay')!=='yes'?'':t==='half'?'Stay near the turnaround, then come back the next day.':t==='full'?'Stay where you finish, then home by train, bus or taxi the next day.':val('toback')==='back'?'Stay there, then come back a different way the next day.':'Stay there, then home by train, bus or taxi the next day.';try{stayFindUi()}catch(e){}
  save()}
-function save(){try{localStorage.setItem('milestone',JSON.stringify({dest:typeof DEST!=='undefined'?DEST:null,tostyle:val('tostyle'),toback:val('toback'),act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),cafe:$('#wantCafe').checked,pub:$('#wantPub').checked,cafeWhere:val('cafeWhere'),pubWhere:val('pubWhere'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}try{btnUi()}catch(e){}}
+function save(){try{localStorage.setItem('milestone',JSON.stringify({dest:typeof DEST!=='undefined'?DEST:null,tostyle:val('tostyle'),toback:val('toback'),stay:val('stay'),act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),cafe:$('#wantCafe').checked,pub:$('#wantPub').checked,cafeWhere:val('cafeWhere'),pubWhere:val('pubWhere'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}try{btnUi()}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem('milestone')||'null');if(!s)return;
- if(s.country)$('#country').checked=true;if(s.dest)setTimeout(()=>{try{setDest(s.dest)}catch(e){}},0);for(const n of['act','trip','ret','diff','cafeWhere','pubWhere','tostyle','toback']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
+ if(s.country)$('#country').checked=true;if(s.dest)setTimeout(()=>{try{setDest(s.dest)}catch(e){}},0);if(/^stay/.test(s.toback||'')){s.stay='yes';s.toback=s.toback==='stay'?'back':'one'}for(const n of['act','trip','ret','diff','cafeWhere','pubWhere','tostyle','toback','stay']){const el=document.querySelector(`input[name=${n}][value="${s[n]}"]`);if(el)el.checked=true}
  if(s.miles)setMiles(s.miles);if(s.start)setStart(s.start,s.label)}catch(e){}}
 function fmtTime(h){const m=Math.round(h*60/5)*5;return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
 
@@ -70,17 +73,19 @@ async function plan(opt){
   let res=null,end=null,place=null,note='';
   const fixed=dir!=='any';
   let vias=[];if(AIVIA.length){const rv=await resolveVias(T);vias=rv.vias;note+=rv.note}
-  if(vias.length){res=await planVia(T,act,trip,vias,brg);if(trip==='round')end=start;else if(trip==='full'&&res.place)place=res.place}
+  const sp=opt&&opt.stayPick&&(trip==='half'||trip==='full')?opt.stayPick:null;
+  if(sp){statusMsg('Planning your route to '+sp.name+'…','busy');res=await route([start,sp],act,0);if(trip==='full')place={name:sp.name,type:'stay',lat:sp.lat,lon:sp.lon}}
+  else if(vias.length){res=await planVia(T,act,trip,vias,brg);if(trip==='round')end=start;else if(trip==='full'&&res.place)place=res.place}
   else if(trip==='round'){res=await best((b,q)=>planRound(T,act,b,q),T,brg,fixed);end=start}
   else if(trip==='half'){res=await best((b,q)=>planLine(T/2,act,b,'Finding a turnaround point',q),T/2,brg,fixed)}
   else if(trip==='to'){if(!DEST)throw new Error('Choose where you’re going: type a place in “Where to?”, or tap the map and choose Go here.');
-   if(again)TOSEED++;else TOSEED=0;res=await planTo(start,DEST,act,val('tostyle'),/^(back|stay)$/.test(val('toback')),TOSEED);place={name:DEST.name,type:'dest',lat:DEST.lat,lon:DEST.lon}}
+   if(again)TOSEED++;else TOSEED=0;res=await planTo(start,DEST,act,val('tostyle'),val('toback')==='back',TOSEED);place={name:DEST.name,type:'dest',lat:DEST.lat,lon:DEST.lon}}
   else{
    try{res=await planToEnd(T,act,brg,dir==='any',val('ret'))}catch(e){res=null}
    if(res)place=res.place;else note='I couldn’t find a station or village at that distance, so this ends at the best point I found. ';
    if(!res)res=await planLine(T,act,brg,'Finding a finish point')}
   const pl=place?{name:place.name,type:place.type,lat:place.lat,lon:place.lon}:null;
-  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,check:res.check,fp:fpm(res),miles:trip==='to'?Math.max(1,Math.round(res.km/KM*10)/10):miles,diff:trip==='to'?'any':val('diff'),...(trip==='to'?{dest:{...DEST},back:/^(back|stay)$/.test(val('toback')),stay:/^stay/.test(val('toback')),style:val('tostyle'),outKm:res.outKm||res.km,sameBack:!!res.sameBack}:{}),start:{...start},label:$('#startIn').value,note,t:Date.now(),stops:ws,leave:+leaveDate()};
+  let d={vias:vias.map(v=>({name:v.name,lat:v.lat,lon:v.lon})),c:rc(res),km:res.km,asc:res.ascent,act,trip,place:pl,rural:res.rural,check:res.check,fp:fpm(res),miles:trip==='to'?Math.max(1,Math.round(res.km/KM*10)/10):miles,diff:trip==='to'?'any':val('diff'),...(trip==='to'?{dest:{...DEST},back:val('toback')==='back',style:val('tostyle'),outKm:res.outKm||res.km,sameBack:!!res.sameBack}:{}),start:{...start},label:$('#startIn').value,stay:STAYON(),stayAt:trip==='to'?(DEST&&DEST.stay||null):(opt&&opt.stayPick||null),note,t:Date.now(),stops:ws,leave:+leaveDate()};
   const anyVia=x=>(x.stopRes||[]).some(o=>o.via);
   if(d.stops.length){d=await applyStops(d);
    const eff=x=>x.trip==='half'?x.km*2:x.km;
@@ -116,7 +121,7 @@ function render(d,fresh,keep){
   renderStops(d);
   const speed={hike:4.8,road:24,trail:14}[act],climb={hike:600,road:1000,trail:700}[act];
   const hours=km/speed+(asc||0)/climb;
-  const titles={round:'Round route',half:'Half way & back',full:place?'To '+place.name+(place.type==='station'?' station':''):'One way',to:(d.stay?'Two days: ':'')+'To '+(d.dest?d.dest.name:'your destination')+(d.back?' and back':'')};
+  const titles={round:'Round route',half:(d.stay?'Two days: ':'')+'Half way & back',full:(d.stay?'Two days: ':'')+(place?'To '+place.name+(place.type==='station'?' station':''):'One way'),to:(d.stay?'Two days: ':'')+'To '+(d.dest?d.dest.name:'your destination')+(d.back?' and back':'')};
   const icons={round:'loop',half:'back',full:place?.type==='station'?'train':'flag',to:d.stay?'bed':d.back?'loop':'nav'};
   const actName={hike:'Hike',road:'Road bike',trail:'Trail bike'}[act];
   $('#resBadge').innerHTML=ic(icons[trip]);$('#resTitle').textContent=titles[trip];
@@ -153,7 +158,7 @@ function resetExtras(){NEWMODE=0;try{checkHighlight(false)}catch(e){}GOSTATE='re
  if(helpLayer)helpLayer.clearLayers();if(followId!=null)follow()}
 /* the big button says what it will do */
 let NEWMODE=0,PSIG='';
-function optSig(){const TO=val('trip')==='to';return JSON.stringify([TO&&DEST?DEST.lat.toFixed(5)+','+DEST.lon.toFixed(5)+val('tostyle')+val('toback'):'',val('act'),val('trip'),val('trip')==='full'?val('ret'):'',val('diff'),val('dir'),$('#country').checked,String($('#miles').value),start?start.lat.toFixed(5)+','+start.lon.toFixed(5):'',(val('trip')==='full'||val('trip')==='to')?$('#leaveIn').value:'',AIVIA.map(v=>v.name).join('|')])}
+function optSig(){const TO=val('trip')==='to';return JSON.stringify([STAYON(),TO&&DEST?DEST.lat.toFixed(5)+','+DEST.lon.toFixed(5)+val('tostyle')+val('toback'):'',val('act'),val('trip'),val('trip')==='full'?val('ret'):'',val('diff'),val('dir'),$('#country').checked,String($('#miles').value),start?start.lat.toFixed(5)+','+start.lon.toFixed(5):'',(val('trip')==='full'||val('trip')==='to')?$('#leaveIn').value:'',AIVIA.map(v=>v.name).join('|')])}
 /* bottom bar hides while you scroll down, comes back when you scroll up */
 function dockShow(){document.body.classList.remove('dock-hide')}
 {let y0=scrollY;addEventListener('scroll',()=>{const y=scrollY,dy=y-y0,atEnd=innerHeight+y>=document.documentElement.scrollHeight-40;
@@ -220,13 +225,13 @@ function follow(){const b=$('#followBtn');
 function clearAll(){start=null;try{mapMode(false)}catch(e){}setTimeout(()=>{try{searchMini()}catch(e){}},0);setTimeout(()=>{try{renderWeatherCard()}catch(e){}},0);NEWMODE=0;AIVIA=[];aiViaChanged();if(helpLayer)helpLayer.clearLayers();$('#startIn').value='';$('#clrBtn').hidden=true;hideSug();
  if(startMarker){map.removeLayer(startMarker);startMarker=null}routeLayer.clearLayers();last=null;drawElev();
  $('#resCard').hidden=true;$('#tripSec').hidden=true;$('#staySec').hidden=true;$('#homeSec').hidden=true;$('#checkSec').hidden=true;$('#stopSec').hidden=true;$('#poiSec').hidden=true;setRadio('poi','off');if(typeof poiLayer!=='undefined'&&poiLayer)poiLayer.clearLayers();$('#planCard').classList.remove('collapsed');statusMsg('');save();map.setView([54.4,-2.9],6)}
-function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
+function resetOpts(){cancelPlan('Options reset, and the plan that was running has been stopped.');for(const[n,v]of[['act','hike'],['trip','round'],['ret','train'],['diff','any'],['dir','any'],['cafeWhere','half'],['pubWhere','end'],['stay','no']])document.querySelector(`input[name=${n}][value="${v}"]`).checked=true;
  $('#country').checked=false;$('#wantCafe').checked=false;$('#wantPub').checked=false;$('#leaveIn').value='';setMiles(10);syncUI();statusMsg('Options reset.')}
 const SKEY='milestone-saved';
 const getSaved=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch(e){return[]}};
 function putSaved(a){try{localStorage.setItem(SKEY,JSON.stringify(a));return true}catch(e){statusMsg('Couldn’t save: your phone’s storage for this site is full. Delete an old saved route.','err');return false}}
 const ACTN={hike:'Hike',road:'Road bike',trail:'Trail bike'},ACTI={hike:'hike',road:'bike',trail:'mtb'};
-function routeName(d){return d.trip==='to'?(d.stay?'Two days: ':'')+'To '+(d.dest?d.dest.name:'a place')+(d.back?' and back':''):d.trip==='round'?'Round route':d.trip==='half'?'Half way & back':d.place?'To '+d.place.name:'One way'}
+function routeName(d){return(d.stay?'Two days: ':'')+(d.trip==='to'?'To '+(d.dest?d.dest.name:'a place')+(d.back?' and back':''):d.trip==='round'?'Round route':d.trip==='half'?'Half way & back':d.place?'To '+d.place.name:'One way')}
 function setSaved(){const on=!!(last&&getSaved().some(x=>x.t===last.data.t)),b=$('#saveBtn');b.classList.toggle('on',on);b.lastChild.textContent=on?'Saved':'Save'}
 function toggleSave(){if(!last)return;const a=getSaved(),d=last.data,i=a.findIndex(x=>x.t===d.t);
  if(i>=0)a.splice(i,1);else{const step=Math.max(1,Math.ceil(d.c.length/1500));a.unshift({...d,c:d.c.filter((_,k)=>k%step===0||k===d.c.length-1),name:routeName(d)})}

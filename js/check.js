@@ -76,7 +76,7 @@ async function renderCheck(d){const sec=$('#checkSec'),box=$('#checkCard');if(!s
  h+=`<p class="cklbl">Weather &amp; what to take</p><div id="ckWx"><div class="status"><span class="spin"></span><span>Checking the forecast…</span></div></div>`;
  h+=`<p class="note" style="margin:10px 2px 0">From OpenStreetMap and Open-Meteo. Check for closures and flooding on the day.</p>`;
  box.innerHTML=h;
- const hoursAll=last&&last.hours||estHours(d),hours=d.stay&&d.outKm&&d.km?hoursAll*d.outKm/d.km:hoursAll,from=Math.max(Date.now(),+d.leave||0),gen=(renderCheck.g=(renderCheck.g||0)+1);
+ const hoursAll=last&&last.hours||estHours(d),hours=hoursAll*stayDay1Frac(d),from=Math.max(Date.now(),+d.leave||0),gen=(renderCheck.g=(renderCheck.g||0)+1);
  let w=null,j=null;try{j=await weatherFor(d.start);w=wxSummary(j,new Date(from),hours)}catch(e){}
  if(gen!==renderCheck.g||!$('#ckWx'))return;
  $('#ckWx').innerHTML=kitHtml(d,w,hours,from,j)+(d.stay?stayDay2Html(d,j,hoursAll-hours):'');try{sunsetMark(w,from,hours)}catch(e){}}

@@ -34,7 +34,7 @@ function stayClearPins(){if(STAY.layer)STAY.layer.clearLayers()}
 const stayMi=km=>(km/KM).toFixed(1);
 
 /* ---- before planning: places about a day's distance from the start, in any direction ---- */
-function stayFindUi(){const on=val('trip')==='to'&&/^stay/.test(val('toback'));$('#stayFind').hidden=!on;
+function stayFindUi(){const on=val('trip')==='to'&&val('stay')==='yes';$('#stayFind').hidden=!on;
  const mi=$('#stayMi');if(!mi.value)mi.value=STAYDAY[val('act')]||12;if(!on)stayClearPins()}
 async function stayFind(){const box=$('#stayFound'),gen=++STAY.gen;
  if(!start){box.innerHTML='<p class="note">Choose your start first, then I can look for places about a day away.</p>';return}
@@ -53,9 +53,12 @@ async function stayFind(){const box=$('#stayFound'),gen=++STAY.gen;
  try{map.fitBounds(L.latLngBounds(list.map(p=>[p.lat,p.lon]).concat([[start.lat,start.lon]])),{padding:[50,50]})}catch(e){}}
 
 /* ---- after planning: your stay, or places near where you're going ---- */
+/* where Day 1 ends: the destination, the turnaround, or the finish */
+function stayAnchor(d){const c=d.c,tail={lat:c[c.length-1][0],lon:c[c.length-1][1]};const at=d.stayAt||(d.trip==='to'&&d.dest&&d.dest.stay)||null;
+ return{lat:(d.trip==='to'?d.dest:tail).lat,lon:(d.trip==='to'?d.dest:tail).lon,name:at?at.name:d.trip==='to'?d.dest.name:d.trip==='half'?'the turnaround':d.place?d.place.name:'the finish',stay:at}}
 async function renderStay(d){const sec=$('#staySec');if(!sec)return;
- if(!d||!d.stay||!d.dest){sec.hidden=true;stayClearPins();return}
- sec.hidden=false;const box=$('#stayCard'),dst=d.dest,key=dst.lat.toFixed(4)+','+dst.lon.toFixed(4),gen=++STAY.gen;
+ if(!d||!d.stay||!d.c||(d.trip==='to'&&!d.dest)){sec.hidden=true;stayClearPins();return}
+ sec.hidden=false;const box=$('#stayCard'),dst=stayAnchor(d),key=dst.lat.toFixed(4)+','+dst.lon.toFixed(4),gen=++STAY.gen;
  const head=dst.stay?`<div class="stayyours">${stayRow(dst.stay,0,{dist:'Your stay tonight'})}</div>`:'';
  $('#stayDesc').textContent=dst.stay?'Where you’re staying, and other places nearby':'Pick where to stay near '+dst.name;
  if(STAY.key!==key){box.innerHTML=head+'<div class="status"><span class="spin"></span><span>Looking for places to stay nearby…</span></div>';
@@ -71,16 +74,19 @@ async function renderStay(d){const sec=$('#staySec');if(!sec)return;
 /* choose a place: it becomes the destination, and the route is planned to its door */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stay]');
  if(b){const p=(b.dataset.stay==='found'?STAY.found:STAY.list)[+b.dataset.i];if(!p)return;try{map.closePopup()}catch(_){}
-  setDest({lat:p.lat,lon:p.lon,name:p.name,stay:p});stayClearPins();
+  stayClearPins();
+  /* half way & back / full distance: re-plan so Day 1 ends at its door; to a place: it becomes the destination */
+  if(b.dataset.stay==='near'&&val('trip')!=='to'){statusMsg('Planning your route to '+p.name+'…','busy');plan({stayPick:p});return}
+  setDest({lat:p.lat,lon:p.lon,name:p.name,stay:p});
   if(b.dataset.stay==='near'){statusMsg('Planning your route to '+p.name+'…','busy');plan()}
   else{$('#stayFound').innerHTML=`<p class="note" style="margin-top:10px">★ ${esc(p.name)} is your destination. Tap <b>Plan my route</b>.</p>`;statusMsg(p.name+' set as your stay. Tap Plan my route.')}
   return}
  if(e.target.closest('#stayGo'))stayFind();
  if(e.target.closest('#stayRetry')){STAY.key='';renderStay(last&&last.data)}});
-document.addEventListener('change',e=>{if(e.target.name==='toback'||e.target.name==='trip'||e.target.name==='act')stayFindUi()});
+document.addEventListener('change',e=>{if(/^(toback|trip|act|stay)$/.test(e.target.name))stayFindUi()});
 setTimeout(stayFindUi,0);
 
 /* ---- timing: day 1 out, the night, day 2 back from 9am ---- */
 function stayDay2(d){const t=new Date(Math.max(Date.now(),+d.leave||0));t.setDate(t.getDate()+1);t.setHours(9,0,0,0);return+t}
-function stayEta(d,leave,frac,H){if(!d||!d.stay||!d.outKm||!d.km)return leave+H*frac*3600e3;
- const f1=d.outKm/d.km;return frac<=f1?leave+H*f1*(frac/f1)*3600e3:stayDay2(d)+H*(1-f1)*((frac-f1)/(1-f1))*3600e3}
+function stayDay1Frac(d){return!d||!d.stay?1:d.trip==='half'?0.5:d.trip==='to'&&d.back&&d.outKm&&d.km?d.outKm/d.km:1}
+function stayEta(d,leave,frac,H){const f1=stayDay1Frac(d);if(f1>=1)return leave+H*frac*3600e3;return frac<=f1?leave+H*f1*(frac/f1)*3600e3:stayDay2(d)+H*(1-f1)*((frac-f1)/(1-f1))*3600e3}

@@ -449,3 +449,4 @@ body.mapmode .mapback:not([hidden]){display:flex;position:fixed;left:50%;transfo
 .tday{font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px}
 .tday:first-child{margin-top:4px}
 .staymore summary{cursor:pointer;color:#ffb85c;font-weight:600;font-size:14px;padding:8px 0}
+.tlate{border:1.5px solid #ff9a1f66;background:#ff9a1f14;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:var(--mute)}.tlate b{color:var(--ink)}

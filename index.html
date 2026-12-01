@@ -114,15 +114,8 @@
       <div class="opts two">
         <label class="opt row"><input type="radio" name="toback" value="one" checked><span><svg class="ic"><use href="#i-train"/></svg>One way</span></label>
         <label class="opt row"><input type="radio" name="toback" value="back"><span><svg class="ic"><use href="#i-loop"/></svg>There and back</span></label>
-        <label class="opt row"><input type="radio" name="toback" value="stayone"><span><svg class="ic"><use href="#i-bed"/></svg>Stay over, then home by transport</span></label>
-        <label class="opt row"><input type="radio" name="toback" value="stay"><span><svg class="ic"><use href="#i-bed"/></svg>Stay over, back the next day</span></label>
       </div>
       <p class="hint" id="backHint"></p>
-      <div id="stayFind" hidden>
-        <p class="lbl" style="margin-top:14px">Not sure where to stay?</p>
-        <div class="stayday"><span>Day 1 about</span><input type="number" id="stayMi" min="2" max="120" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
-        <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
-        <div id="stayFound"></div>
       </div>
     </div>
     <div class="blk" id="retBox" hidden>
@@ -132,6 +125,19 @@
         <label class="opt row"><input type="radio" name="ret" value="town"><span><svg class="ic"><use href="#i-home"/></svg>End in a town or village</span></label>
       </div>
       <p class="hint">It may finish a little short or long so you end somewhere you can get home from.</p>
+    </div>
+    <div class="blk" id="stayBlk" hidden>
+      <p class="lbl">Overnight</p>
+      <div class="opts two">
+        <label class="opt row"><input type="radio" name="stay" value="no" checked><span><svg class="ic"><use href="#i-clock"/></svg>Day trip</span></label>
+        <label class="opt row"><input type="radio" name="stay" value="yes"><span><svg class="ic"><use href="#i-bed"/></svg>Stay the night</span></label>
+      </div>
+      <p class="hint" id="stayHint"></p>
+      <div id="stayFind" hidden>
+        <p class="lbl" style="margin-top:14px">Not sure where to stay?</p>
+        <div class="stayday"><span>Day 1 about</span><input type="number" id="stayMi" min="2" max="120" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
+        <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
+        <div id="stayFound"></div>
     </div>
     <div class="blk" id="distBlk">
       <p class="lbl">Total distance</p>
