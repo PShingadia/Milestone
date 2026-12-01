@@ -5,7 +5,7 @@ let DEST=null,DESTMK=null,TOSEED=0;
 function setDest(p){DEST=p?{lat:+p.lat,lon:+p.lon,name:String(p.name||'Your destination').split(',')[0],stay:p.stay||null}:null;
  $('#toIn').value=DEST?DEST.name:'';$('#toClr').hidden=!DEST;
  if(DESTMK){map.removeLayer(DESTMK);DESTMK=null}
- if(DEST){DESTMK=L.marker([DEST.lat,DEST.lon],{icon:pin('#ff9a1f','★'),title:DEST.name}).addTo(map).bindPopup(`<div class="poipop"><b>${esc(DEST.name)}</b><div class="ppsub">Where you’re going</div></div>`);
+ if(DEST){DESTMK=L.marker([DEST.lat,DEST.lon],{icon:pin('#ff9a1f','★'),title:DEST.name}).bindPopup(`<div class="poipop"><b>${esc(DEST.name)}</b><div class="ppsub">Where you’re going</div></div>`);destMarkUi();
   if(start&&!last)try{map.fitBounds(L.latLngBounds([[start.lat,start.lon],[DEST.lat,DEST.lon]]),{padding:[60,60],maxZoom:14})}catch(e){}}
  summary();save();try{btnUi()}catch(e){}}
 /* destination search: same sources as the start search */
@@ -50,3 +50,7 @@ async function planTo(A,B,act,style,back,seed){
  const same=overlap(out.coords,ret.coords)>0.85;
  return{coords:out.coords.concat(ret.coords.slice(1)),km:out.km+ret.km,ascent:(out.ascent||0)+(ret.ascent||0),rural:((out.rural||0)*out.km+(ret.rural||0)*ret.km)/(out.km+ret.km),
   check:mergeCheck(out.check,ret.check),outKm:out.km,sameBack:same}}
+/* the destination star only belongs on the map for "To a place" trips; the place is still remembered for next time */
+function destMarkUi(){if(!DESTMK)return;const on=val('trip')==='to';if(on&&!map.hasLayer(DESTMK))DESTMK.addTo(map);else if(!on&&map.hasLayer(DESTMK))map.removeLayer(DESTMK)}
+document.addEventListener('change',e=>{if(e.target.name==='trip')destMarkUi()});
+setTimeout(destMarkUi,0);
