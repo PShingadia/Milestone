@@ -17,7 +17,16 @@ function stayPlace(e,ref){const t=e.tags||{},lat=e.lat??e.center?.lat,lon=e.lon?
   addr:[t['addr:housenumber'],t['addr:street'],town,t['addr:postcode']].filter(Boolean).join(', '),
   food:t.amenity==='pub'||YES(t.restaurant)||!!t.cuisine,d:ref?hav(ref,{lat,lon}):0}}
 function stayDedupe(a){const seen={};return a.filter(p=>{if(p.lat==null)return false;const k=p.name.toLowerCase()+'|'+p.lat.toFixed(3);if(seen[k])return false;seen[k]=1;return true})}
-async function staySearch(pts,r,ref){const j=await overpassRace(stayQ(pts,r),20);return stayDedupe(j.elements.map(e=>stayPlace(e,ref)))}
+/* main map data first; if it's busy, wait and try once more, then fall back to Photon (hotels, B&Bs and hostels;
+   it can't tell which pubs have rooms) */
+async function staySearch(pts,r,ref){const q=stayQ(pts,r);let j;
+ try{j=await overpassRace(q,20)}catch(e){await new Promise(w=>setTimeout(w,2500));try{j=await overpassRace(q,20)}catch(e2){j=await stayPhoton(pts,r)}}
+ return stayDedupe(j.elements.map(e=>stayPlace(e,ref)))}
+async function stayPhoton(pts,r){const kinds=[['hotel','hotel'],['guest house','guest_house'],['b&b','guest_house'],['hostel','hostel']],out=[];
+ const box=p=>{const dl=r/111000,dn=r/(111000*Math.cos(p.lat*Math.PI/180));return`${(p.lon-dn).toFixed(4)},${(p.lat-dl).toFixed(4)},${(p.lon+dn).toFixed(4)},${(p.lat+dl).toFixed(4)}`};
+ const jobs=[];for(const p of pts.slice(0,12))for(const[q,t]of kinds)jobs.push(getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&osm_tag=tourism:${t}&limit=15&bbox=${box(p)}`,{},10000)
+  .then(j=>(j.features||[]).forEach(f=>{const pr=f.properties||{};if(!pr.name)return;out.push({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],tags:{tourism:pr.osm_value||t,name:pr.name,'addr:street':pr.street||'','addr:housenumber':pr.housenumber||'','addr:town':pr.city||pr.district||'','addr:postcode':pr.postcode||''}})})).catch(()=>{}));
+ await Promise.all(jobs);if(!out.length)throw new Error('busy');return{elements:out,fromPhoton:true}}
 /* one place, as a row: what it is, where, and how to check rooms */
 function stayRow(p,i,opt={}){const near=p.town||(typeof DEST!=='undefined'&&DEST?DEST.name:'');
  const book=kvA(`https://www.booking.com/searchresults.en-gb.html?ss=${encodeURIComponent(p.name+(near?' '+near:''))}`,'Booking.com');
@@ -60,10 +69,9 @@ async function renderStay(d){const sec=$('#staySec');if(!sec)return;
  if(!d||!d.stay||!d.c||(d.trip==='to'&&!d.dest)){sec.hidden=true;stayClearPins();return}
  sec.hidden=false;const box=$('#stayCard'),dst=stayAnchor(d),key=dst.lat.toFixed(4)+','+dst.lon.toFixed(4),gen=++STAY.gen;
  const head=dst.stay?`<div class="stayyours">${stayRow(dst.stay,0,{dist:'Your stay tonight'})}</div>`:'';
- $('#stayDesc').textContent=dst.stay?'Where you’re staying, and other places nearby':'Pick where to stay near '+dst.name;
  if(STAY.key!==key){box.innerHTML=head+'<div class="status"><span class="spin"></span><span>Looking for places to stay nearby…</span></div>';
   try{let l=await staySearch([dst],2500,dst);if(l.length<3)l=await staySearch([dst],6000,dst);STAY.near=l;STAY.key=key}
-  catch(e){if(gen!==STAY.gen)return;box.innerHTML=head+'<p class="note">Places to stay didn’t load: the map data service is busy. <button type="button" class="pill" id="stayRetry">Try again</button></p>';return}}
+  catch(e){if(gen!==STAY.gen)return;box.innerHTML=head+'<p class="note">Places to stay didn’t load: the map data services are busy. <button type="button" class="pill" id="stayRetry">Try again</button></p><p class="note"><a href="https://www.google.com/maps/search/hotels+B%26B/@'+dst.lat+','+dst.lon+',14z" target="_blank" rel="noopener">Search Google Maps near '+esc(dst.name)+'</a></p>';return}}
  if(gen!==STAY.gen)return;
  const others=STAY.near.filter(p=>!(dst.stay&&p.name===dst.stay.name)).sort((a,b)=>(a.rank>2)-(b.rank>2)||a.d-b.d).slice(0,dst.stay?4:8);
  const dist=p=>p.d<1?Math.round(p.d*1000/10)*10+' m from '+dst.name:stayMi(p.d)+' mi from '+dst.name;

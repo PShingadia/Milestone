@@ -66,7 +66,10 @@ let PLANGEN=0,PLANNING=0,STALE=0;
 function statusMsg(m,kind){clearTimeout(statusMsg.t);if(kind==='busy'&&!PLANNING&&Date.now()<STALE)return;const s=$('#status');s.classList.remove('fade');if(!m){s.innerHTML='';return}dockShow();s.className='status'+(kind==='err'?' err':'');s.innerHTML=(kind==='busy'?'<span class="spin"></span>':'')+'<span></span>';s.lastChild.textContent=m
  if(kind!=='busy'){const keep=kind==='err'?9000:5000;statusMsg.t=setTimeout(()=>{s.classList.add('fade');statusMsg.t=setTimeout(()=>{s.innerHTML='';s.classList.remove('fade')},450)},keep)}}
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-async function overpassRace(q,secs=15){const body='data='+encodeURIComponent(`[out:json][timeout:${secs}];`+q),opt={method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body};
+/* the map data servers turn away too many searches at once from one phone, so run at most two at a time */
+const OPQ={n:0,q:[]};const opSlot=()=>new Promise(r=>{if(OPQ.n<2){OPQ.n++;r()}else OPQ.q.push(r)}),opFree=()=>{const n=OPQ.q.shift();if(n)n();else OPQ.n--};
+async function overpassRace(q,secs=15){await opSlot();try{return await overpassRun(q,secs)}finally{opFree()}}
+async function overpassRun(q,secs){const body='data='+encodeURIComponent(`[out:json][timeout:${secs}];`+q),opt={method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body};
  const urls=OVERPASS.concat(['https://maps.mail.ru/osm/tools/overpass/api/interpreter']);
  return await new Promise((ok,no)=>{let left=urls.length;urls.forEach(u=>getJSON(u,opt,secs*1000+2000).then(j=>{if(j&&Array.isArray(j.elements))ok(j);else if(--left===0)no(new Error('busy'))},()=>{if(--left===0)no(new Error('busy'))}))})}
 // Backup source when every Overpass server is busy: Photon (same OSM data, no opening hours)

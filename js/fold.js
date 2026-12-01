@@ -1,9 +1,9 @@
-/* Milestone · fold.js: the route sections (Before you go, Stops, Getting home, Saved routes) fold
+/* Milestone · fold.js: every section below Plan your trip folds
    down to a one-line summary so the sheet stays short. Tap the header to open or close.
    Summaries are read from what each section has drawn, so the renderers don't need to know about folding.
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
-const FOLD={state:{},open:{check:false,poi:false,home:false,saved:false,ai:false,wx:false}};
+const FOLD={state:{},open:{check:false,poi:false,home:false,saved:false,ai:false,wx:false,route:true,trip:true,stay:true}};
 try{Object.assign(FOLD.open,JSON.parse(localStorage.getItem('milestone-fold')||'{}'))}catch(e){}
 FOLD.open.ai=false; // Ask Claude always starts folded: it opens when you tap it
 const foldTxt=q=>{const e=typeof q==='string'?$(q):q;return e?e.textContent.trim():''};
@@ -20,13 +20,20 @@ const FOLDSUM={
   const cond=(b.nextSibling&&b.nextSibling.textContent||'').trim(),dry=$('#wxCard .wxtip b');
   return foldTxt(b)+(cond?' '+cond:'')+(dry?' · driest '+foldTxt(dry):'')},
  ai(){return'Tap to plan or change a route just by asking'},
+ route(){const st=[...document.querySelectorAll('#stats .stat b')].map(b=>b.textContent.replace(/\s+/g,' ').trim().replace(/^([\d.,]+)(mi|ft)$/,'$1 $2'));
+  return st.length?[foldTxt('#resTitle'),...st.filter(x=>x&&x!=='–')].filter(Boolean).join(' · '):'Distance, climbing and time · send it to Komoot or follow it'},
+ trip(){const live=$('#tripCard .tnums');if($('#tripCard .tprog')&&live)return foldTxt(live.children[0])+' done · '+foldTxt(live.children[1])+' to go';
+  const ds=[...document.querySelectorAll('#tripCard .daysplit span')];if(ds.length)return ds.slice(0,2).map(s=>foldTxt(s.querySelector('b'))+' '+foldTxt(s).replace(foldTxt(s.querySelector('b')),'').trim().toLowerCase()).join(' · ');
+  const n=document.querySelectorAll('#tripCard .trow.stop').length,t=$('#tripCard .tnums b');return t?foldTxt(t)+' mi'+(n?` · ${n} stop${n===1?'':'s'}`:''):'Start, stops and finish with distances · updates as you go'},
+ stay(){const y=$('#stayCard .stayyours .sinfo>b');if(y)return'🛏 '+foldTxt(y)+' tonight';const n=document.querySelectorAll('#stayCard .stayrow').length;
+  return n?`Pick where to stay · ${n} place${n===1?'':'s'} nearby`:'Pubs with rooms, B&Bs and hotels at the end of Day 1'},
  saved(){const n=document.querySelectorAll('#savedList > *').length;return n?`${n} route${n===1?'':'s'} kept to do again`:'Routes you’ve kept to do again'}};
 function foldSet(k,open,save){const c=FOLD.state[k];if(!c)return;FOLD.open[k]=open;
  c.card.classList.toggle('folded',!open);c.head.setAttribute('aria-expanded',String(open));c.body.hidden=!open;
  if(save)try{localStorage.setItem('milestone-fold',JSON.stringify(FOLD.open))}catch(e){}}
 function foldOpen(k){foldSet(k,true,false)}
 function foldSum(k){const c=FOLD.state[k];if(!c)return;const s=FOLDSUM[k]();if(c.sum.textContent!==s)c.sum.textContent=s}
-[['wx','#wxSec'],['check','#checkSec'],['poi','#poiSec'],['home','#homeSec'],['saved','#savedSec'],['ai','#aiSec']].forEach(([k,sel])=>{
+[['wx','#wxSec'],['route','#resCard'],['trip','#tripSec'],['stay','#staySec'],['check','#checkSec'],['poi','#poiSec'],['home','#homeSec'],['saved','#savedSec'],['ai','#aiSec']].forEach(([k,sel])=>{
  const card=$(sel+' .card'),head=card&&card.querySelector('.sechead');if(!head)return;
  const body=document.createElement('div');body.className='foldbody';
  while(head.nextSibling)body.appendChild(head.nextSibling);card.appendChild(body);

@@ -11,7 +11,7 @@ function tripPoints(){const d=last.data,co=last.coords,cum=TRIP.cum,tot=cum[cum.
  pts.push({k:'start',name:d.label&&!/^(my|your) location|^current/i.test(d.label)?d.label.split(',')[0]:'Start',km:0});
  (d.vias||[]).forEach(v=>pts.push({k:'stop',name:v.name,type:v.type,km:at(v)}));
  (d.stopRes||[]).forEach(s=>{if(s.pick&&(s.via||s.where==='end')&&!pts.some(p=>p.name===s.pick.name))pts.push({k:'stop',name:s.pick.name,type:s.kind,km:s.via?at(s.pick):Math.min(tot,at(s.pick)),planned:1})});
- if(d.trip==='half')pts.push(d.stay?{k:'night',name:d.stayAt?d.stayAt.name:'Turn round',km:cum[d.c.length-1],sub:'Overnight'}:{k:'turn',name:'Turn round',km:cum[d.c.length-1]});
+ if(d.trip==='half')pts.push(d.stay?{k:'night',name:d.stayAt?d.stayAt.name:'Turnaround',km:cum[d.c.length-1],sub:d.stayAt?'Overnight':'Overnight · pick where to stay below'}:{k:'turn',name:'Turn round',km:cum[d.c.length-1]});
  if(d.trip==='to'&&d.back&&d.dest)pts.push(d.stay?{k:'night',name:d.dest.name,km:at(d.dest),sub:'Overnight'}:{k:'turn',name:d.dest.name,km:at(d.dest),sub:'Your destination'});
  const fin=loop?'Back at the start':d.trip==='to'?(d.dest?d.dest.name:'Your destination'):d.trip==='half'?'Back at the start':d.place?d.place.name+(d.place.type==='station'?' station':''):'Finish';
  pts.push(d.stay&&(d.trip==='full'||(d.trip==='to'&&!d.back))?{k:'night',name:fin,km:tot,sub:'Overnight, then home by train, bus or taxi'}:{k:'end',name:fin,km:tot});
