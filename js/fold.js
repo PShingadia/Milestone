@@ -14,8 +14,8 @@ const FOLDSUM={
  poi(){const add=$('#poiAdded');if(add&&!add.hidden){const n=[...add.querySelectorAll('.sinfo>b')].map(b=>b.textContent.replace('★','').trim());if(n.length)return'★ '+n.join(', ')+' · on your route'}
   const st=$('#stopSec');if(st&&!st.hidden){const b=$('#stopCard .item.first b'),bd=$('#stopCard .item.first .badge2');if(b){const o=foldTxt(bd);return'★ '+foldTxt(b)+(/^open/i.test(o)?' · open when you arrive':/^closed/i.test(o)?' · closed when you arrive':'')}}
   return'Add a pub or café on the way'},
- home(){const from=$('#homeCard .leg b'),fare=$('#homeCard .fare');
-  return[from?'Train from '+foldTxt(from):'',fare?'taxi '+foldTxt(fare):''].filter(Boolean).map((s,i)=>i?s:s[0].toUpperCase()+s.slice(1)).filter(Boolean).join(' · ')||'Trains and taxis from where you finish'},
+ home(){const from=$('#homeCard .leg b'),fare=$('#homeCard .fare'),bus=$('#busSec .item.first b');
+  return[from?'Train from '+foldTxt(from):'',bus?'bus '+foldTxt(bus).replace(/^.*: /,''):'',fare?'taxi '+foldTxt(fare):''].filter(Boolean).map((s,i)=>i?s:s[0].toUpperCase()+s.slice(1)).filter(Boolean).join(' · ')||'Trains, buses and taxis from where you finish'},
  wx(){const b=$('#wxCard .wxnow b');if(!b)return'Next 12 hours, the next 4 days and the driest time to go';
   const cond=(b.nextSibling&&b.nextSibling.textContent||'').trim(),dry=$('#wxCard .wxtip b');
   return foldTxt(b)+(cond?' '+cond:'')+(dry?' · driest '+foldTxt(dry):'')},

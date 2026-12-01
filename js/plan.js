@@ -2,7 +2,7 @@
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
 /* ---------- ui state ---------- */
-const tripHints={round:'A loop that brings you back to where you started.',half:'Go out half the distance, then come back the same way.',full:'Go the whole distance one way, then get a train or taxi home.',to:'Go to a place you choose. The distance is however far it is.'};
+const tripHints={round:'A loop that brings you back to where you started.',half:'Go out half the distance, then come back the same way.',full:'Go the whole distance one way, then get a train, bus or taxi home.',to:'Go to a place you choose. The distance is however far it is.'};
 const PRE=[3,5,10,15,20,30,50];
 $('#presets').innerHTML=PRE.map(n=>`<button type="button" data-m="${n}">${n} mi</button>`).join('');
 function setMiles(m){m=clamp(Math.round(+m||1),1,150);$('#miles').value=m;$('#milesR').value=Math.min(100,m);summary();save()}
@@ -17,7 +17,7 @@ function syncUI(){const tt=val('trip'),full=tt==='full';
  summary();const ws=wantedStops();$$stop();$('#leaveBlk').hidden=!full;$('#leaveRow').hidden=false;$('#stopHint').textContent=ws.length?ws.map(w=>(w.kind==='pub'?'Pub':'Café')+' '+(w.where==='half'?(val('trip')==='half'?'at the turnaround':'about halfway'):(val('trip')==='full'?'near the finish':'near your start when you get back'))).join(' · ')+'. I’ll pick places that should be open when you arrive.':'';const t=val('trip');$('#tripHint').textContent=tripHints[t];const d=val('diff'),b=BANDS[val('act')][d];$('#diffHint').textContent=diffHints[d]+(d!=='any'?` Aiming for ${d==='hard'?'over '+b[0]:d==='easy'?'under '+b[1]:b[0]+'–'+b[1]} ft of climbing per mile.`:'');$('#retBox').hidden=t!=='full';
  const TO=t==='to';$('#leaveHint').textContent=TO?'Used for your arrival time'+(val('toback')==='back'?'.':' and trains home.'):'Used for train times home.';$('#toBlk').hidden=!TO;$('#distBlk').hidden=TO;$('#diffBlk').hidden=TO;$('#dirBlk').hidden=TO;if(TO)$('#leaveBlk').hidden=false;
  $('#styleHint').textContent=val('tostyle')==='scenic'?'Up to about a third longer, to use paths, tracks and quiet lanes.':'The best walking or cycling way there, not just the shortest.';
- $('#backHint').textContent=val('toback')==='back'?'Comes back a different way where it can.':'Ends there, with trains and taxis home.';
+ $('#backHint').textContent=val('toback')==='back'?'Comes back a different way where it can.':'Ends there, with trains, buses and taxis home.';
  save()}
 function save(){try{localStorage.setItem('milestone',JSON.stringify({dest:typeof DEST!=='undefined'?DEST:null,tostyle:val('tostyle'),toback:val('toback'),act:val('act'),trip:val('trip'),ret:val('ret'),diff:val('diff'),cafe:$('#wantCafe').checked,pub:$('#wantPub').checked,cafeWhere:val('cafeWhere'),pubWhere:val('pubWhere'),country:$('#country').checked,miles:$('#miles').value,start,label:$('#startIn').value}))}catch(e){}try{btnUi()}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem('milestone')||'null');if(!s)return;

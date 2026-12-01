@@ -1,4 +1,4 @@
-/* Milestone · home.js: Getting home (trains, taxis) and the elevation chart.
+/* Milestone · home.js: Getting home (trains, buses, taxis) and the elevation chart.
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
 /* ---------- getting home ---------- */
@@ -27,8 +27,9 @@ function gettingHome(end,act){
   ${kvRows([['Tickets',kvA(tl,'Trainline')],['Times',kvA(nr,'National Rail')]])}</div></div>`}).join('');
  box.innerHTML=` <section><p class="lbl">${ic('train')}Train home</p>${home?'':'<p class="note" style="margin:-4px 0 12px">No station within 6 miles of your start, so use Full route home for buses.</p>'}${stHtml||'<p class="note">No stations found.</p>'}
  ${act!=='hike'?'<p class="note">Bikes on trains: many operators need a free bike reservation, and space is limited at busy times. Book ahead where you can.</p>':''}</section>
+ <section id="busSec"></section>
  <section id="taxiSec"></section>`;
- loadTaxis(end);
+ loadBuses(end);loadTaxis(end);
  if(home&&ends[0]&&home.crs!==ends[0].crs)loadDeps(ends[0],home)}
 /* live departures (Huxley 2 proxy for National Rail Darwin) */
 const HUX='https://huxley2.azurewebsites.net';
@@ -109,3 +110,38 @@ const ro=new ResizeObserver(drawElev);ro.observe($('#elev'));
 function profile(coords){if(coords[0]?.[2]==null)return null;let d=0;const out=[[0,+coords[0][2]]];
  for(let i=1;i<coords.length;i++){d+=hav({lat:coords[i-1][0],lon:coords[i-1][1]},{lat:coords[i][0],lon:coords[i][1]});out.push([d,+coords[i][2]])}
  const step=Math.ceil(out.length/300);return out.filter((_,i)=>i%step===0||i===out.length-1)}
+/* ---------- buses: stops near the finish, the routes that call there, and which go back near your start ---------- */
+let BUSGEN=0;
+const busNear=(p,m)=>`node["highway"="bus_stop"](around:${m},${p.lat.toFixed(5)},${p.lon.toFixed(5)})`;
+async function busFind(end,st){
+ /* stops within 800 m of the finish (1.5 km if none), with the bus routes that call at them */
+ const q=m=>`${busNear(end,m)}->.s;.s out tags;rel(bn.s)["route"="bus"];out body;`;
+ let j=await overpassRace(q(800),15);if(!j.elements.some(e=>e.type==='node'))j=await overpassRace(q(1500),15);
+ /* routes from those stops that also stop within 1 km of your start: a bus straight home */
+ let direct=new Set();
+ if(st&&hav(end,st)>1.2)try{const d=await overpassRace(`${busNear(end,1500)};rel(bn)["route"="bus"]->.a;${busNear(st,1000)};rel(bn)["route"="bus"]->.b;rel.a.b;out ids;`,15);direct=new Set(d.elements.map(e=>e.id))}catch(e){}
+ return{j,direct}}
+function busRef(r){const t=r.tags||{};return t.ref||t.name||'Bus'}
+async function loadBuses(end){
+ const gen=++BUSGEN,sec=$('#busSec');if(!sec)return;
+ sec.innerHTML=`<p class="lbl">${ic('bus')}Bus</p><div class="status"><span class="spin"></span><span>Looking up bus stops and routes…</span></div>`;
+ const st=start||end,lbl=`<p class="lbl">${ic('bus')}Bus</p>`;
+ const plan=(a,label)=>kvA(`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${st.lat},${st.lon}&travelmode=transit&transit_mode=bus`,label);
+ let res;try{res=await busFind(end,start)}catch(e){
+  if(gen!==BUSGEN||!$('#busSec'))return;
+  $('#busSec').innerHTML=lbl+`<div class="item"><div class="dot">${ic('bus')}</div><div><b>Bus stops didn’t load</b><small>The map data service is busy. Google Maps can still plan it by bus.</small>${kvRows([['Bus home',plan(end,'Google Maps (bus)')]])}<div class="pills"><button class="pill hot" type="button" id="busRetry">${ic('shuffle')}Retry</button></div></div></div>`;
+  $('#busRetry').addEventListener('click',()=>loadBuses(end));return}
+ if(gen!==BUSGEN||!$('#busSec'))return;
+ const{j,direct}=res,stops=j.elements.filter(e=>e.type==='node'),rels=j.elements.filter(e=>e.type==='relation');
+ /* the route list doesn't say which stop each route calls at, so match by the stop ids in each route */
+ const byStop={};rels.forEach(r=>(r.members||[]).forEach(m=>{(byStop[m.ref]=byStop[m.ref]||[]).push(r)}));
+ const seen={};const list=stops.map(s=>({...s,d:hav(end,s)})).sort((a,b)=>a.d-b.d)
+  .filter(s=>{const k=(s.tags.name||'')+(s.tags.ref||'');if(k&&seen[k])return false;seen[k]=1;return true}).slice(0,3);
+ const dRoutes=rels.filter(r=>direct.has(r.id)),refs=a=>[...new Set(a.map(busRef))].sort((x,y)=>x.localeCompare(y,'en',{numeric:true}));
+ const top=dRoutes.length?`<div class="item first"><div class="dot">${ic('bus')}</div><div style="flex:1;min-width:0"><b>Bus back towards your start: ${esc(refs(dRoutes).slice(0,4).join(', '))}</b><small>${esc([...new Set(dRoutes.map(r=>r.tags.to||r.tags.name||'').filter(Boolean))].slice(0,2).join(' · '))}${dRoutes[0].tags.operator?' · '+esc(dRoutes[0].tags.operator):''}</small>${kvRows([['Bus home',plan(end,'Google Maps (bus)')]])}</div></div>`
+  :rels.length&&start&&hav(end,start)>1.2?`<p class="note" style="margin:0 0 8px">No single bus goes from here back near your start, but you may be able to change. ${plan(end,'Plan it on Google Maps')}.</p>`:'';
+ const rows=list.map(s=>{const t=s.tags,at=t['naptan:AtcoCode'],rs=refs(byStop[s.id]||[]).slice(0,8),m=Math.round(s.d*1000/10)*10;
+  const times=at?kvA(`https://bustimes.org/stops/${encodeURIComponent(at)}`,'bustimes.org'):kvA(`https://bustimes.org/search?q=${encodeURIComponent(t.name||'')}`,'bustimes.org');
+  return`<div class="item"><div class="dot">${ic('bus')}</div><div style="flex:1;min-width:0"><b>${esc(t.name||'Bus stop')}${t.local_ref||t['naptan:Indicator']?' ('+esc(t.local_ref||t['naptan:Indicator'])+')':''}</b><small>${m<1000?m+' m':(s.d/KM).toFixed(1)+' miles'} from the finish · about ${Math.max(1,Math.round(s.d/0.08))} min walk${rs.length?' · buses '+esc(rs.join(', ')):''}</small>${kvRows([['Times',times],['Journey',plan(s,'Google Maps (bus)')]])}</div></div>`}).join('');
+ $('#busSec').innerHTML=lbl+(stops.length?top+rows+`<p class="note">Country buses can be every hour or two, and many stop early in the evening or don’t run on Sundays, so check the last bus before you set off.</p>`
+  :`<p class="note">No bus stops are on the map within a mile of the finish. ${plan(end,'Try Google Maps (bus)')}.</p>`)}
