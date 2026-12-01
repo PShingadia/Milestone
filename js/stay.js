@@ -388,7 +388,8 @@ async function stayReplan(opt) {
     pois = ((old && old.vias) || []).filter(v => v.poi);
   await plan(opt);
   // back to Your night away, to see the stay you just chose (re-planning starts the panel at the top)
-  if (last && last.data !== old) setTimeout(() => $('#staySec').scrollIntoView({block: 'start', behavior: 'smooth'}), 350);
+  if (last && last.data !== old)
+    setTimeout(() => $('#staySec').scrollIntoView({block: 'start', behavior: 'smooth'}), 350);
   if (!pois.length || !last || !last.data || last.data === old) return;
   let nd = last.data;
   const base = {c: nd.c, km: nd.km, asc: nd.asc, fp: nd.fp, vias: nd.vias || [], check: nd.check || null};
