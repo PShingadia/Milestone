@@ -58,7 +58,7 @@ async function applyStops(d){
   if(w.where==='end'){f=1;anchor=finish}
   else if(d.trip==='half'){const i=halves.indexOf(w);f=halves.length===2&&i===0?0.4:0.5;anchor=halves.length===2&&i===0?pointAt(c,0.8):tail}
   else{const i=halves.indexOf(w);f=halves.length===2?(i===0?0.4:0.6):0.5;anchor=pointAt(c,f)}
-  spots.push({w,anchor,eta:new Date(+leave+H*f*3600e3)})}
+  spots.push({w,anchor,eta:new Date(stayEta(d,+leave,f,H))})}
  statusMsg(`Looking for ${want.map(w=>'an open '+STOPN[w.kind]+(w.where==='end'?' near the end':' about halfway')).join(' and ')} (within ${d.act==='hike'?'1 mile':'2 miles'})…`,'busy');
  let pool=null;try{const q='('+spots.map(s=>`nwr["amenity"~"^(cafe|pub|bar)$"]["name"](around:${rad},${s.anchor.lat.toFixed(5)},${s.anchor.lon.toFixed(5)});`).join('')+');out center tags;';
   pool=(await Promise.race([overpassRace(q,12),new Promise((_,no)=>setTimeout(()=>no(new Error('busy')),16000))])).elements}catch(e){pool=null}

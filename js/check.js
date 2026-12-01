@@ -76,10 +76,10 @@ async function renderCheck(d){const sec=$('#checkSec'),box=$('#checkCard');if(!s
  h+=`<p class="cklbl">Weather &amp; what to take</p><div id="ckWx"><div class="status"><span class="spin"></span><span>Checking the forecast…</span></div></div>`;
  h+=`<p class="note" style="margin:10px 2px 0">From OpenStreetMap and Open-Meteo. Check for closures and flooding on the day.</p>`;
  box.innerHTML=h;
- const hours=last&&last.hours||estHours(d),from=Math.max(Date.now(),+d.leave||0),gen=(renderCheck.g=(renderCheck.g||0)+1);
+ const hoursAll=last&&last.hours||estHours(d),hours=d.stay&&d.outKm&&d.km?hoursAll*d.outKm/d.km:hoursAll,from=Math.max(Date.now(),+d.leave||0),gen=(renderCheck.g=(renderCheck.g||0)+1);
  let w=null,j=null;try{j=await weatherFor(d.start);w=wxSummary(j,new Date(from),hours)}catch(e){}
  if(gen!==renderCheck.g||!$('#ckWx'))return;
- $('#ckWx').innerHTML=kitHtml(d,w,hours,from,j);try{sunsetMark(w,from,hours)}catch(e){}}
+ $('#ckWx').innerHTML=kitHtml(d,w,hours,from,j)+(d.stay?stayDay2Html(d,j,hoursAll-hours):'');try{sunsetMark(w,from,hours)}catch(e){}}
 function kitHtml(d,w,hours,from,j){const act=d.act,walk=act==='hike',ck=d.check,t=ck?(ck.surf.paved+ck.surf.gravel+ck.surf.rough||1):1,rough=ck?ck.surf.rough/t:0,loose=ck?(ck.surf.rough+ck.surf.gravel)/t:0;
  const mon=new Date(from).getMonth(),winter=mon>=9||mon<=2,wet=w?w.wet48>=5||w.rain>=50:winter,finish=from+hours*3600e3,items=[];
  const add=(icon,text)=>items.push(`<li><span>${icon}</span>${esc(text)}</li>`);
@@ -114,6 +114,7 @@ function kitHtml(d,w,hours,from,j){const act=d.act,walk=act==='hike',ck=d.check,
  if((d.rural||0)>0.65&&hours>=2.5)add('🗺','Tell someone your route, and save it offline in Komoot or OS Maps: signal can drop in the countryside');
  if(walk&&ck&&ck.stiles>=3)add('🐕','Several stiles: plan how you’ll lift a dog over');
  let wind='';try{wind=j?windHtml(d,j,from,hours):''}catch(e){}
+ if(d.stay){add('🛏','Overnight things: toothbrush, phone charger, a change of clothes');if(!walk)add('🔒','A bike lock, and ask where you can keep the bike overnight')}
  return wx+wind+`<ul class="kit">${items.join('')}</ul>`}
 document.addEventListener('click',e=>{if(e.target.closest('#ckShow')){const b=e.target.closest('#ckShow'),on=!b.classList.contains('on');b.classList.toggle('on',on);b.lastChild.textContent=on?'Hide from the map':'Show these on the map';checkHighlight(on);
  if(on&&CHK_LAYER&&CHK_LAYER.getLayers().length){try{map.fitBounds(L.featureGroup(CHK_LAYER.getLayers()).getBounds(),{padding:[60,60],maxZoom:16})}catch(x){}$('#map').scrollIntoView({behavior:'smooth',block:'start'})}}});
@@ -143,3 +144,8 @@ async function renderWeatherCard(){const sec=$('#wxSec');if(!sec)return;if(!star
   <div class="wxhours">${hh}</div>${tip?`<p class="wxtip">${tip}</p>`:''}<div class="wxdays">${dd}</div><p class="note" style="margin:8px 2px 0">Forecast by Open-Meteo, updated every 20 minutes.</p>`}
 document.addEventListener('click',e=>{if(e.target.closest('#wxRetry')){$('#wxCard').innerHTML='';renderWeatherCard()}});
 setInterval(()=>{if(start&&document.visibilityState==='visible')renderWeatherCard()},20*60e3);
+
+/* two-day trips: the forecast for the way back tomorrow */
+function stayDay2Html(d,j,h2){if(!j)return'';const from=stayDay2(d);let w=null;try{w=wxSummary(j,new Date(from),Math.max(1,h2))}catch(e){}
+ if(!w)return'';const day=new Date(from).toLocaleDateString('en-GB',{weekday:'long'});
+ return`<p class="cklbl">Day 2 · ${esc(day)} from 9:00</p><div class="wxline"><b>${w.tMin===w.tMax?w.tMax:w.tMin+'–'+w.tMax}°C</b><span>feels ${w.feels}°C</span><span>${w.rain}% rain</span></div>`}

@@ -1,4 +1,4 @@
-/* Milestone · home.js: Getting home (trains, buses, taxis) and the elevation chart.
+/* Milestone · home.js: Getting home (trains, buses, taxis, or stay the night) and the elevation chart.
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
 /* ---------- getting home ---------- */
@@ -25,11 +25,12 @@ function gettingHome(end,act){
    ${ends.length>1?'<p class="lbl" style="margin-top:16px">Other stations near the finish</p>':''}`;
   return`<div class="item"><div class="dot">${ic('train')}</div><div style="flex:1;min-width:0"><b>${esc(s.name)} → ${esc(homeName)}</b><small>${where}</small>
   ${kvRows([['Tickets',kvA(tl,'Trainline')],['Times',kvA(nr,'National Rail')]])}</div></div>`}).join('');
- box.innerHTML=` <section><p class="lbl">${ic('train')}Train home</p>${home?'':'<p class="note" style="margin:-4px 0 12px">No station within 6 miles of your start, so use Full route home for buses.</p>'}${stHtml||'<p class="note">No stations found.</p>'}
+ box.innerHTML=(last&&last.data&&last.data.stay?`<p class="note" style="margin:0 0 12px">You’re staying the night, so the live trains are for now. For tomorrow, check the timetable links: country buses and Sunday trains can be sparse.</p>`:'')+` <section><p class="lbl">${ic('train')}Train home</p>${home?'':'<p class="note" style="margin:-4px 0 12px">No station within 6 miles of your start, so use Full route home for buses.</p>'}${stHtml||'<p class="note">No stations found.</p>'}
  ${act!=='hike'?'<p class="note">Bikes on trains: many operators need a free bike reservation, and space is limited at busy times. Book ahead where you can.</p>':''}</section>
  <section id="busSec"></section>
- <section id="taxiSec"></section>`;
- loadBuses(end);loadTaxis(end);
+ <section id="taxiSec"></section>
+ <section id="stayHomeSec"></section>`;
+ loadBuses(end);loadTaxis(end);loadStayHome(end);
  if(home&&ends[0]&&home.crs!==ends[0].crs)loadDeps(ends[0],home)}
 /* live departures (Huxley 2 proxy for National Rail Darwin) */
 const HUX='https://huxley2.azurewebsites.net';
@@ -145,3 +146,19 @@ async function loadBuses(end){
   return`<div class="item"><div class="dot">${ic('bus')}</div><div style="flex:1;min-width:0"><b>${esc(t.name||'Bus stop')}${t.local_ref||t['naptan:Indicator']?' ('+esc(t.local_ref||t['naptan:Indicator'])+')':''}</b><small>${m<1000?m+' m':(s.d/KM).toFixed(1)+' miles'} from the finish · about ${Math.max(1,Math.round(s.d/0.08))} min walk${rs.length?' · buses '+esc(rs.join(', ')):''}</small>${kvRows([['Times',times],['Journey',plan(s,'Google Maps (bus)')]])}</div></div>`}).join('');
  $('#busSec').innerHTML=lbl+(stops.length?top+rows+`<p class="note">Country buses can be every hour or two, and many stop early in the evening or don’t run on Sundays, so check the last bus before you set off.</p>`
   :`<p class="note">No bus stops are on the map within a mile of the finish. ${plan(end,'Try Google Maps (bus)')}.</p>`)}
+
+/* ---------- or stay the night: places to stay near the finish (two-day trips have their own section) ---------- */
+let STAYHGEN=0;
+async function loadStayHome(end){const gen=++STAYHGEN,sec=$('#stayHomeSec');if(!sec)return;
+ if(last&&last.data&&last.data.stay){sec.innerHTML='';return}
+ const lbl=`<p class="lbl">${ic('bed')}Or stay the night</p>`;
+ sec.innerHTML=lbl+'<div class="status"><span class="spin"></span><span>Looking for places to stay near the finish…</span></div>';
+ let l;try{l=await staySearch([end],2500,end);if(l.length<2)l=await staySearch([end],6000,end)}
+ catch(e){if(gen!==STAYHGEN||!$('#stayHomeSec'))return;$('#stayHomeSec').innerHTML=lbl+'<p class="note">Places to stay didn’t load: the map data service is busy.</p>';return}
+ if(gen!==STAYHGEN||!$('#stayHomeSec'))return;
+ l=l.sort((a,b)=>(a.rank>2)-(b.rank>2)||a.d-b.d);
+ const dist=p=>p.d<1?Math.round(p.d*1000/10)*10+' m from the finish':(p.d/KM).toFixed(1)+' mi from the finish';
+ const row=(p,i)=>stayRow(p,i,{dist:dist(p)});
+ $('#stayHomeSec').innerHTML=lbl+(l.length?`<p class="note" style="margin:0 0 4px">Too far or too late to get back today? Places near where you finish.</p>`+l.slice(0,3).map(row).join('')
+  +(l.length>3?`<details class="staymore"><summary>${l.length-3} more</summary>${l.slice(3,10).map((p,i)=>row(p,i+3)).join('')}</details>`:'')
+  :'<p class="note">No places to stay on the map near the finish.</p>')}

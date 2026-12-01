@@ -2,7 +2,7 @@
    (coming back a different way where it can). The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
 let DEST=null,DESTMK=null,TOSEED=0;
-function setDest(p){DEST=p?{lat:+p.lat,lon:+p.lon,name:String(p.name||'Your destination').split(',')[0]}:null;
+function setDest(p){DEST=p?{lat:+p.lat,lon:+p.lon,name:String(p.name||'Your destination').split(',')[0],stay:p.stay||null}:null;
  $('#toIn').value=DEST?DEST.name:'';$('#toClr').hidden=!DEST;
  if(DESTMK){map.removeLayer(DESTMK);DESTMK=null}
  if(DEST){DESTMK=L.marker([DEST.lat,DEST.lon],{icon:pin('#ff9a1f','★'),title:DEST.name}).addTo(map).bindPopup(`<div class="poipop"><b>${esc(DEST.name)}</b><div class="ppsub">Where you’re going</div></div>`);

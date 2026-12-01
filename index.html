@@ -47,6 +47,7 @@
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-cafe" viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></symbol>
 <symbol id="i-pub" viewBox="0 0 24 24"><path d="M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5ZM5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></symbol>
+<symbol id="i-bed" viewBox="0 0 24 24"><path d="M2 20V6M2 16h20v4M22 16v-4a3 3 0 0 0-3-3h-8v7"/><circle cx="6.5" cy="11.5" r="2"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
 </svg>
 
@@ -113,8 +114,16 @@
       <div class="opts two">
         <label class="opt row"><input type="radio" name="toback" value="one" checked><span><svg class="ic"><use href="#i-train"/></svg>One way</span></label>
         <label class="opt row"><input type="radio" name="toback" value="back"><span><svg class="ic"><use href="#i-loop"/></svg>There and back</span></label>
+        <label class="opt row"><input type="radio" name="toback" value="stayone"><span><svg class="ic"><use href="#i-bed"/></svg>Stay over, then home by transport</span></label>
+        <label class="opt row"><input type="radio" name="toback" value="stay"><span><svg class="ic"><use href="#i-bed"/></svg>Stay over, back the next day</span></label>
       </div>
       <p class="hint" id="backHint"></p>
+      <div id="stayFind" hidden>
+        <p class="lbl" style="margin-top:14px">Not sure where to stay?</p>
+        <div class="stayday"><span>Day 1 about</span><input type="number" id="stayMi" min="2" max="120" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
+        <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
+        <div id="stayFound"></div>
+      </div>
     </div>
     <div class="blk" id="retBox" hidden>
       <p class="lbl">Getting home</p>
@@ -196,6 +205,9 @@
   <section id="tripSec" hidden>
   <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Trip summary</p><p class="secdesc">Start, stops and finish with distances · updates as you go</p></div><div id="tripCard"></div></div></section>
 
+  <section id="staySec" hidden>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-bed"/></svg>Your night away</p><p class="secdesc" id="stayDesc">Pubs with rooms, B&amp;Bs and hotels at the far end</p></div><div id="stayCard"></div></div></section>
+
   <section id="checkSec" hidden>
   <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-up"/></svg>Before you go</p><p class="secdesc">Surface, safety check, weather and what to take</p></div><div id="checkCard"></div></div></section>
 
@@ -275,6 +287,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/where.js"></script>
 <script src="js/pubs.js"></script>
 <script src="js/trip.js"></script>
+<script src="js/stay.js"></script>
 <script src="js/fold.js"></script>
 </body>
 </html>

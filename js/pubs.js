@@ -57,7 +57,7 @@ function poiDraw(fit){const mode=PX.mode,onRoute=PX.onRoute,d=last&&last.data,no
 const poiIsAdded=p=>{const d=last&&last.data;return!!(d&&(d.vias||[]).some(v=>v.poi&&v.name===p.name&&hav(v,p)<0.05))};
 /* after the route changes, re-measure each place against the new line (no new search) */
 function poiReproject(){const d=last&&last.data;if(!d||!PX.onRoute||val('poi')==='off')return;const c=d.c,len=c.length-1,leave=Math.max(Date.now(),+d.leave||0),H=estHours(d);
- PX.list=PX.list.filter(p=>!poiIsAdded(p)).map(p=>{const n=nearestOn(c,p),frac=n.i/len,eta=new Date(leave+H*(d.trip==='half'?frac/2:frac)*3600e3);
+ PX.list=PX.list.filter(p=>!poiIsAdded(p)).map(p=>{const n=nearestOn(c,p),frac=n.i/len,eta=new Date(d.trip==='half'?leave+H*frac/2*3600e3:stayEta(d,leave,frac,H));
   return{...p,...(p.raw?poiPlace(p.raw,eta):{}),off:n.d,i:n.i,frac}}).sort((a,b)=>a.frac-b.frac);
  poiTags(PX.list,d.trip,d.back);poiDraw(false)}
 /* backup search along a route: several small boxes along the line, so results stay close to where you'll be */
@@ -89,7 +89,7 @@ async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#po
   const d=onRoute?last.data:null,c=onRoute?d.c:null,leave=onRoute?Math.max(Date.now(),+d.leave||0):Date.now(),H=onRoute?estHours(d):0,len=onRoute?c.length-1:1;
   const seen={};PX.list=j.elements.map(pt).filter(e=>e.lat&&e.tags.name&&e.tags.access!=='private'&&e.tags.disused!=='yes').map(e=>{
    let off=0,frac=0,i=0;if(onRoute){const n=nearestOn(c,e);off=n.d;i=n.i;frac=n.i/len}else off=hav(base,e);
-   const eta=new Date(leave+H*(d&&d.trip==='half'?frac/2:frac)*3600e3);return{...poiPlace(e,onRoute?eta:new Date()),off,frac,i,raw:e}})
+   const eta=new Date(d&&d.trip==='half'?leave+H*frac/2*3600e3:stayEta(d,leave,frac,H));return{...poiPlace(e,onRoute?eta:new Date()),off,frac,i,raw:e}})
    .filter(p=>!onRoute||p.off<=(act==='hike'?0.45:0.9)).filter(p=>{const k=p.name+'|'+p.type;if(seen[k])return false;seen[k]=1;return true})
      ;PX.list=PX.list.filter(p=>!poiIsAdded(p));;PX.list=onRoute?poiSpread(PX.list,40):PX.list.sort((a,b)=>a.off-b.off).slice(0,40);
   PX.onRoute=onRoute;PX.fromPhoton=!!j.fromPhoton;

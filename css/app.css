@@ -291,7 +291,7 @@ body.sheet-mode .leaflet-bottom{bottom:var(--sheetVis,0px);transition:bottom .28
 .viewsw{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px}
 .viewsw button{min-height:44px;border:0;border-radius:12px;background:transparent;color:var(--mute);font:700 15px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
 .viewsw button[aria-pressed=true]{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--route)}
-body.v-act #planSec,body.v-act #wxSec,body.v-act #checkSec,body.v-act #tripSec,body.v-act #resCard,body.v-act #poiSec,body.v-act #homeSec,body.v-act #savedSec,body.v-act #aiSec{display:none!important}
+body.v-act #planSec,body.v-act #staySec,body.v-act #wxSec,body.v-act #checkSec,body.v-act #tripSec,body.v-act #resCard,body.v-act #poiSec,body.v-act #homeSec,body.v-act #savedSec,body.v-act #aiSec{display:none!important}
 body:not(.v-act) #doneSec{display:none}
 .actper{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin:0 0 12px}
 .actper button{min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--mute);font:700 13.5px Inter,sans-serif;cursor:pointer}.actper button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px #3ddbb0}
@@ -432,3 +432,20 @@ body.mapmode .mapback:not([hidden]){display:flex;position:fixed;left:50%;transfo
 .trow .tmi{flex:none;font:800 20px 'Barlow Condensed',Inter,sans-serif;color:var(--ink)}.trow .tmi small{font-size:12px;color:var(--mute);margin-left:2px}
 .trow.past{opacity:.45}.trow.past .tdot{background:#4a515a;color:#fff}
 .trow.next .tinfo b{color:#ff9a1f}.tnext{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#ff9a1f22;color:#ffb85c;font-size:12.5px;font-weight:600}
+
+/* two-day trips: places to stay */
+.opts.two .opt.span2{grid-column:1/-1}
+.stayday{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--mute);font-size:15px}
+.stayday input{width:76px;text-align:center;font:700 18px Inter,sans-serif;padding:8px;border-radius:10px;border:1px solid var(--line,#ffffff22);background:var(--soft);color:var(--ink)}
+.stayrow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid #ffffff14}
+.stayrow:first-child{border-top:0}
+.stayrow .sdot{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#2fb5a3;color:#0c0e10;font-size:15px}
+.stayrow.inn .sdot{background:#b388ff}.stayrow.camp .sdot{background:#8bc34a}
+.stayrow .sinfo{flex:1;min-width:0}.stayrow .sinfo b{display:block;font-size:15.5px;overflow-wrap:break-word}.stayrow .sinfo small{display:block;color:var(--mute);font-size:13px;margin-top:1px}
+.stayrow .pills{margin-top:8px}
+.stayyours{border:1.5px solid #2fb5a3;border-radius:16px;padding:4px 14px;margin-bottom:10px;background:#2fb5a314}
+.daysplit{display:flex;gap:8px;margin:0 0 8px}.daysplit span{flex:1;background:var(--soft);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--mute)}.daysplit b{display:block;font:800 20px 'Barlow Condensed',Inter,sans-serif;color:var(--ink)}
+.trow.night .tdot{background:#2fb5a3}
+.tday{font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px}
+.tday:first-child{margin-top:4px}
+.staymore summary{cursor:pointer;color:#ffb85c;font-weight:600;font-size:14px;padding:8px 0}
