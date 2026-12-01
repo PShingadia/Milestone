@@ -74,7 +74,7 @@ async function renderCheck(d){const sec=$('#checkSec'),box=$('#checkCard');if(!s
   if(Object.keys(ck.hl||{}).some(k=>ck.hl[k].length))h+=`<button type="button" class="pill" id="ckShow">${ic('route')}Show these on the map</button>`;
  }else h+='<p class="note">Surface and road details aren’t available for this route.</p>';
  h+=`<p class="cklbl">Weather &amp; what to take</p><div id="ckWx"><div class="status"><span class="spin"></span><span>Checking the forecast…</span></div></div>`;
- h+=`<p class="note" style="margin:10px 2px 0">From OpenStreetMap and Open-Meteo. Map data can be wrong or out of date: check closures, flooding and livestock on the day.</p>`;
+ h+=`<p class="note" style="margin:10px 2px 0">From OpenStreetMap and Open-Meteo. Check for closures and flooding on the day.</p>`;
  box.innerHTML=h;
  const hours=last&&last.hours||estHours(d),from=Math.max(Date.now(),+d.leave||0),gen=(renderCheck.g=(renderCheck.g||0)+1);
  let w=null,j=null;try{j=await weatherFor(d.start);w=wxSummary(j,new Date(from),hours)}catch(e){}

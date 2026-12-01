@@ -1,0 +1,34 @@
+/* Milestone · fold.js: the route sections (Before you go, Stops, Getting home, Saved routes) fold
+   down to a one-line summary so the sheet stays short. Tap the header to open or close.
+   Summaries are read from what each section has drawn, so the renderers don't need to know about folding.
+   The app's scripts share one global scope; load order is set in index.html. */
+'use strict';
+const FOLD={state:{},open:{check:false,poi:false,home:false,saved:false}};
+try{Object.assign(FOLD.open,JSON.parse(localStorage.getItem('milestone-fold')||'{}'))}catch(e){}
+const foldTxt=q=>{const e=typeof q==='string'?$(q):q;return e?e.textContent.trim():''};
+const FOLDSUM={
+ check(){const n=document.querySelectorAll('#checkCard .cklist li:not(.ok)').length,pv=[...document.querySelectorAll('#checkCard .surfleg span')].find(s=>/tarmac/i.test(s.textContent));
+  if(!$('#checkCard .cklist'))return'Surface, road safety, weather and what to take';
+  return(n?`${n} thing${n===1?'':'s'} to watch`:'Nothing to worry about')+(pv?` · ${foldTxt(pv.querySelector('b'))} tarmac`:'')},
+ poi(){const add=$('#poiAdded');if(add&&!add.hidden){const n=[...add.querySelectorAll('.poiadded>b')].map(b=>b.textContent.replace('★','').trim());if(n.length)return'★ '+n.join(', ')+' · on your route'}
+  const st=$('#stopSec');if(st&&!st.hidden){const b=$('#stopCard .item.first b'),bd=$('#stopCard .item.first .badge2');if(b){const o=foldTxt(bd);return'★ '+foldTxt(b)+(/^open/i.test(o)?' · open when you arrive':/^closed/i.test(o)?' · closed when you arrive':'')}}
+  return'Add a pub or café on the way'},
+ home(){const from=$('#homeCard .leg b'),fare=$('#homeCard .fare');
+  return[from?'Train from '+foldTxt(from):'',fare?'taxi '+foldTxt(fare):''].filter(Boolean).map((s,i)=>i?s:s[0].toUpperCase()+s.slice(1)).filter(Boolean).join(' · ')||'Trains and taxis from where you finish'},
+ saved(){const n=document.querySelectorAll('#savedList > *').length;return n?`${n} route${n===1?'':'s'} kept to do again`:'Routes you’ve kept to do again'}};
+function foldSet(k,open,save){const c=FOLD.state[k];if(!c)return;FOLD.open[k]=open;
+ c.card.classList.toggle('folded',!open);c.head.setAttribute('aria-expanded',String(open));c.body.hidden=!open;
+ if(save)try{localStorage.setItem('milestone-fold',JSON.stringify(FOLD.open))}catch(e){}}
+function foldOpen(k){foldSet(k,true,false)}
+function foldSum(k){const c=FOLD.state[k];if(!c)return;const s=FOLDSUM[k]();if(c.sum.textContent!==s)c.sum.textContent=s}
+[['check','#checkSec'],['poi','#poiSec'],['home','#homeSec'],['saved','#savedSec']].forEach(([k,sel])=>{
+ const card=$(sel+' .card'),head=card&&card.querySelector('.sechead');if(!head)return;
+ const body=document.createElement('div');body.className='foldbody';
+ while(head.nextSibling)body.appendChild(head.nextSibling);card.appendChild(body);
+ card.classList.add('fold');head.setAttribute('role','button');head.tabIndex=0;head.setAttribute('aria-controls',body.id=sel.slice(1)+'Body');
+ head.insertAdjacentHTML('beforeend','<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
+ const sum=head.querySelector('.secdesc');FOLD.state[k]={card,head,body,sum};
+ const tog=()=>foldSet(k,!FOLD.open[k],true);
+ head.addEventListener('click',tog);head.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}});
+ let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;foldSum(k)})}).observe(body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden'],characterData:true});
+ foldSet(k,!!FOLD.open[k],false);foldSum(k)});

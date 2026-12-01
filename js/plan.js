@@ -103,7 +103,7 @@ function render(d,fresh,keep){
   (d.vias||[]).forEach(v=>L.marker([v.lat,v.lon],{icon:pin('#c6f432','★'),title:v.name}).addTo(routeLayer).bindPopup(`<div class="poipop"><b>★ ${esc(v.name)}</b><div class="ppsub">A stop on your route</div></div>`));
   const s0={lat:c[0][0],lon:c[0][1]},dirUrl=`https://www.google.com/maps/dir/?api=1&destination=${s0.lat.toFixed(6)},${s0.lon.toFixed(6)}`;
   $('#toStartBtn').href=dirUrl;
-  $('#toStartSub').textContent=(d.label&&!/^(my|your) location|^current/i.test(d.label)?'Start: '+d.label.split(',')[0]+' (pink S on the map) · ':'The pink S on the map · ')+'opens Google Maps from where you are';
+  $('#toStartSub').textContent=(d.label&&!/^(my|your) location|^current/i.test(d.label)?d.label.split(',')[0]+' · the pink S':'The pink S on the map')+' · Google Maps';
   if(startMarker)startMarker.bindPopup(`<div class="poipop"><b>Start</b>${d.label?`<div class="ppsub">${esc(d.label.split(',')[0])}</div>`:''}${cta(ic('nav')+'Directions here',`href="${dirUrl}" target="_blank" rel="noopener"`)}</div>`);
   map.fitBounds(L.polyline(ll.concat([[s0.lat,s0.lon]])).getBounds(),{paddingTopLeft:[40,110],paddingBottomRight:[40,40]});
   renderStops(d);

@@ -33,7 +33,7 @@ function gettingHome(end,act){
 /* live departures (Huxley 2 proxy for National Rail Darwin) */
 const HUX='https://huxley2.azurewebsites.net';
 const hhmm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-let depMode='now',depTimer=null;
+let depMode='now',depTimer=null,DEPFAIL=0;
 async function loadDeps(from,to,quiet){
  const box=$('#liveDeps');if(!box){clearInterval(depTimer);return}
  clearInterval(depTimer);depTimer=setInterval(()=>{if(document.visibilityState==='visible')loadDeps(from,to,true)},60000);
@@ -51,7 +51,7 @@ async function loadDeps(from,to,quiet){
    const cps=(t.subsequentCallingPoints||[]).flatMap(x=>x.callingPoint||[]),cp=cps.find(c=>c.crs===to.crs);
    const late=/^\d/.test(t.etd||'')?t.etd:null;
    return{std:t.std,etd:t.etd||'',plat:t.platform||'',cancelled:t.isCancelled||/cancel/i.test(t.etd||''),arr:cp?(/^\d/.test(cp.et||'')?cp.et:cp.st):'',dep,late,op:t.operator||''}});
-  const ok=sv.filter(x=>!x.cancelled);const mine=depMode==='finish'?ok.find(x=>x.dep>=finish):ok[0];
+  DEPFAIL=0;const ok=sv.filter(x=>!x.cancelled);const mine=depMode==='finish'?ok.find(x=>x.dep>=finish):ok[0];
   const msg=(j.nrccMessages||[]).map(m=>(m.value||'').replace(/<[^>]+>/g,'')).filter(Boolean)[0];
   box.innerHTML=`<div class="livehead"><b>Live trains</b><span>Updated ${hhmm(new Date())} · refreshes every minute</span></div>${tabs}`+
    (sv.length?`<div class="deps">${sv.map(x=>`<div class="dep${x===mine?' mine':''}${x.cancelled?' gone':''}"><span class="t">${esc(x.std)}</span><span class="info">${x.arr?'arrives '+esc(x.arr):esc(x.op)}${x.plat?' · Plat '+esc(x.plat):''}${x===mine?(depMode==='finish'?' <i>Your train</i>':' <i>Next</i>'):''}</span><span class="st ${x.cancelled?'bad':x.late?'warn':'good'}">${x.cancelled?'Cancelled':x.late?'Exp '+esc(x.late):esc(x.etd||'')}</span></div>`).join('')}</div>`
@@ -64,7 +64,7 @@ async function loadDeps(from,to,quiet){
   box.innerHTML=`<div class="livehead"><b>Live trains</b></div>${tabs}
   <p class="note" style="margin:6px 0 0">Live train times aren’t available right now.</p>
   <div class="pills"><button type="button" class="pill hot" id="depRefresh">${ic('shuffle')}Retry</button></div>
-  <details class="tok"><summary>Use your own free National Rail key</summary><p class="note">If live times keep failing, get a free key from the National Rail Data Portal (Live Departure Board web service), paste it here and tap Save. It stays on this phone.</p><div class="row"><input id="tokIn" type="text" placeholder="Paste your key" value="${esc(tok)}"><button type="button" class="pill hot" id="tokSave">Save</button></div></details>`;
+  ${(DEPFAIL=(DEPFAIL||0)+1)>=3||tok?`<details class="tok"><summary>Still not working? Use your own free key</summary><p class="note">If live times keep failing, get a free key from the National Rail Data Portal (Live Departure Board web service), paste it here and tap Save. It stays on this phone.</p><div class="row"><input id="tokIn" type="text" placeholder="Paste your key" value="${esc(tok)}"><button type="button" class="pill hot" id="tokSave">Save</button></div></details>`:''}`;
   const ts=$('#tokSave');if(ts)ts.addEventListener('click',()=>{try{localStorage.setItem('milestone-nre',$('#tokIn').value.trim())}catch(e){}loadDeps(from,to)})}
  bind()}
 /* taxi firms: all map servers at once, Photon as backup, never longer than ~16 s */

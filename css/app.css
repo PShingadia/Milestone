@@ -396,3 +396,14 @@ body.mapmode .mapback:not([hidden]){display:flex;position:fixed;left:50%;transfo
 .poiadded .kv{margin-top:8px}
 .poicard>b{font:700 18px Inter,sans-serif}
 .leg .arrow .ic{width:16px;height:16px}
+/* folding sections: header becomes a tap target with a one-line summary */
+.card.fold>.sechead{display:grid;grid-template-columns:minmax(0,1fr) 28px;column-gap:10px;align-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;margin:0}
+.card.fold>.sechead>*:not(.chev){grid-column:1}
+.card.fold>.sechead .chev{grid-column:2;grid-row:1/3;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--soft);fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease;box-sizing:border-box}
+.card.fold:not(.folded)>.sechead .chev{transform:rotate(180deg)}
+.card.fold>.sechead:focus-visible{outline:3px solid var(--brand);outline-offset:6px;border-radius:8px}
+.card.fold>.sechead .secdesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card.fold.folded>.sechead .secdesc{color:var(--ink);font-weight:500}
+.card.fold:not(.folded)>.foldbody{margin-top:14px;animation:foldin .22s ease}
+@keyframes foldin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.card.fold>.sechead .chev{transition:none}.card.fold>.foldbody{animation:none}}
