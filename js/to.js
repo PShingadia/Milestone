@@ -41,11 +41,15 @@ function setDest(p) {
         );
       } catch (e) {}
   }
-  summary();
+  // refresh everything that depends on the destination (labels, hints, Day 1 miles, summary)
+  try {
+    syncUI();
+  } catch (e) {
+    summary();
+  }
   save();
   try {
     btnUi();
-    stayFindUi();
   } catch (e) {}
 }
 /* destination search: same sources as the start search */

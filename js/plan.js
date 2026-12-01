@@ -42,6 +42,9 @@ function summary() {
     },
     d = {any: '', easy: 'Easy', mod: 'Moderate', hard: 'Challenging'};
   startUi();
+  try {
+    stayFindUi();
+  } catch (e) {}
   $('#psum').classList.toggle('need', !start);
   $('#planSum').textContent = [
     start ? 'From ' + ($('#startIn').value || 'pinned start').split(',')[0] : 'Set your start',
@@ -135,10 +138,16 @@ function syncUI() {
         : t === 'full'
           ? 'Stay where you finish, then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.'
           : val('toback') === 'back'
-            ? 'Stay at your destination, then come back a different way the next day. After planning, pick where to stay in Your night away.'
+            ? 'Stay at ' +
+              (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
+              ', then come back a different way the next day. After planning, pick where to stay in Your night away.'
             : STAYWAYON()
-              ? 'Stop for the night on the way, then carry on to your destination the next day.'
-              : 'Stay at your destination, then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.';
+              ? 'Stop for the night on the way, then carry on to ' +
+                (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
+                ' the next day. Choose how far to go on Day 1 and pick a place below.'
+              : 'Stay at ' +
+                (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
+                ', then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.';
   try {
     stayFindUi();
   } catch (e) {}

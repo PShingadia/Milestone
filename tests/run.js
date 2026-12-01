@@ -418,6 +418,59 @@ const TESTS = [
     }
   },
   {
+    name: 'to a place: changing destination and a too-long Day 1',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(() => {
+        pick({label: 'Glasgow', lat: 55.8609, lon: -4.2514});
+        moreOpen(true);
+        $('input[name=trip][value=to]').click();
+        $('input[name=stay][value=yes]').click();
+        setDest({lat: 56.462, lon: -2.9707, name: 'Dundee'});
+      });
+      await run(() => setDest({lat: 55.9533, lon: -3.1883, name: 'Edinburgh'}));
+      const r = await page.evaluate(() => ({
+        lbl: $('#stayThereLbl').textContent,
+        nested: !!$('#stayThereLbl span'),
+        mi: +$('#stayMi').value,
+        hint: $('#stayMiHint').textContent
+      }));
+      check(r.lbl === 'At Edinburgh', 'the button follows the new destination', r.lbl);
+      const h1 = await page.evaluate(() => $('#stayHint').textContent);
+      await run(() => $('input[name=stayWhere][value=way]').click());
+      const h2 = await page.evaluate(() => $('#stayHint').textContent);
+      await run(() => $('input[name=stayWhere][value=there]').click());
+      check(
+        /^Stay at Edinburgh/.test(h1) && /^Stop for the night on the way, then carry on to Edinburgh/.test(h2),
+        'the explanation under the choice changes with it',
+        [h1, h2]
+      );
+      check(
+        await page.evaluate(() => {
+          const a = $('#stayWhereBlk'),
+            h = $('#stayHint');
+          return !!(a.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
+        }),
+        'the explanation sits under the choice'
+      );
+      check(!r.nested, 'the button is one label like the others');
+      check(
+        r.mi >= 22 && r.mi <= 30 && /half way is about/.test(r.hint),
+        'Day 1 miles follow the new destination and say they are half way',
+        r
+      );
+      await run(() => plan(), null, 5000);
+      check(await page.evaluate(() => !!$('#tripWay')), 'a Day 1 far too long to walk offers to stop on the way');
+      await run(() => $('#tripWay').click(), null, 400);
+      check(
+        (await page.evaluate(() => val('stayWhere') === 'way')) && (await shown(page, 'stayFind')),
+        'Stop on the way opens the Day 1 finder'
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'two-day trips: Day 1 and Day 2 everywhere',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

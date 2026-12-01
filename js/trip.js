@@ -142,9 +142,25 @@ function renderTrip() {
       (fin.getHours() >= 21 ||
         fin.getHours() < 5 ||
         fin.toDateString() !== new Date(Math.max(Date.now(), +d0.leave || 0)).toDateString());
-  const lateBox = late
-    ? `<div class="tlate"><b>You’d finish about ${fin.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}${fin.toDateString() !== new Date().toDateString() ? ' ' + fin.toLocaleDateString('en-GB', {weekday: 'short'}) : ''}.</b> That’s a long day. Make it two days and stay the night ${d0.trip === 'half' ? 'near the turnaround' : d0.trip === 'full' ? 'where you finish' : 'there'}?<div class="pills" style="margin-top:8px"><button type="button" class="pill hot" id="tripStay">${ic('bed')}Make it overnight</button></div></div>`
+  /* a Day 1 too long for one day (on its own, or as Day 1 of an overnight trip): say so, and for a one-way trip
+     to a place offer to stop for the night on the way */
+  const LONG = {hike: 10, road: 10, trail: 9},
+    h1 = d0.stay ? stayHours(d0, last.hours || 0).h1 : last.hours || 0,
+    tooLong = !TRIP.live && d0.trip !== 'round' && h1 > (LONG[d0.act] || 9),
+    wayOK = d0.trip === 'to' && !d0.back && !d0.stayWay;
+  const longBox = tooLong
+    ? `<div class="tlate"><b>${d0.stay ? 'Day 1 is' : 'That’s'} about ${fmtTime(h1)} of ${d0.act === 'hike' ? 'walking' : 'riding'}.</b> ${
+        wayOK
+          ? `That’s too long for one day. Stop for the night on the way and carry on the next day?<div class="pills" style="margin-top:8px"><button type="button" class="pill hot" id="tripWay">${ic('bed')}Stop on the way</button></div>`
+          : 'That’s too long for one day: try a shorter distance' +
+            (d0.stay ? '.' : ' or Stay the night under More options.')
+      }</div>`
     : '';
+  const lateBox = tooLong
+    ? longBox
+    : late
+      ? `<div class="tlate"><b>You’d finish about ${fin.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}${fin.toDateString() !== new Date().toDateString() ? ' ' + fin.toLocaleDateString('en-GB', {weekday: 'short'}) : ''}.</b> That’s a long day. Make it two days and stay the night ${d0.trip === 'half' ? 'near the turnaround' : d0.trip === 'full' ? 'where you finish' : 'there'}?<div class="pills" style="margin-top:8px"><button type="button" class="pill hot" id="tripStay">${ic('bed')}Make it overnight</button></div></div>`
+      : '';
   $('#tripCard').innerHTML =
     lateBox +
     bar +
@@ -276,4 +292,17 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => {
   if (e.target.closest('#resetBtn')) resetOpts();
+});
+/* Stop on the way: switch to a night on the way and take you to the Day 1 finder */
+document.addEventListener('click', e => {
+  if (!e.target.closest('#tripWay')) return;
+  setRadio('stay', 'yes');
+  setRadio('stayWhere', 'way');
+  try {
+    syncUI();
+  } catch (_) {}
+  $('#planCard').classList.remove('collapsed');
+  moreOpen(true);
+  setTimeout(() => $('#stayFind').scrollIntoView({block: 'center', behavior: 'smooth'}), 50);
+  statusMsg('Choose how far to go on Day 1, then Find places to stay and pick one.');
 });

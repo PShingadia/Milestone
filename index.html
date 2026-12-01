@@ -159,17 +159,18 @@
         <label class="opt row"><input type="radio" name="stay" value="no" checked><span><svg class="ic"><use href="#i-clock"/></svg>Day trip</span></label>
         <label class="opt row"><input type="radio" name="stay" value="yes"><span><svg class="ic"><use href="#i-bed"/></svg>Stay the night</span></label>
       </div>
-      <p class="hint" id="stayHint"></p>
-      <div class="leave" id="leave2Row" hidden><label for="leave2In" id="leave2Lbl">Day 2 setting off</label><input type="time" id="leave2In" value="09:00" aria-label="Day 2 setting off time"></div>
       <div id="stayWhereBlk" hidden>
         <p class="lbl" style="margin-top:14px">Where do you stay?</p>
         <div class="opts two">
-          <label class="opt row"><input type="radio" name="stayWhere" value="there" checked><span><svg class="ic"><use href="#i-flag"/></svg><span id="stayThereTxt">At your destination</span></span></label>
+          <label class="opt row"><input type="radio" name="stayWhere" value="there" checked><span id="stayThereLbl"><svg class="ic"><use href="#i-flag"/></svg>At your destination</span></label>
           <label class="opt row"><input type="radio" name="stayWhere" value="way"><span><svg class="ic"><use href="#i-route"/></svg>On the way</span></label>
         </div>
       </div>
+      <p class="hint" id="stayHint"></p>
+      <div class="leave" id="leave2Row" hidden><label for="leave2In" id="leave2Lbl">Day 2 setting off</label><input type="time" id="leave2In" value="09:00" aria-label="Day 2 setting off time"></div>
       <div id="stayFind" hidden>
         <p class="lbl" style="margin-top:14px">Where to stop for the night</p>
+        <p class="hint" id="stayMiHint" style="margin:0 0 8px"></p>
         <div class="stayday"><span>Day 1 about</span><input type="number" id="stayMi" min="2" max="120" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
         <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
         <div id="stayFound"></div>

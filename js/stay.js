@@ -202,7 +202,8 @@ function stayFindUi() {
   const where = val('trip') === 'to' && val('stay') === 'yes' && val('toback') === 'one',
     way = where && val('stayWhere') === 'way';
   $('#stayWhereBlk').hidden = !where;
-  $('#stayThereTxt').textContent = 'At ' + (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination');
+  const dn = typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination';
+  $('#stayThereLbl').innerHTML = ic('flag') + esc('At ' + dn);
   $('#stayFind').hidden = !way;
   const stay = val('stay') === 'yes' && val('trip') !== 'round',
     moves = val('trip') === 'half' || (val('trip') === 'to' && (val('toback') === 'back' || way));
@@ -211,10 +212,12 @@ function stayFindUi() {
   const mi = $('#stayMi');
   // a sensible Day 1: about half way there by route, or a typical day for the activity; kept up to date
   // (destination, activity) until you type your own number
-  if (mi.dataset.own !== '1') {
-    const half = start && typeof DEST !== 'undefined' && DEST ? Math.round((hav(start, DEST) * 1.25) / KM / 2) : 0;
-    mi.value = half >= 2 ? half : STAYDAY[val('act')] || 12;
-  }
+  const whole = start && typeof DEST !== 'undefined' && DEST ? Math.round((hav(start, DEST) * 1.25) / KM) : 0,
+    half = Math.round(whole / 2);
+  if (mi.dataset.own !== '1') mi.value = half >= 2 ? half : STAYDAY[val('act')] || 12;
+  $('#stayMiHint').textContent = whole
+    ? `How far you go on Day 1. ${dn} is about ${whole} miles away, so half way is about ${half}. Change it to stop sooner or later, then find places to stay around there.`
+    : 'How far you go on Day 1. Choose where you’re heading first.';
   if (way && STAYWAY && !$('#stayFound').innerHTML) stayChosenUi();
   if (!way) stayClearPins();
 }
