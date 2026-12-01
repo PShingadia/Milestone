@@ -176,9 +176,11 @@ map.on('click', e => {
         statusMsg('Destination set. Tap Plan my route.');
         return;
       }
+      const prev = start && {...start};
       setStart(p, 'Pinned on map');
+      const reset = startMoved(prev);
       $('#clrBtn').hidden = false;
-      statusMsg('Start set. Choose your options and plan.');
+      statusMsg(reset ? START_NEW : START_SET);
     })
   );
   L.popup().setLatLng(e.latlng).setContent(el).openOn(map);

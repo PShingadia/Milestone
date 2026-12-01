@@ -47,6 +47,7 @@
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-cafe" viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></symbol>
 <symbol id="i-pub" viewBox="0 0 24 24"><path d="M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5ZM5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
 <symbol id="i-bed" viewBox="0 0 24 24"><path d="M2 20V6M2 16h20v4M22 16v-4a3 3 0 0 0-3-3h-8v7"/><circle cx="6.5" cy="11.5" r="2"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
 </svg>
@@ -81,6 +82,24 @@
     <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p><p class="secdesc">Where you start, how far, and walk or ride</p></div>
     <button class="psum" id="psum" type="button" aria-expanded="false"><span id="planSum"></span><span class="edit">Edit</span></button>
     <div class="pbody">
+    <div class="blk" id="startBlk">
+      <p class="lbl">Start</p>
+      <div class="startrow"><button type="button" class="startname" id="startPick"><svg class="ic"><use href="#i-search"/></svg><span id="startName">Choose where you start</span></button><button type="button" class="pill" id="startHere"><svg class="ic"><use href="#i-locate"/></svg>My location</button></div>
+      <p class="hint" id="startHint">Search for a postcode or place, tap the map, or use your location.</p>
+    </div>
+    <div class="blk" id="distBlk">
+      <p class="lbl">Total distance</p>
+      <div class="dist">
+        <button class="step" id="minus" type="button" aria-label="Fewer miles">−</button>
+        <div class="grow" style="text-align:center"><span class="num"><input type="number" id="miles" min="1" max="150" value="10" placeholder="–" inputmode="decimal" aria-label="Miles"><small>miles</small></span></div>
+        <button class="step" id="plus" type="button" aria-label="More miles">+</button>
+      </div>
+      <input type="range" id="milesR" min="1" max="100" value="10" aria-label="Distance slider">
+      <div class="presets" id="presets"></div>
+    </div>
+    <div class="more" id="moreBlk">
+      <button type="button" class="morebtn" id="moreBtn" aria-expanded="false" aria-controls="moreBody"><span class="mt">More options</span><span class="ms" id="moreSum"></span><svg class="ic chev"><use href="#i-chevup"/></svg></button>
+      <div id="moreBody" hidden>
     <div class="blk">
       <p class="lbl">Activity</p>
       <div class="opts">
@@ -139,16 +158,6 @@
         <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
         <div id="stayFound"></div>
     </div>
-    <div class="blk" id="distBlk">
-      <p class="lbl">Total distance</p>
-      <div class="dist">
-        <button class="step" id="minus" type="button" aria-label="Fewer miles">−</button>
-        <div class="grow" style="text-align:center"><span class="num"><input type="number" id="miles" min="1" max="150" value="10" inputmode="decimal" aria-label="Miles"><small>miles</small></span></div>
-        <button class="step" id="plus" type="button" aria-label="More miles">+</button>
-      </div>
-      <input type="range" id="milesR" min="1" max="100" value="10" aria-label="Distance slider">
-      <div class="presets" id="presets"></div>
-    </div>
     <div class="blk" id="diffBlk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-up"/></svg>Difficulty</p>
       <div class="dirs four">
@@ -184,7 +193,10 @@
         <label class="opt"><input type="radio" name="dir" value="270"><span>W</span></label>
       </div>
     </div>
-    <button type="button" class="link" id="resetBtn">Reset all options</button>
+    <button type="button" class="resetbtn" id="resetBtn"><svg class="ic"><use href="#i-reset"/></svg>Reset all options</button>
+      <p class="hint" style="text-align:center;margin-top:4px">Back to a hike, round trip, any difficulty, day trip with no stops or extras, and no distance. Your start is kept.</p>
+      </div>
+    </div>
     </div>
   </div></section>
   <section id="wxSec" hidden>

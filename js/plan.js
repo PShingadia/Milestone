@@ -39,8 +39,11 @@ function summary() {
         (val('tostyle') === 'scenic' ? ' (scenic)' : '')
     },
     d = {any: '', easy: 'Easy', mod: 'Moderate', hard: 'Challenging'};
+  startUi();
+  $('#psum').classList.toggle('need', !start);
   $('#planSum').textContent = [
-    TO ? '' : ($('#miles').value || 10) + ' mi',
+    start ? 'From ' + ($('#startIn').value || 'pinned start').split(',')[0] : 'Set your start',
+    TO ? '' : $('#miles').value ? $('#miles').value + ' mi' : 'Distance not set',
     n[val('act')],
     t[val('trip')],
     STAYON() ? 'Overnight' : '',
@@ -55,6 +58,7 @@ function summary() {
   ]
     .filter(Boolean)
     .join(' · ');
+  moreUi();
 }
 function $$stop() {
   document
@@ -183,6 +187,7 @@ function load() {
       if (el) el.checked = true;
     }
     if (s.miles) setMiles(s.miles);
+    else if ('miles' in s) $('#miles').value = '';
     if (s.start) setStart(s.start, s.label);
   } catch (e) {}
 }
@@ -354,6 +359,7 @@ async function plan(opt) {
       setStart(g, g.label);
     }
     if (!start) throw new Error('Choose a start first: search for a place, tap the map, or use your location.');
+    if (val('trip') !== 'to' && !$('#miles').value) throw new Error('Choose how far you want to go first.');
     const miles = clamp(+$('#miles').value || 10, 1, 150),
       T = miles * KM,
       act = val('act'),
@@ -752,6 +758,12 @@ function btnUi() {
   } else if (!start && !$('#startIn').value.trim()) {
     t = 'Choose a start';
     cls = 'quiet';
+  } else if (val('trip') === 'to' && !(typeof DEST !== 'undefined' && DEST)) {
+    t = 'Choose where to';
+    cls = 'quiet';
+  } else if (val('trip') !== 'to' && !$('#miles').value) {
+    t = 'Choose a distance';
+    cls = 'quiet';
   } else if (hasRoute) {
     if (optSig() !== PSIG) t = 'Re-plan with new options';
     else if (GOSTATE === 'going') {
@@ -852,8 +864,21 @@ function goClick() {
   }
   if (m === 'Choose a start') {
     statusMsg('Choose a start first: search for a place, tap the map, or use your location.');
-    window.scrollTo({top: 0, behavior: 'smooth'});
-    setTimeout(() => $('#startIn').focus(), 300);
+    startOpen();
+    return;
+  }
+  if (m === 'Choose where to') {
+    $('#planCard').classList.remove('collapsed');
+    moreOpen(true);
+    $('#toBlk').scrollIntoView({block: 'center', behavior: 'smooth'});
+    setTimeout(() => $('#toIn').focus(), 300);
+    statusMsg('Choose where you’re heading.');
+    return;
+  }
+  if (m === 'Choose a distance') {
+    $('#planCard').classList.remove('collapsed');
+    $('#distBlk').scrollIntoView({block: 'center', behavior: 'smooth'});
+    statusMsg('Choose how far you want to go.');
     return;
   }
   if (m === 'Let’s go') {
@@ -972,25 +997,32 @@ function follow() {
 }
 
 /* ---------- clear, reset, saved ---------- */
-function clearAll() {
-  start = null;
+/* Removes the planned route and everything drawn from it. The start stays. */
+function clearRoute() {
   try {
     mapMode(false);
   } catch (e) {}
-  setTimeout(() => {
-    try {
-      searchMini();
-    } catch (e) {}
-  }, 0);
-  setTimeout(() => {
-    try {
-      renderWeatherCard();
-    } catch (e) {}
-  }, 0);
   NEWMODE = 0;
+  GOSTATE = 'ready';
   AIVIA = [];
   aiViaChanged();
   if (helpLayer) helpLayer.clearLayers();
+  routeLayer.clearLayers();
+  last = null;
+  drawElev();
+  for (const id of ['resCard', 'tripSec', 'staySec', 'homeSec', 'checkSec', 'stopSec', 'poiSec'])
+    $('#' + id).hidden = true;
+  setRadio('poi', 'off');
+  if (typeof poiLayer !== 'undefined' && poiLayer) poiLayer.clearLayers();
+  try {
+    stayClearPins();
+  } catch (e) {}
+  $('#planCard').classList.remove('collapsed');
+  btnUi();
+}
+/* Clears the start as well as the route. */
+function clearAll() {
+  start = null;
   $('#startIn').value = '';
   $('#clrBtn').hidden = true;
   hideSug();
@@ -998,43 +1030,74 @@ function clearAll() {
     map.removeLayer(startMarker);
     startMarker = null;
   }
-  routeLayer.clearLayers();
-  last = null;
-  drawElev();
-  $('#resCard').hidden = true;
-  $('#tripSec').hidden = true;
-  $('#staySec').hidden = true;
-  $('#homeSec').hidden = true;
-  $('#checkSec').hidden = true;
-  $('#stopSec').hidden = true;
-  $('#poiSec').hidden = true;
-  setRadio('poi', 'off');
-  if (typeof poiLayer !== 'undefined' && poiLayer) poiLayer.clearLayers();
-  $('#planCard').classList.remove('collapsed');
+  clearRoute();
+  setTimeout(() => {
+    try {
+      searchMini();
+    } catch (e) {}
+    try {
+      renderWeatherCard();
+    } catch (e) {}
+  }, 0);
   statusMsg('');
   save();
   map.setView([54.4, -2.9], 6);
 }
+/* Puts every control in Plan your trip back to its default, as written in index.html, so options added later are
+   covered without listing them here. Also forgets the destination and any places to stay found for it.
+   clearMiles leaves the distance empty, so a new one has to be chosen. */
+function resetControls(clearMiles) {
+  document.querySelectorAll('#planCard input').forEach(i => {
+    if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.defaultChecked;
+    else i.value = i.defaultValue;
+  });
+  if (clearMiles) {
+    $('#miles').value = '';
+    $('#milesR').value = $('#milesR').min;
+  }
+  try {
+    setDest(null);
+  } catch (e) {}
+  try {
+    STAY.found = [];
+    STAY.near = [];
+    STAY.key = '';
+    $('#stayFound').innerHTML = '';
+    stayClearPins();
+  } catch (e) {}
+}
+/* A start somewhere new (over 500 m away) means a new outing: every option back to its default, no distance,
+   no destination, and the old route cleared. prev is the start before the change. */
+function startMoved(prev) {
+  if (!prev || !start || hav(prev, start) < 0.5) return false;
+  cancelPlan('');
+  resetControls(true);
+  moreOpen(false);
+  clearRoute();
+  syncUI();
+  save();
+  return true;
+}
+const START_SET = 'Start set. Choose how far, then plan.',
+  START_NEW = 'New start, so all your options are back to the defaults. Choose how far, then plan.';
+/* Shows the start in Plan your trip, highlighted when it still needs choosing. */
+function startUi() {
+  const blk = $('#startBlk');
+  if (!blk) return;
+  blk.classList.toggle('need', !start);
+  $('#startName').textContent = start
+    ? ($('#startIn').value || 'Pinned on map').split(',')[0]
+    : 'Choose where you start';
+  $('#startHint').hidden = !!start;
+}
+/* Reset all options: every setting back to its default and no distance, like a new start but keeping the start. */
 function resetOpts() {
   cancelPlan('Options reset, and the plan that was running has been stopped.');
-  for (const [n, v] of [
-    ['act', 'hike'],
-    ['trip', 'round'],
-    ['ret', 'train'],
-    ['diff', 'any'],
-    ['dir', 'any'],
-    ['cafeWhere', 'half'],
-    ['pubWhere', 'end'],
-    ['stay', 'no']
-  ])
-    document.querySelector(`input[name=${n}][value="${v}"]`).checked = true;
-  $('#country').checked = false;
-  $('#wantCafe').checked = false;
-  $('#wantPub').checked = false;
-  $('#leaveIn').value = '';
-  setMiles(10);
+  resetControls(true);
+  moreOpen(false);
   syncUI();
-  statusMsg('Options reset.');
+  save();
+  statusMsg('Options reset to the defaults. Your start is kept: choose how far, then plan.');
 }
 const SKEY = 'milestone-saved';
 const getSaved = () => {
@@ -1130,9 +1193,11 @@ $('#locBtn').addEventListener('click', () => {
   statusMsg('Finding you…', 'busy');
   navigator.geolocation.getCurrentPosition(
     p => {
+      const prev = start && {...start};
       setStart({lat: p.coords.latitude, lon: p.coords.longitude}, 'My location');
+      const reset = startMoved(prev);
       map.setView([p.coords.latitude, p.coords.longitude], 13);
-      statusMsg('Start set to your location.');
+      statusMsg(reset ? START_NEW : START_SET);
     },
     e => statusMsg('Couldn’t get your location: ' + e.message, 'err'),
     {enableHighAccuracy: true, timeout: 15000}
@@ -1151,9 +1216,11 @@ $('#searchForm').addEventListener('submit', async e => {
   try {
     statusMsg('Finding your start…', 'busy');
     const g = await geocode(q);
+    const prev = start && {...start};
     setStart(g, g.label);
+    const reset = startMoved(prev);
     map.setView([g.lat, g.lon], 12);
-    statusMsg('Start set. Choose your options and plan.');
+    statusMsg(reset ? START_NEW : START_SET);
   } catch (err) {
     statusMsg(err.message || 'Couldn’t find that place.', 'err');
   }
@@ -1247,9 +1314,11 @@ async function pick(x) {
       const j = await getJSON('https://api.postcodes.io/postcodes/' + encodeURIComponent(x.pc.replace(/\s+/g, '')));
       p = {lat: j.result.latitude, lon: j.result.longitude};
     }
+    const prev = start && {...start};
     setStart(p, x.label);
+    const reset = startMoved(prev);
     map.setView([p.lat, p.lon], 13);
-    statusMsg('Start set. Choose your options and plan.');
+    statusMsg(reset ? START_NEW : START_SET);
   } catch (e) {
     statusMsg('Couldn’t look up that postcode. Try again.', 'err');
   }
@@ -1292,6 +1361,7 @@ function searchMini() {
   }
   const lab = $('#searchPill');
   if (lab) lab.textContent = (sIn.value || 'Start').split(',')[0];
+  summary();
 }
 document.addEventListener('click', e => {
   const p = e.target.closest('#searchPill');
@@ -1351,3 +1421,54 @@ load();
 syncUI();
 renderSaved();
 if ($('#startIn').value) $('#clrBtn').hidden = false;
+
+/* the Start row in Plan your trip: search opens the map's start search; My location uses GPS */
+function startOpen() {
+  try {
+    mapMode(false);
+  } catch (e) {}
+  mapTools(true);
+  $('.search').classList.remove('mini');
+  try {
+    sheetTo('peek');
+  } catch (e) {}
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  setTimeout(() => {
+    sIn.focus();
+    sIn.select();
+  }, 350);
+}
+$('#startPick').addEventListener('click', startOpen);
+$('#startHere').addEventListener('click', () => $('#locBtn').click());
+
+/* More options: everything beyond start and distance. Folded, it lists what's set so nothing applies unseen. */
+function moreUi() {
+  const sum = $('#moreSum');
+  if (!sum) return;
+  const d = {easy: 'Easy', mod: 'Moderate', hard: 'Challenging'},
+    dirs = {0: 'Head north', 90: 'Head east', 180: 'Head south', 270: 'Head west'},
+    trip = {
+      round: 'Round',
+      half: 'Half way & back',
+      full: 'Full distance',
+      to: 'To ' + (typeof DEST !== 'undefined' && DEST ? DEST.name : 'a place')
+    };
+  sum.textContent = [
+    ACT_NAME[val('act')],
+    trip[val('trip')],
+    STAYON() ? 'Overnight' : '',
+    d[val('diff')] || '',
+    $('#country').checked ? 'Countryside' : '',
+    ...wantedStops().map(w => (w.kind === 'pub' ? 'Pub ' : 'Café ') + (w.where === 'end' ? 'at the end' : 'halfway')),
+    dirs[val('dir')] || '',
+    $('#leaveIn').value ? 'Leave ' + $('#leaveIn').value : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+function moreOpen(open) {
+  $('#moreBody').hidden = !open;
+  $('#moreBtn').setAttribute('aria-expanded', String(open));
+  $('#moreBlk').classList.toggle('open', open);
+}
+$('#moreBtn').addEventListener('click', () => moreOpen($('#moreBody').hidden));

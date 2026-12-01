@@ -3480,3 +3480,88 @@ body.mapmode .mapback:not([hidden]) {
 .tlate b {
   color: var(--ink);
 }
+/* Start row in Plan your trip; pink outline while a start still needs choosing */
+.startrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.startname {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #ffffff1f;
+  background: var(--soft);
+  color: var(--ink);
+  font:
+    600 16px Inter,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.startname span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#startBlk.need .startname {
+  border-color: #ff5d8f;
+  box-shadow: 0 0 0 3px #ff5d8f33;
+  color: #ff8fb1;
+}
+.startrow .pill {
+  flex: none;
+}
+.psum.need #planSum {
+  color: #ff8fb1;
+}
+/* More options (everything beyond start and distance) */
+.more {
+  border-top: 1px solid #ffffff14;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.morebtn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 't c' 's c';
+  align-items: center;
+  gap: 2px 12px;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.morebtn .mt {
+  grid-area: t;
+  font:
+    700 16px Inter,
+    sans-serif;
+}
+.morebtn .ms {
+  grid-area: s;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.morebtn .chev {
+  grid-area: c;
+  width: 22px;
+  height: 22px;
+  transform: rotate(180deg);
+  transition: transform 0.2s;
+}
+.more.open .morebtn .chev {
+  transform: none;
+}
+/* Reset all options: a clear secondary button at the foot of More options */
+.resetbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:18px 0 6px;padding:14px 16px;border-radius:16px;border:1.5px solid #ffffff26;background:var(--soft);color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.resetbtn .ic{width:20px;height:20px;color:#ff9a1f}
+.resetbtn:hover,.resetbtn:active{border-color:#ff9a1f88;background:#ff9a1f14}
