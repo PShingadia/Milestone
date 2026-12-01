@@ -37,7 +37,28 @@ All scripts share one global scope and load in the order listed at the bottom of
 
 The Overpass servers turn away too many searches at once, so `overpassRace` and `overpass` in `core.js` run at most two at a time.
 
+## Tests
+
+Run these after every change, before pushing:
+
+```
+npm install                    # once
+npx playwright install chromium   # once
+npm test
+```
+
+They open the real app in a headless browser at phone size, with a stand-in map (`tests/leaflet-stub.js`) and fake routing, map data and weather (`tests/fakes.js`), so they run offline and give the same result every time. They check what a person would see and do:
+
+- **page structure**: every option sits in the right place (a missing closing tag once hid options on Round trips)
+- **options shown for each trip type**
+- **start, new start and reset**, and the **start search**
+- **overnight journey**: add a pub, pick a stay, the pub is kept; the panel keeps your place
+- **re-plan button and reset**, the **late finish offer**, **places to stay when map data is busy**
+- **snapshot of planned trips**: the text of every section for 13 trips, compared with `tests/snapshot.json`
+
+`npm test -- journey` runs only tests whose name contains "journey". After an intended change to what the app shows, `npm test -- --update` re-records the snapshot: check the diff of `tests/snapshot.json` before committing it. Set `CHROME_PATH` to use an installed Chrome.
+
 ## Conventions
 
 - Distances are kept in kilometres and shown in miles (`KM` = 1.609344).
-- Formatting: Prettier, with settings in `.prettierrc.json` (`prettier --write "js/*.js" css/app.css sw.js`).
+- Formatting: Prettier, with settings in `.prettierrc.json` (`npm run format`).

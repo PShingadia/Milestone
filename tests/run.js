@@ -1,0 +1,509 @@
+/* Milestone tests: opens the real app in a headless browser at phone size, with a stand-in map and fake outside
+   services (tests/fakes.js), and checks what a person would see and do.
+
+   npm test                 run everything
+   npm test -- journey      run only tests whose name contains "journey"
+   npm test -- --update     re-record tests/snapshot.json after an intended change (check the diff before committing)
+
+   Set CHROME_PATH to use an installed Chrome instead of Playwright's own browser. */
+'use strict';
+const path = require('path'),
+  fs = require('fs');
+const {chromium} = require('playwright');
+const {useFakes} = require('./fakes');
+
+const APP = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const NOW = new Date('2026-12-02T08:00:00Z'); // a fixed clock, so times and forecasts never change
+const SNAP = path.join(__dirname, 'snapshot.json');
+const UPDATE = process.argv.includes('--update');
+const ONLY = process.argv.slice(2).filter(a => !a.startsWith('--'));
+const FARNBOROUGH = {label: 'Farnborough, Hampshire', lat: 51.29, lon: -0.75};
+
+let failed = 0,
+  passed = 0;
+const check = (ok, what, detail) => {
+  if (ok) passed++;
+  else failed++;
+  console.log(`  ${ok ? '✓' : '✗'} ${what}${ok || detail === undefined ? '' : '  →  ' + JSON.stringify(detail)}`);
+};
+
+/* A fresh app at phone size: fixed clock, fixed randomness, empty storage, GPS near Farnborough. */
+async function openApp(browser, opts = {}) {
+  const ctx = await browser.newContext({
+    viewport: {width: 390, height: 844},
+    geolocation: {latitude: 51.35, longitude: -0.72},
+    permissions: ['geolocation']
+  });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => {
+    let s = 42;
+    Math.random = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+    try {
+      localStorage.clear();
+    } catch (e) {}
+  });
+  const errors = [];
+  // where.js looks for a button the real map library creates; the stand-in map doesn't, so ignore that one
+  page.on('pageerror', e => {
+    if (!/where\.js/.test(e.stack || '')) errors.push(e.message);
+  });
+  await useFakes(page, NOW, opts);
+  await page.goto(APP);
+  await page.waitForTimeout(1200);
+  const run = async (fn, arg, wait = 300) => {
+    const r = await page.evaluate(fn, arg);
+    await page.waitForTimeout(wait);
+    return r;
+  };
+  return {page, ctx, errors, run};
+}
+
+/* What the panel and plan look like right now. */
+const state = page =>
+  page.evaluate(() => ({
+    sum: $('#planSum').textContent,
+    btn: $('#goBtn').textContent.trim(),
+    title: last ? $('#resTitle').textContent : null,
+    route: !!last,
+    stops: last ? (last.data.vias || []).filter(v => v.poi).map(v => v.name) : [],
+    stayAt: last && last.data.stayAt ? last.data.stayAt.name : null,
+    miles: $('#miles').value,
+    sheet: window.__sheet ? window.__sheet.state : null,
+    scroll: $('.side').scrollTop,
+    mapmode: document.body.classList.contains('mapmode')
+  }));
+const shown = (page, id) =>
+  page.evaluate(id => {
+    const e = document.getElementById(id);
+    return !!(e && e.getClientRects().length && !e.closest('[hidden]'));
+  }, id);
+
+const TESTS = [
+  {
+    name: 'page structure',
+    async run(b) {
+      const {page, errors, ctx} = await openApp(b);
+      const r = await page.evaluate(() => {
+        const parent = id => {
+          const e = document.getElementById(id);
+          return e ? (e.parentElement.closest('[id]') || {}).id : 'missing';
+        };
+        const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
+        return {
+          top: ['startBlk', 'distBlk', 'moreBlk'].map(id => [id, parent(id)]),
+          more: ['toBlk', 'retBox', 'dirBlk', 'stayBlk', 'diffBlk', 'leaveBlk'].map(id => [id, parent(id)]),
+          dupes: [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))]
+        };
+      });
+      for (const [id, p] of r.top) check(p === 'planCard', `${id} sits directly in Plan your trip`, p);
+      for (const [id, p] of r.more) check(p === 'moreBody', `${id} sits directly in More options`, p);
+      check(!r.dupes.length, 'no duplicate ids on the page', r.dupes);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'options shown for each trip type',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        moreOpen(true);
+      }, FARNBOROUGH);
+      const blocks = ['distBlk', 'toBlk', 'retBox', 'dirBlk', 'stayBlk', 'stayFind', 'diffBlk', 'leaveBlk'];
+      const expect = {
+        round: 'distBlk dirBlk diffBlk leaveBlk',
+        half: 'distBlk dirBlk stayBlk diffBlk leaveBlk',
+        full: 'distBlk retBox dirBlk stayBlk diffBlk leaveBlk',
+        to: 'toBlk stayBlk leaveBlk',
+        'to + overnight': 'toBlk stayBlk stayFind leaveBlk'
+      };
+      for (const [k, want] of Object.entries(expect)) {
+        await run(k => {
+          const t = k.split(' ')[0];
+          $(`input[name=trip][value=${t}]`).click();
+          $(`input[name=stay][value=${k.includes('overnight') ? 'yes' : 'no'}]`).click();
+          syncUI();
+        }, k);
+        const got = [];
+        for (const id of blocks) if (await shown(page, id)) got.push(id);
+        check(got.join(' ') === want, `${k}: ${want}`, got.join(' '));
+      }
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'start, new start and reset',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      let s = await state(page);
+      check(s.btn === 'Choose a start' && s.sum.startsWith('Set your start'), 'no start: asks for one', s);
+      check(await page.evaluate(() => $('#startBlk').classList.contains('need')), 'no start: start box highlighted');
+      await run(st => pick(st), FARNBOROUGH, 500);
+      s = await state(page);
+      check(s.btn === 'Plan my route' && s.sum.startsWith('From Farnborough'), 'start chosen: ready to plan', s);
+      await run(() => {
+        for (const [n, v] of [
+          ['trip', 'full'],
+          ['stay', 'yes'],
+          ['diff', 'hard'],
+          ['act', 'road']
+        ])
+          $(`input[name=${n}][value=${v}]`).click();
+        $('#country').click();
+        setMiles(34);
+      });
+      await run(() => plan(), null, 4500);
+      check((await state(page)).route, 'planned a route');
+      await run(() => pick({label: 'Lewes, East Sussex', lat: 50.873, lon: 0.009}), null, 500);
+      s = await state(page);
+      const opts = await page.evaluate(() =>
+        [val('trip'), val('stay'), val('diff'), val('act'), $('#country').checked].join(' ')
+      );
+      check(opts === 'round no any hike false', 'new start: every option back to its default', opts);
+      check(
+        s.miles === '' && s.btn === 'Choose a distance' && !s.route,
+        'new start: distance cleared, old route gone, asks for distance',
+        s
+      );
+      await run(() => {
+        setMiles(12);
+        $('input[name=diff][value=hard]').click();
+      });
+      await run(() => pick({label: 'Lewes station', lat: 50.8705, lon: 0.0115}), null, 400);
+      s = await state(page);
+      check(s.miles === '12' && s.sum.includes('Challenging'), 'a move of a few hundred metres keeps options', s);
+      await run(() => $('#locBtn').click(), null, 800);
+      check((await state(page)).miles === '', 'My location far away also resets');
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'start search',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      check(!(await page.evaluate(() => !!$('#mPanel #startIn'))), 'no search box on the map');
+      check(await page.evaluate(() => !!$('#planCard #startIn')), 'search box is in Plan your trip');
+      await page.click('#startIn');
+      await page.keyboard.type('Lew', {delay: 60});
+      await page.waitForTimeout(1500);
+      const n = await page.evaluate(() => document.querySelectorAll('#sugg button[data-i]').length);
+      check(n > 0, 'suggestions appear as you type', n);
+      await run(() => $('#sugg button[data-i]').click(), null, 800);
+      const s = await state(page);
+      check(s.sum.startsWith('From Lewes'), 'picking a suggestion sets the start', s.sum);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'overnight journey: stops, stay, panel',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        setMiles(20);
+        moreOpen(true);
+        $('input[name=trip][value=half]').click();
+        $('input[name=stay][value=yes]').click();
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 5000);
+      let s = await state(page);
+      check(s.title === 'Two days: Half way & back', 'plans a two-day half way & back', s.title);
+      check(await shown(page, 'staySec'), 'Your night away appears');
+      await run(
+        () => {
+          window.__sheet.to('full');
+          $('.side').scrollTop = 900;
+        },
+        null,
+        400
+      );
+      await run(
+        () => {
+          setRadio('poi', 'both');
+          poiRefresh();
+        },
+        null,
+        3000
+      );
+      s = await state(page);
+      check(
+        s.sheet === 'full' && s.scroll === 900 && !s.mapmode,
+        'choosing Pubs/Cafés leaves the panel where it was',
+        s
+      );
+      await run(
+        () => {
+          const d = last.data;
+          poiApply({
+            ...d,
+            preStops: {c: d.c, km: d.km, asc: d.asc, vias: d.vias || []},
+            vias: (d.vias || []).concat([
+              {name: 'The Exchequer', lat: d.c[30][0], lon: d.c[30][1], poi: true, type: 'pub'}
+            ])
+          });
+          poiFocus();
+        },
+        null,
+        1500
+      );
+      s = await state(page);
+      check(s.sheet === 'full' && s.scroll === 900, 'adding a stop leaves the panel where it was', s);
+      await run(() => $('#staySec [data-stay]').click(), null, 9000);
+      s = await state(page);
+      check(s.stayAt === 'Fox Inn', 'Stay here sets the stay', s.stayAt);
+      check(s.stops.includes('The Exchequer'), 'the pub stop survives picking a stay', s.stops);
+      check(
+        await page.evaluate(() => /tonight/.test($('#stayCard').textContent)),
+        'Your night away shows the stay tonight'
+      );
+      await run(() => {
+        window.__sheet.to('full');
+        $('.side').scrollTop = 700;
+        mapMode(true);
+      });
+      await run(() => mapMode(false));
+      await run(() => window.__sheet.to('full'), null, 500);
+      s = await state(page);
+      check(s.scroll === 700, 'back from the map, the panel returns to your place', s.scroll);
+      await run(() => toggleSave());
+      await run(() => {
+        $('input[name=trip][value=round]').click();
+        syncUI();
+      });
+      await run(() => $('#savedList [data-open]').click(), null, 1500);
+      check((await state(page)).btn === 'Let’s go', 'opening a saved route is ready to go (no false re-plan)');
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 're-plan button and reset',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        setMiles(20);
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 4000);
+      await run(() => {
+        $('input[name=trip][value=full]').click();
+        $('input[name=stay][value=yes]').click();
+      });
+      check((await state(page)).btn === 'Re-plan with new options', 'changing options asks to re-plan');
+      await run(
+        () => {
+          const d = last.data;
+          poiApply({
+            ...d,
+            vias: (d.vias || []).concat([
+              {name: 'The Exchequer', lat: d.c[40][0], lon: d.c[40][1], poi: true, type: 'pub', on: true}
+            ])
+          });
+        },
+        null,
+        1500
+      );
+      check((await state(page)).btn === 'Re-plan with new options', 'adding a stop still asks to re-plan');
+      await run(() => $('#goBtn').click(), null, 6000);
+      let s = await state(page);
+      check(
+        /^Two days: To /.test(s.title) && (await shown(page, 'staySec')),
+        're-planned as a two-day trip with Your night away',
+        s.title
+      );
+      check(await page.evaluate(() => !!$('#tripCard #resetBtn')), 'Reset all options is in the trip summary');
+      await run(() => $('#resetBtn').click(), null, 800);
+      s = await state(page);
+      check(
+        !s.route && s.miles === '' && s.btn === 'Choose a distance' && s.sum.startsWith('From Farnborough'),
+        'Reset clears options, distance and route, keeps the start',
+        s
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'late finish offer',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        setMiles(15);
+        $('#leaveIn').value = '17:00';
+        syncUI();
+      }, FARNBOROUGH);
+      await run(() => moreOpen(true));
+      await run(() => {
+        $('input[name=trip][value=half]').click();
+      });
+      await run(() => plan(), null, 4500);
+      check(await page.evaluate(() => !!$('#tripStay')), 'a trip finishing late offers to make it overnight');
+      const km = await page.evaluate(() => last.data.km);
+      await run(() => $('#tripStay').click(), null, 3000);
+      const s = await state(page);
+      check(
+        /^Two days/.test(s.title) && (await page.evaluate(() => last.data.km)) === km,
+        'Make it overnight keeps the same route',
+        s.title
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'places to stay when map data is busy',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true});
+      await run(s => {
+        pick(s);
+        moreOpen(true);
+        $('input[name=trip][value=to]').click();
+        $('input[name=stay][value=yes]').click();
+      }, FARNBOROUGH);
+      await run(() => $('#stayGo').click(), null, 8000);
+      const t = await page.evaluate(() => $('#stayFound').textContent);
+      check(/Backup stay/.test(t), 'falls back to the backup search', t.slice(0, 100));
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'snapshot of planned trips',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      const IDS = [
+        'planSum',
+        'resTitle',
+        'resSub',
+        'stats',
+        'chips',
+        'poiSec',
+        'staySec',
+        'tripSec',
+        'homeSec',
+        'checkSec',
+        'wxSec',
+        'stayFound',
+        'tripBeds'
+      ];
+      const snap = {};
+      const take = async name =>
+        (snap[name] = await page.evaluate(IDS => {
+          const o = {};
+          for (const id of IDS) {
+            const e = document.getElementById(id);
+            o[id] = !e
+              ? '[missing]'
+              : e.hidden || e.closest('[hidden]')
+                ? '[hidden]'
+                : e.textContent.replace(/\s+/g, ' ').trim();
+          }
+          return o;
+        }, IDS));
+      await run(() => setStart({lat: 51.29, lon: -0.75}, 'Farnborough'), null, 600);
+      await run(() => $('input[name=trip][value=round]').click());
+      await run(() => plan(), null, 3500);
+      await take('round');
+      await run(() => $('#poiOpen') && $('#poiOpen').click(), null, 2500);
+      await take('round + pubs');
+      await run(() => {
+        $('input[name=trip][value=half]').click();
+        setMiles(20);
+      });
+      await run(() => plan(), null, 3500);
+      await take('half');
+      await run(() => $('input[name=stay][value=yes]').click());
+      await run(() => plan(), null, 4000);
+      await take('half + overnight');
+      await run(() => $('#staySec [data-stay]') && $('#staySec [data-stay]').click(), null, 6000);
+      await take('half + overnight + stay picked');
+      await run(() => {
+        $('input[name=stay][value=no]').click();
+        $('input[name=trip][value=full]').click();
+      });
+      await run(() => plan(), null, 4500);
+      await take('full');
+      await run(() => $('input[name=stay][value=yes]').click());
+      await run(() => plan(), null, 4500);
+      await take('full + overnight');
+      await run(() => {
+        $('input[name=stay][value=no]').click();
+        $('input[name=trip][value=to]').click();
+        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
+        $('input[name=toback][value=back]').click();
+      });
+      await run(() => plan(), null, 4500);
+      await take('to Windsor and back');
+      await run(() => $('input[name=toback][value=one]').click());
+      await run(() => plan(), null, 4500);
+      await take('to Windsor one way');
+      await run(() => {
+        moreOpen(true);
+        $('input[name=stay][value=yes]').click();
+        $('input[name=toback][value=back]').click();
+      });
+      await run(() => $('#stayGo').click(), null, 3000);
+      await take('to: finding places to stay');
+      await run(() => $('#stayFound [data-stay]').click());
+      await run(() => plan(), null, 4500);
+      await take('to: overnight at a stay');
+      await run(() => $('#bedNear').click(), null, 3000);
+      await take('find a bed near me');
+      await run(() => {
+        $('input[name=stay][value=no]').click();
+        $('input[name=act][value=road]').click();
+        $('input[name=trip][value=full]').click();
+        setMiles(100);
+      });
+      await run(() => plan(), null, 4500);
+      await take('100 mile ride');
+      check(!errors.length, 'no errors', errors);
+      if (UPDATE || !fs.existsSync(SNAP)) {
+        fs.writeFileSync(SNAP, JSON.stringify(snap, null, 1) + '\n');
+        console.log('  • snapshot recorded in tests/snapshot.json');
+      } else {
+        const old = JSON.parse(fs.readFileSync(SNAP, 'utf8'));
+        for (const k of Object.keys(old))
+          for (const id of IDS) {
+            const a = (old[k] || {})[id],
+              n = (snap[k] || {})[id];
+            if (a !== n) {
+              let i = 0;
+              while (i < Math.min(a.length, n.length) && a[i] === n[i]) i++;
+              check(false, `${k} · #${id} unchanged`, {
+                was: '…' + a.slice(Math.max(0, i - 30), i + 70),
+                now: '…' + n.slice(Math.max(0, i - 30), i + 70)
+              });
+            }
+          }
+        check(true, `all ${Object.keys(old).length} trips match the snapshot (or differences listed above)`);
+      }
+      await ctx.close();
+    }
+  }
+];
+
+(async () => {
+  const browser = await chromium.launch(
+    process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH, args: ['--no-sandbox']} : {}
+  );
+  const t0 = Date.now();
+  for (const t of TESTS) {
+    if (ONLY.length && !ONLY.some(o => t.name.includes(o))) continue;
+    console.log('\n' + t.name);
+    try {
+      await t.run(browser);
+    } catch (e) {
+      check(false, 'test ran to the end', e.message.split('\n')[0]);
+    }
+  }
+  await browser.close();
+  console.log(`\n${passed} passed, ${failed} failed · ${Math.round((Date.now() - t0) / 1000)} s`);
+  process.exit(failed ? 1 : 0);
+})();
