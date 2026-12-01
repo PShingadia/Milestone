@@ -97,8 +97,19 @@ function aiState() {
     countryside: $('#country').checked,
     cafe: $('#wantCafe').checked ? {on: true, where: val('cafeWhere')} : {on: false},
     pub: $('#wantPub').checked ? {on: true, where: val('pubWhere')} : {on: false},
-    miles: +$('#miles').value,
-    leave: $('#leaveIn').value || 'now'
+    miles: +$('#miles').value || null,
+    leave: $('#leaveIn').value || 'now',
+    destination: val('trip') === 'to' && DEST ? DEST.name : null,
+    back: val('trip') === 'to' ? val('toback') === 'back' : null,
+    style: val('trip') === 'to' ? val('tostyle') : null,
+    stay: STAYON(),
+    // only meaningful for an overnight trip
+    ...(STAYON() && {
+      stay_where: val('trip') === 'to' && val('toback') === 'one' ? val('stayWhere') : null,
+      day1_miles: STAYWAYON() ? +$('#stayMi').value || null : null,
+      stop_for_night: STAYWAYON() && STAYWAY ? STAYWAY.name : null,
+      leave2: $('#leave2In').value || '09:00'
+    })
   };
   const L =
     last && last.data
@@ -109,7 +120,8 @@ function aiState() {
           hours: last.hours ? +last.hours.toFixed(1) : null,
           finish: last.data.place ? last.data.place.name : null,
           via: (last.data.vias || []).map(v => v.name),
-          stops: (last.data.stopRes || []).filter(o => o.pick).map(o => ({kind: o.kind, name: o.pick.name}))
+          stops: (last.data.stopRes || []).filter(o => o.pick).map(o => ({kind: o.kind, name: o.pick.name})),
+          overnight: aiNight(last.data)
         }
       : null;
   return {
@@ -120,6 +132,20 @@ function aiState() {
     via: AIVIA.map(v => v.name),
     last_route: L,
     location_available: !!navigator.geolocation
+  };
+}
+/* The two days of an overnight route, for Claude: where the night is and how Day 1 and Day 2 split. */
+function aiNight(d) {
+  if (!d || !d.stay) return null;
+  const night = stayNight(d),
+    f = stayDay1Frac(d),
+    h = last.hours ? stayHours(d, last.hours) : null,
+    mi = x => +((last.km * x) / KM).toFixed(1);
+  return {
+    night_at: night ? night.name || 'turnaround point' : null,
+    place_to_stay: d.stayAt ? d.stayAt.name : null,
+    day1: {miles: mi(f), hours: h ? +h.h1.toFixed(1) : null},
+    day2: {miles: mi(1 - f), hours: h ? +h.h2.toFixed(1) : null, leave: d.leave2 || '09:00'}
   };
 }
 
@@ -150,6 +176,12 @@ async function aiApply(p) {
     $('#wantCafe').checked = false;
     $('#wantPub').checked = false;
     $('#leaveIn').value = '';
+    // a new trip is a day trip unless Claude says otherwise
+    setRadio('stay', 'no');
+    setRadio('stayWhere', 'there');
+    $('#leave2In').value = '09:00';
+    $('#stayMi').dataset.own = '';
+    STAYWAY = null;
     AIVIA = [];
     aiViaChanged();
     if (helpLayer) helpLayer.clearLayers();
@@ -181,6 +213,16 @@ async function aiApply(p) {
   if (p.style) setRadio('tostyle', p.style);
   if (typeof p.back === 'boolean') setRadio('toback', p.back ? 'back' : 'one');
   if (typeof p.stay === 'boolean') setRadio('stay', p.stay ? 'yes' : 'no');
+  if (p.stay_where) {
+    setRadio('stay', 'yes');
+    setRadio('stayWhere', p.stay_where);
+  }
+  if (p.day1_miles) {
+    $('#stayMi').value = p.day1_miles;
+    $('#stayMi').dataset.own = '1';
+    STAYWAY = null; // a different Day 1 distance means a different place to stop
+  }
+  if (p.leave2) $('#leave2In').value = p.leave2;
   if (p.destination && p.destination.query) {
     statusMsg('Finding ' + p.destination.query.split(',')[0] + '…', 'busy');
     try {
@@ -316,7 +358,17 @@ function routeSummary() {
     (t ? `, about ${t}` : '') +
     '.' +
     ((d.vias || []).length ? ' Via ' + d.vias.map(v => v.name).join(' and ') + '.' : '') +
-    (stops.length ? ' ' + stops.join('. ') + '.' : '')
+    (stops.length ? ' ' + stops.join('. ') + '.' : '') +
+    aiNightSay(d)
+  );
+}
+/* "Night at X. Day 1 is 14.2 miles, Day 2 is 11.8 miles." */
+function aiNightSay(d) {
+  const n = aiNight(d);
+  if (!n) return '';
+  return (
+    ` Night at ${n.place_to_stay || n.night_at || 'your stop'}.` +
+    (n.day2.miles > 0.1 ? ` Day 1 is ${n.day1.miles} miles, Day 2 is ${n.day2.miles} miles.` : '')
   );
 }
 /* Sends your request to Claude (through the Supabase function) and acts on the reply. */
@@ -394,7 +446,16 @@ async function aiSend(text, spoken) {
       say.push(h);
     } else if (data.plan) {
       await aiApply(data.plan);
-      if (data.plan.go !== false) {
+      if (data.plan.go !== false && STAYWAYON() && !STAYWAY) {
+        // a night on the way needs a place to stop first: show the choices, he picks one, then plans
+        const t = 'Pick where to stop for the night below, then tap Plan my route.';
+        $('#aiOut').insertAdjacentHTML('beforeend', '<p class="aires">' + esc(t) + '</p>');
+        say.push(t);
+        moreOpen(true);
+        syncUI();
+        stayFind();
+        setTimeout(() => $('#stayFind').scrollIntoView({block: 'start', behavior: 'smooth'}), 50);
+      } else if (data.plan.go !== false) {
         await plan();
         if (myTurn !== AI.turn) return;
         const sum = routeSummary();

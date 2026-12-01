@@ -11,6 +11,26 @@ const path = require('path'),
   fs = require('fs');
 const {chromium} = require('playwright');
 const {useFakes} = require('./fakes');
+const {execFileSync} = require('child_process');
+
+/* Runs a reply through the real coach function's filter (splitRoute in supabase/functions/coach/index.ts). */
+const COACH = path.resolve(__dirname, '..', 'supabase', 'functions', 'coach', 'index.ts');
+const coachSplit = text =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        '--no-warnings',
+        '--input-type=module',
+        '-e',
+        // a stand-in Deno (no secrets, no server) so the function's helpers load under Node
+        `globalThis.Deno = {env: {get: () => undefined}}; const {splitRoute} = await import(${JSON.stringify('file://' + COACH)}); console.log(JSON.stringify(splitRoute(process.argv[1])))`,
+        text
+      ],
+      {encoding: 'utf8'}
+    )
+  );
 
 const APP = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const NOW = new Date('2026-12-02T08:00:00Z'); // a fixed clock, so times and forecasts never change
@@ -465,6 +485,99 @@ const TESTS = [
       check(
         (await page.evaluate(() => val('stayWhere') === 'way')) && (await shown(page, 'stayFind')),
         'Stop on the way opens the Day 1 finder'
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'Ask Claude: overnight trips',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      // stand-ins: Claude's reply goes through the real coach function's filter (supabase/functions/coach),
+      // and place names resolve to fixed points
+      await run(() => {
+        const at = {
+          glasgow: {lat: 55.8609, lon: -4.2514, label: 'Glasgow'},
+          edinburgh: {lat: 55.9533, lon: -3.1883, label: 'Edinburgh'}
+        };
+        geocode = async q => at[q.split(',')[0].trim().toLowerCase()];
+        placeSearch = async q => [at[q.split(',')[0].trim().toLowerCase()]];
+        AI.client = {
+          auth: {getSession: async () => ({data: {session: {user: {email: 'test@example.com'}}}})},
+          functions: {invoke: async () => ({data: {...window.NEXT_REPLY, used: 1}})}
+        };
+      });
+      const ask = async (text, reply, wait = 3000) => {
+        const out = coachSplit(reply);
+        await page.evaluate(r => (window.NEXT_REPLY = r), out);
+        await run(t => aiSend(t), text, wait);
+        return out;
+      };
+      const r1 = await ask(
+        'Walk from Glasgow to Edinburgh over two days, stopping after about 25 miles, off at half eight on day 2',
+        'I’ll find places to stay about 25 miles along; pick one, then tap Plan my route.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"activity":"hike","trip":"to","destination":{"name":"Edinburgh","query":"Edinburgh"},"stay":true,"stay_where":"way","day1_miles":25,"leave2":"8:30","hotel":"made up"}</plan>'
+      );
+      check(
+        r1.plan.stay === true &&
+          r1.plan.stay_where === 'way' &&
+          r1.plan.day1_miles === 25 &&
+          r1.plan.leave2 === '08:30',
+        'the coach function passes the overnight settings through',
+        r1.plan
+      );
+      check(!('hotel' in r1.plan), 'and drops anything it doesn’t know');
+      const a = await page.evaluate(() => ({
+        way: STAYWAYON(),
+        mi: $('#stayMi').value,
+        leave2: $('#leave2In').value,
+        planned: !!last,
+        finder: !$('#stayFind').hidden && !$('#moreBody').hidden,
+        found: document.querySelectorAll('#stayFound [data-stay]').length,
+        said: $('#aiOut').textContent
+      }));
+      check(
+        a.way && a.mi === '25' && a.leave2 === '08:30',
+        'the app sets a night on the way, Day 1 25 miles, Day 2 at 08:30',
+        a
+      );
+      check(!a.planned && a.finder && a.found > 0, 'it lists places to stop instead of failing to plan', a);
+      check(/Pick where to stop for the night/.test(a.said), 'and says to pick one', a.said);
+      await run(() => $('#stayFound [data-stay]').click());
+      await run(() => plan(), null, 5000);
+      const st = await page.evaluate(() => ({s: aiState(), sum: routeSummary()}));
+      const n = st.s.last_route && st.s.last_route.overnight;
+      check(
+        st.s.settings.stay && st.s.settings.stay_where === 'way' && st.s.settings.destination === 'Edinburgh',
+        'Claude is told the overnight settings',
+        st.s.settings
+      );
+      check(
+        n && n.day1.miles > 0 && n.day2.miles > 0 && n.day2.leave === '08:30' && !!n.place_to_stay,
+        'and both days of the planned route',
+        n
+      );
+      check(
+        /Night at .+\. Day 1 is [\d.]+ miles, Day 2 is [\d.]+ miles\./.test(st.sum),
+        'the spoken summary covers both days',
+        st.sum
+      );
+      await ask(
+        'Plan a 6 mile walk from Glasgow',
+        'Planning a 6 mile loop.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"miles":6}</plan>',
+        5000
+      );
+      const f = await page.evaluate(() => ({
+        stay: val('stay'),
+        where: val('stayWhere'),
+        way: STAYWAY,
+        leave2: $('#leave2In').value,
+        trip: val('trip')
+      }));
+      check(
+        f.stay === 'no' && f.where === 'there' && !f.way && f.leave2 === '09:00' && f.trip === 'round',
+        'a new request starts as a day trip again',
+        f
       );
       check(!errors.length, 'no errors', errors);
       await ctx.close();

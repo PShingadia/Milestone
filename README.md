@@ -34,6 +34,9 @@ All scripts share one global scope and load in the order listed at the bottom of
 - **BRouter** for routing (OSRM as a fallback), **Overpass** for map data (pubs, stations, buses, places to stay), **Photon** for search and as a backup when Overpass is busy.
 - **Open-Meteo** for weather, **RainViewer** for radar, **postcodes.io** for postcodes.
 - **Supabase** (the same project as Momentum) for Ask Claude, what3words and sending activities to Momentum.
+  Ask Claude's instructions live in the `coach` edge function, shared with Momentum. Its code is kept in
+  `supabase/functions/coach/index.ts`. After changing it, paste it into Supabase → Edge Functions → coach → Code and
+  click Deploy (the app can't deploy it). The tests run its reply filter (`splitRoute`) against fake Claude replies.
 
 The Overpass servers turn away too many searches at once, so `overpassRace` and `overpass` in `core.js` run at most two at a time.
 
