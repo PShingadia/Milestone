@@ -51,7 +51,7 @@ function windHtml(d,j,from,hours){if(!last||last.data!==d)return'';
  const walk=d.act==='hike';if(w.speed<(walk?15:9))return'';
  const lead=`Wind from the ${compass8(w.from)}, about ${Math.round(w.speed)} mph`,gap=Math.max(3,w.speed*0.25);
  let msg='',btn='';
- if(d.trip==='full'){if(w.all>=gap)msg=`${lead}: mostly in your face`;else if(w.all<=-gap)msg=`${lead}: mostly behind you`}
+ if(d.trip==='full'||(d.trip==='to'&&!d.back)){if(w.all>=gap)msg=`${lead}: mostly in your face`;else if(w.all<=-gap)msg=`${lead}: mostly behind you`}
  else if(w.second-w.first>=gap){msg=`${lead}: behind you going out, in your face ${walk?'on the way back':'coming home'}`;
   // turning a loop round doesn't change which half is into the wind; heading out into the wind does
   const into=Math.round(w.from/90)%4*90;

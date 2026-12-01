@@ -50,7 +50,7 @@ function wantedStops(){const a=[],one=val('trip')==='full',w=n=>one?val(n):'half
 const rc=r=>r.coords.map(x=>[+x[0].toFixed(5),+x[1].toFixed(5),x[2]==null?null:Math.round(x[2])]);
 async function applyStops(d){
  const want=d.stops||[];if(!want.length)return d;
- const c=d.c,tail={lat:c[c.length-1][0],lon:c[c.length-1][1]},finish=d.trip==='full'?tail:d.start;
+ const c=d.c,tail={lat:c[c.length-1][0],lon:c[c.length-1][1]},oneWay=d.trip==='full'||(d.trip==='to'&&!d.back),finish=oneWay?tail:d.start;
  const halves=want.filter(w=>w.where==='half').sort((a,b)=>a.kind==='cafe'?-1:1);
  const leave=new Date(d.leave),H=estHours(d),out=[],rad=d.act==='hike'?1610:3220,spots=[];
  for(const w of want){
@@ -67,14 +67,14 @@ async function applyStops(d){
   const list=await findStops(s.anchor,w.kind,rad,s.eta,pool);out.push({...w,anchor:s.anchor,eta:+s.eta,list:list.slice(0,4),pick:list[0]||null})}
  const vias=out.filter(o=>o.where==='half'&&o.pick).sort((a,b)=>a.kind==='cafe'?-1:1).map(o=>({lat:o.pick.lat,lon:o.pick.lon}));
  if(!vias.length)return{...d,stopRes:out};
- const via=d.trip==='round'?[d.start,pointAt(c,0.25),...vias,pointAt(c,0.75),d.start]:d.trip==='half'?[d.start,...vias]:[d.start,...vias,tail];
+ const via=(d.trip==='round'||(d.trip==='to'&&d.back))?[d.start,pointAt(c,0.25),...vias,pointAt(c,0.75),d.start]:d.trip==='half'?[d.start,...vias]:[d.start,...vias,tail];
  statusMsg('Routing via your stop'+(vias.length>1?'s':'')+'…','busy');
  try{const r=await route(via,d.act);out.forEach(o=>{if(o.where==='half'&&o.pick)o.via=true});return{...d,c:rc(r),km:r.km,asc:r.ascent,rural:r.rural,check:r.check,fp:fpm(r),stopRes:out}}
  catch(e){return{...d,stopRes:out}}}
 function renderStops(d){const res=d.stopRes||(d.stop?[d.stop]:null),sec=$('#stopSec'),box=$('#stopCard');
  if(!res||!res.length){sec.hidden=true;return}sec.hidden=false;
  const mode=d.act==='hike'?'walking':'bicycling';
- const grp=s=>{const where=s.where==='end'?(d.trip==='full'?'near the finish':'back near your start'):(d.trip==='half'?'at the turnaround':'about halfway');
+ const grp=s=>{const where=s.where==='end'?((d.trip==='full'||(d.trip==='to'&&!d.back))?'near the finish':'back near your start'):(d.trip==='half'?'at the turnaround':'about halfway');
   const eta=s.eta?hhmm(new Date(s.eta)):'';const label=(s.kind==='pub'?'Pub':'Café')+' '+where;
   const dirU=p=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}`;
   const pop=(p,top)=>{const o=p.open||{st:'unknown'};return`<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">${top?'Best pick · ':''}${s.kind==='pub'?'Pub':'Café'} ${where}</div><span class="badge2 ${o.st}">${o.st==='open'?'Open when you arrive':o.st==='closed'?'Closed when you arrive':'Opening hours not listed'}</span>${cta(ic('nav')+'Directions',`href="${dirU(p)}" target="_blank" rel="noopener"`)}${kvRows(poiRows({...p,type:s.kind}))}</div>`};

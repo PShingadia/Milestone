@@ -31,6 +31,10 @@ async function aiApply(p){
  if(p.cafe){$('#wantCafe').checked=p.cafe.on;if(p.cafe.on)setRadio('cafeWhere',p.cafe.where)}if(p.pub){$('#wantPub').checked=p.pub.on;if(p.pub.on)setRadio('pubWhere',p.pub.where)}
  if(p.leave)$('#leaveIn').value=p.leave;if(p.miles)setMiles(p.miles);
  if(p.via){AIVIA=p.via.map(v=>({name:v.name,query:v.query}));aiViaChanged()}
+ if(p.fresh){setRadio('tostyle','direct');setRadio('toback','one')}
+ if(p.style)setRadio('tostyle',p.style);if(typeof p.back==='boolean')setRadio('toback',p.back?'back':'one');
+ if(p.destination&&p.destination.query){statusMsg('Finding '+p.destination.query.split(',')[0]+'…','busy');try{const near=start||null,items=await placeSearch(p.destination.query,near),x=items.find(i=>i.lat!=null);
+  const g=x?{lat:x.lat,lon:x.lon,label:x.label}:await geocode(p.destination.query);setDest({lat:g.lat,lon:g.lon,name:p.destination.name||g.label||p.destination.query});setRadio('trip','to')}catch(e){statusMsg('I couldn’t find '+p.destination.query+'.','err')}}
  syncUI();
  if(p.start&&p.start.use==='here'){statusMsg('Finding you…','busy');const g=await hereNow();setStart(g,'My location');$('#clrBtn').hidden=false}
  else if(p.start&&p.start.use==='query'){statusMsg('Finding your start…','busy');const g=await geocode(p.start.query);setStart(g,g.label);$('#clrBtn').hidden=false}}

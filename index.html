@@ -87,7 +87,7 @@
         <label class="opt"><input type="radio" name="act" value="trail"><span><svg class="ic"><use href="#i-mtb"/></svg>Trail bike</span></label>
       </div>
     </div>
-    <div class="blk">
+    <div class="blk" id="distBlk">
       <p class="lbl">Total distance</p>
       <div class="dist">
         <button class="step" id="minus" type="button" aria-label="Fewer miles">−</button>
@@ -99,12 +99,31 @@
     </div>
     <div class="blk">
       <p class="lbl">Trip type</p>
-      <div class="opts">
+      <div class="opts four4">
         <label class="opt"><input type="radio" name="trip" value="round" checked><span><svg class="ic"><use href="#i-loop"/></svg>Round</span></label>
         <label class="opt"><input type="radio" name="trip" value="half"><span><svg class="ic"><use href="#i-back"/></svg>Half way &amp; back</span></label>
         <label class="opt"><input type="radio" name="trip" value="full"><span><svg class="ic"><use href="#i-flag"/></svg>Full distance</span></label>
+        <label class="opt"><input type="radio" name="trip" value="to"><span><svg class="ic"><use href="#i-nav"/></svg>To a place</span></label>
       </div>
       <p class="hint" id="tripHint"></p>
+    </div>
+    <div class="blk" id="toBlk" hidden>
+      <p class="lbl">Where to?</p>
+      <div class="toin"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="toIn" placeholder="Town, postcode, pub or landmark" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Where to" aria-controls="toSug" aria-expanded="false"><button type="button" class="toclr" id="toClr" aria-label="Clear destination" hidden><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="sugg tosug" id="toSug" role="listbox" hidden></div>
+      <p class="hint" id="toHint">Or tap the map and choose <b>Go here</b>.</p>
+      <p class="lbl" style="margin-top:14px">Route style</p>
+      <div class="opts two">
+        <label class="opt row"><input type="radio" name="tostyle" value="direct" checked><span><svg class="ic"><use href="#i-route"/></svg>Most direct</span></label>
+        <label class="opt row"><input type="radio" name="tostyle" value="scenic"><span><svg class="ic"><use href="#i-hike"/></svg>Scenic</span></label>
+      </div>
+      <p class="hint" id="styleHint"></p>
+      <p class="lbl" style="margin-top:14px">Coming back</p>
+      <div class="opts two">
+        <label class="opt row"><input type="radio" name="toback" value="one" checked><span><svg class="ic"><use href="#i-train"/></svg>One way</span></label>
+        <label class="opt row"><input type="radio" name="toback" value="back"><span><svg class="ic"><use href="#i-loop"/></svg>There and back</span></label>
+      </div>
+      <p class="hint" id="backHint"></p>
     </div>
     <div class="blk" id="retBox" hidden>
       <p class="lbl">Getting home</p>
@@ -114,7 +133,7 @@
       </div>
       <p class="hint">It may finish a little short or long so you end somewhere you can get home from.</p>
     </div>
-    <div class="blk">
+    <div class="blk" id="diffBlk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-up"/></svg>Difficulty</p>
       <div class="dirs four">
         <label class="opt"><input type="radio" name="diff" value="any" checked><span>Any</span></label>
@@ -137,9 +156,9 @@
       <p class="hint" id="stopHint"></p>
       </div>
       <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
-      <p class="hint">Used for train times home.</p>
+      <p class="hint" id="leaveHint">Used for train times home.</p>
     </div>
-    <div class="blk">
+    <div class="blk" id="dirBlk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-compass"/></svg>Head roughly</p>
       <div class="dirs">
         <label class="opt"><input type="radio" name="dir" value="any" checked><span>Any</span></label>
@@ -243,6 +262,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/stops.js"></script>
 <script src="js/home.js"></script>
 <script src="js/check.js"></script>
+<script src="js/to.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/ai.js"></script>

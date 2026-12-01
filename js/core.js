@@ -45,8 +45,10 @@ function setStart(p,label){
   if(!last)map.setView([p.lat,p.lon],12);save();setTimeout(()=>{try{renderWeatherCard()}catch(e){}try{searchMini()}catch(e){}},0)}
 const inUK=p=>p.lat>49.8&&p.lat<60.95&&p.lon>-8.7&&p.lon<1.85;
 map.on('click',e=>{const p={lat:e.latlng.lat,lon:e.latlng.lng},el=document.createElement('div');
- el.innerHTML=inUK(p)?`<p style="margin:0 0 10px;font-weight:600">Start from here?</p><button type="button" class="pill hot">${ic('nav')}Set as start</button>`:'<p style="margin:0;font-weight:600">Milestone only plans routes in the UK.</p>';
- const b=el.querySelector('button');if(b)b.addEventListener('click',()=>{map.closePopup();setStart(p,'Pinned on map');$('#clrBtn').hidden=false;statusMsg('Start set. Choose your options and plan.')});
+ el.innerHTML=inUK(p)?`<p style="margin:0 0 10px;font-weight:600">${start?'Start or go here?':'Start from here?'}</p><div class="pills"><button type="button" class="pill hot" data-mp="start">${ic('nav')}Set as start</button>${start?`<button type="button" class="pill" data-mp="go">${ic('flag')}Go here</button>`:''}</div>`:'<p style="margin:0;font-weight:600">Milestone only plans routes in the UK.</p>';
+ el.querySelectorAll('[data-mp]').forEach(b=>b.addEventListener('click',()=>{map.closePopup();
+  if(b.dataset.mp==='go'){setDest({lat:p.lat,lon:p.lon,name:'Pinned on map'});setRadio('trip','to');syncUI();statusMsg('Destination set. Tap Plan my route.');return}
+  setStart(p,'Pinned on map');$('#clrBtn').hidden=false;statusMsg('Start set. Choose your options and plan.')}));
  L.popup().setLatLng(e.latlng).setContent(el).openOn(map)});
 
 /* ---------- geo ---------- */
@@ -85,13 +87,13 @@ async function geocode(q){q=q.trim();
  return{lat:+j[0].lat,lon:+j[0].lon,label:j[0].display_name.split(',').slice(0,2).join(',')}}
 
 const PROFILES={hike:['hiking-mountain','shortest'],road:['fastbike-lowtraffic','fastbike','trekking'],trail:['mtb-zossebart','trekking']};
-async function route(pts,act){
+async function route(pts,act,alt){alt=alt|0;
  const ll=pts.map(p=>p.lon.toFixed(5)+','+p.lat.toFixed(5));let lastErr;
  for(const prof of profOK[act]?[profOK[act]]:PROFILES[act]){
-  try{const j=await getJSON(`https://brouter.de/brouter?lonlats=${ll.join('|')}&profile=${prof}&alternativeidx=0&format=geojson`);
+  try{const j=await getJSON(`https://brouter.de/brouter?lonlats=${ll.join('|')}&profile=${prof}&alternativeidx=${alt}&format=geojson`);
    const f=j.features[0];profOK[act]=prof;
    return{coords:f.geometry.coordinates.map(c=>[c[1],c[0],c[2]]),km:+f.properties['track-length']/1000,ascent:+f.properties['filtered ascend']||0,rural:ruralShare(f.properties.messages),check:(typeof routeCheck==='function'?routeCheck(f.properties.messages,act):null)}}
-  catch(e){lastErr=e;if(/position|not mapped|island|no track/i.test(e.message))throw e}}
+  catch(e){lastErr=e;if(alt||/position|not mapped|island|no track/i.test(e.message))throw e}}
  try{const svc=act==='hike'?'routed-foot':'routed-bike';
   const j=await getJSON(`https://routing.openstreetmap.de/${svc}/route/v1/driving/${ll.join(';')}?overview=full&geometries=geojson`);
   const r=j.routes[0];return{coords:r.geometry.coordinates.map(c=>[c[1],c[0]]),km:r.distance/1000,ascent:null}}

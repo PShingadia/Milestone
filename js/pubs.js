@@ -24,7 +24,7 @@ function poiOpenTxt(p,onRoute){const o=p.open||{st:'unknown'},when=onRoute?'when
 function poiTags(list,trip){list.forEach(p=>p.tag='');
  if(trip==='half'){list.forEach(p=>{if(p.frac>=0.85)p.tag='at the turnaround'});return}
  let b=null;list.forEach(p=>{if(Math.abs(p.frac-0.5)<=0.2&&(!b||Math.abs(p.frac-0.5)<Math.abs(b.frac-0.5)))b=p});if(b)b.tag='≈ halfway';
- list.forEach(p=>{if(!p.tag&&p.frac>=0.85)p.tag=trip==='full'?'near the finish':'near the end'})}
+ list.forEach(p=>{if(!p.tag&&p.frac>=0.85)p.tag=(trip==='full'||trip==='to')?'near the finish':'near the end'})}
 /* the map card: name, what/where, open badge, the action, then tidy Phone / Website / Reviews rows */
 function poiPop(p,k,onRoute){
  return`<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">${p.type==='pub'?'Pub':'Café'}${p.tag?' · '+p.tag:''} · ${onRoute?(p.off<0.03?'on your route':distTxt(p.off)+' off your route'):distTxt(p.off)+' away'}</div>${poiOpenTxt(p,onRoute)}

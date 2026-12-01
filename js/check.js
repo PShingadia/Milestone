@@ -24,7 +24,7 @@ function routeCheck(m,act){if(!Array.isArray(m)||m.length<2)return null;const H=
   if(hw==='steps')ck.steps++;
   if(/ barrier=stile /.test(n))ck.stiles++;if(/ barrier=(gate|kissing_gate) /.test(n))ck.gates++;if(/ ford=yes /.test(n)||/ ford=yes /.test(w))ck.fords++;
   if(pt){for(const k of['busy','noPave','foot','unpaved']){if(flags[k]){(ck.hl[k]=ck.hl[k]||[]);if(!open[k]){open[k]=prev?[prev]:[];ck.hl[k].push(open[k])}open[k].push(pt)}else open[k]=null}prev=pt}}
- for(const k in ck.hl){ck.hl[k]=ck.hl[k].filter(l=>l.length>1).map(l=>l.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]));let n=ck.hl[k].reduce((s,l)=>s+l.length,0);while(n>300){ck.hl[k]=ck.hl[k].map(l=>l.filter((_,i)=>i%2===0||i===l.length-1));n=ck.hl[k].reduce((s,l)=>s+l.length,0)}}
+ for(const k in ck.hl){ck.hl[k]=ck.hl[k].filter(l=>l.length>1).map(l=>l.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]));let n=ck.hl[k].reduce((s,l)=>s+l.length,0);let guard=0;while(n>300&&guard++<8){ck.hl[k]=ck.hl[k].map(l=>l.filter((_,i)=>i%2===0||i===l.length-1));n=ck.hl[k].reduce((s,l)=>s+l.length,0)}}
  return ck}
 /* a detour (pub/café stop) adds its own sections to the route's totals */
 function mergeCheck(a,b){if(!a)return b||null;if(!b)return a;const o=JSON.parse(JSON.stringify(a));
