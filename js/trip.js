@@ -114,7 +114,7 @@ function renderTrip() {
       return (
         (ni >= 0 && ni < pts.length - 1 && i === 0 ? '<p class="tday">Day 1</p>' : '') +
         (ni >= 0 && ni < pts.length - 1 && i === ni + 1
-          ? `<p class="tday">Day 2 · ${new Date(stayDay2(last.data)).toLocaleDateString('en-GB', {weekday: 'long'})} from 9:00</p>`
+          ? `<p class="tday">Day 2 · ${esc(dayWhen(stayDay2(last.data)))}</p>`
           : '') +
         `<div class="trow ${p.k}${past ? ' past' : ''}${nx ? ' next' : ''}"><span class="tdot">${past ? '✓' : dot[p.k]}</span><div class="tinfo"><b>${esc(p.name)}</b><small>${kind}${sub}</small>${togo}</div><span class="tmi">${tripMi(p.km)}<small>mi</small></span></div>`
       );

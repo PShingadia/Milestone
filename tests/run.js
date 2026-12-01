@@ -418,6 +418,80 @@ const TESTS = [
     }
   },
   {
+    name: 'two-day trips: Day 1 and Day 2 everywhere',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        setMiles(20);
+        moreOpen(true);
+        $('input[name=trip][value=half]').click();
+        $('input[name=stay][value=yes]').click();
+        $('#leaveIn').value = '10:00';
+        $('#leave2In').value = '10:30';
+        syncUI();
+      }, FARNBOROUGH);
+      check(await shown(page, 'leave2Row'), 'Day 2 setting-off time is offered');
+      await run(() => plan(), null, 6000);
+      const r = await page.evaluate(() => ({
+        sub: $('#resSub').textContent,
+        wx2: ($('#wxDay2') || {}).textContent || '',
+        ck: $('#checkSec').textContent.replace(/\s+/g, ' '),
+        places: Object.keys(WX).length,
+        trip: $('#tripCard').textContent
+      }));
+      check(/Day 1 about .*Day 2 about/.test(r.sub), 'Your route gives each day’s time', r.sub);
+      check(
+        /Day 2 · Thursday from 10:30 · the turnaround/.test(r.wx2),
+        'Weather card has a Day 2 line for where you sleep',
+        r.wx2
+      );
+      check(r.places >= 2, 'Day 2 weather is fetched for where you sleep, not the start', r.places);
+      check(
+        /Day 1 · Wednesday from 10:00/.test(r.ck) && /Day 2 · Thursday from 10:30/.test(r.ck),
+        'Before you go has Day 1 and Day 2 weather',
+        r.ck.slice(0, 160)
+      );
+      check(/You’d finish about/.test(r.ck), 'Before you go says when Day 2 finishes, against sunset');
+      check(
+        /Day 2 · Thursday from 10:30/.test(r.trip),
+        'trip summary’s Day 2 uses the Day 2 time',
+        r.trip.slice(0, 160)
+      );
+      await run(() => goSheet(), null, 300);
+      check(
+        await page.evaluate(
+          () => !!document.querySelector('[data-gopick=day1]') && !!document.querySelector('[data-gopick=day2]')
+        ),
+        'Let’s go offers Day 1 and Day 2 GPX files'
+      );
+      const g = await page.evaluate(() => {
+        const n = x => (x.match(/<trkpt/g) || []).length;
+        return {all: n(gpxData().x), d1: n(gpxData(1).x), d2: n(gpxData(2).x)};
+      });
+      check(g.d1 > 0 && g.d2 > 0 && Math.abs(g.d1 + g.d2 - g.all) <= 1, 'Day 1 and Day 2 GPX files split the route', g);
+      await run(() => $('#goOv') && ($('#goOv').hidden = true));
+      await run(() => {
+        $('input[name=trip][value=full]').click();
+        syncUI();
+      });
+      check(
+        (await page.evaluate(() => $('#leave2Lbl').textContent)) === 'Heading home from',
+        'full distance: Day 2 time is when you head home'
+      );
+      await run(() => plan(), null, 6000);
+      const f = await page.evaluate(() => ({sub: $('#resSub').textContent, home: $('#homeSec').textContent}));
+      check(/Day 1 about/.test(f.sub) && !/Day 2 about/.test(f.sub), 'full distance: only Day 1 is walked', f.sub);
+      check(
+        /When I head home \(Thu ~10:30\)/.test(f.home),
+        'Getting home looks at trains when you head home on Day 2',
+        (f.home.match(/When I[^)]*\)/) || [''])[0]
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'places to stay when map data is busy',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true});

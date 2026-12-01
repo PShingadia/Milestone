@@ -154,6 +154,7 @@ function save() {
         toback: val('toback'),
         stay: val('stay'),
         stayWhere: val('stayWhere'),
+        leave2: $('#leave2In').value,
         stayWay: typeof STAYWAY !== 'undefined' ? STAYWAY : null,
         act: val('act'),
         trip: val('trip'),
@@ -194,6 +195,7 @@ function load() {
       if (el) el.checked = true;
     }
     if (s.stayWay) STAYWAY = s.stayWay;
+    if (s.leave2) $('#leave2In').value = s.leave2;
     if (s.miles) setMiles(s.miles);
     else if ('miles' in s) $('#miles').value = '';
     if (s.start) setStart(s.start, s.label);
@@ -450,6 +452,7 @@ async function plan(opt) {
       stay: STAYON(),
       sig: optSig(), // the options this route was planned with
       stayWay: STAYWAYON(),
+      leave2: $('#leave2In').value || '09:00',
       stayAt: STAYWAYON() ? {...STAYWAY} : trip === 'to' ? (DEST && DEST.stay) || null : (opt && opt.stayPick) || null,
       note,
       t: Date.now(),
@@ -623,6 +626,12 @@ function render(d, fresh, keep) {
       (trip === 'full' && place && Math.abs(km - T) / T > 0.05
         ? ` · ${km < T ? 'a bit shorter' : 'a bit longer'} so you finish in ${place.name}`
         : '');
+  // two-day trips: how long each day is
+  if (d.stay) {
+    const {h1, h2} = stayHours(d, hours);
+    $('#resSub').textContent +=
+      ` · Day 1 about ${fmtTime(h1)}` + (stayDay2Moves(d) ? `, Day 2 about ${fmtTime(h2)}` : '');
+  }
   const P = {diff: d.diff},
     gname = {easy: 'Easy', mod: 'Moderate', hard: 'Challenging'};
   $('#chips').innerHTML =
@@ -703,6 +712,9 @@ function render(d, fresh, keep) {
   try {
     renderStay(d);
   } catch (e) {}
+  try {
+    wxDay2(d);
+  } catch (e) {}
   PSIG = d.sig || optSig(); // only a real plan changes this; redraws (stops added etc.) keep the planned options
   btnUi();
 }
@@ -742,6 +754,7 @@ function optSig() {
   return JSON.stringify([
     STAYON(),
     STAYWAYON() && STAYWAY ? 'way:' + STAYWAY.lat.toFixed(5) + ',' + STAYWAY.lon.toFixed(5) : '',
+    STAYON() ? $('#leave2In').value : '',
     TO && DEST ? DEST.lat.toFixed(5) + ',' + DEST.lon.toFixed(5) + val('tostyle') + val('toback') : '',
     val('act'),
     val('trip'),
@@ -858,7 +871,11 @@ function goSheet() {
  <p class="note" style="margin:4px 0 0">How do you want to follow the route?</p><div class="goopts">
  <a class="goopt" href="${$('#toStartBtn').href}" target="_blank" rel="noopener" data-gopick><svg class="ic"><use href="#i-nav"/></svg><span><b>Directions to the start</b><small>Google Maps from where you are now</small></span></a>
  <button type="button" class="goopt" data-gopick="${share ? 'share' : 'gpx'}"><svg class="ic"><use href="#i-${share ? 'share' : 'dl'}"/></svg><span><b>${share ? 'Send to Komoot or another app' : 'Download GPX for Komoot'}</b><small>Turn-by-turn in Komoot, OS Maps or your watch</small></span></button>
- <a class="goopt" href="${$('#gmapsLink').href}" target="_blank" rel="noopener" data-gopick><svg class="ic"><use href="#i-ext"/></svg><span><b>Open in Google Maps</b><small>${walk ? 'Walking' : 'Cycling'} directions along the route</small></span></a>
+ ${
+   last.data && last.data.stay && stayDay2Moves(last.data)
+     ? `<button type="button" class="goopt" data-gopick="day1"><svg class="ic"><use href="#i-dl"/></svg><span><b>Day 1 only</b><small>To ${esc((stayNight(last.data) || {}).name || 'where you stay')}, as its own Komoot tour</small></span></button><button type="button" class="goopt" data-gopick="day2"><svg class="ic"><use href="#i-dl"/></svg><span><b>Day 2 only</b><small>From ${esc((stayNight(last.data) || {}).name || 'where you stay')}, as its own Komoot tour</small></span></button>`
+     : ''
+ } <a class="goopt" href="${$('#gmapsLink').href}" target="_blank" rel="noopener" data-gopick><svg class="ic"><use href="#i-ext"/></svg><span><b>Open in Google Maps</b><small>${walk ? 'Walking' : 'Cycling'} directions along the route</small></span></a>
  <button type="button" class="goopt" data-gopick="follow"><svg class="ic"><use href="#i-locate"/></svg><span><b>Follow me on this map</b><small>See where you are on the route in Milestone</small></span></button>
  </div><p class="note" style="margin:12px 0 0">When you’re back, the button at the bottom changes to <b>Done it</b> so you can log it.</p></div>`;
   ov.hidden = false;
@@ -876,6 +893,7 @@ document.addEventListener('click', e => {
   ov.hidden = true;
   if (k === 'share') shareGpx();
   else if (k === 'gpx') dl();
+  else if (k === 'day1' || k === 'day2') gpx(k === 'day1' ? 1 : 2);
   else if (k === 'follow') {
     if (followId == null) follow();
     $('#map').scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -935,9 +953,24 @@ function goClick() {
 
 /* ---------- gpx / share / follow ---------- */
 const fname = n => n.replace(/\s+/g, '-').replace(/\./g, '_') + '.gpx';
-function gpxData() {
-  const name = `Milestone ${(last.km / KM).toFixed(1)} mi ${last.act}`;
-  const pts = last.coords
+/* The route as GPX. part 1 or 2: just that day of a two-day trip (split where Day 1 ends). */
+function gpxData(part) {
+  let co = last.coords;
+  if (part && last.data && last.data.stay) {
+    const want = last.km * stayDay1Frac(last.data);
+    let run = 0,
+      cut = co.length - 1;
+    for (let i = 1; i < co.length; i++) {
+      run += hav({lat: co[i - 1][0], lon: co[i - 1][1]}, {lat: co[i][0], lon: co[i][1]});
+      if (run >= want) {
+        cut = i;
+        break;
+      }
+    }
+    co = part === 1 ? co.slice(0, cut + 1) : co.slice(cut);
+  }
+  const name = `Milestone ${(last.km / KM).toFixed(1)} mi ${last.act}` + (part ? ` day ${part}` : '');
+  const pts = co
     .map(
       c =>
         `<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2] != null ? `<ele>${(+c[2]).toFixed(1)}</ele>` : ''}</trkpt>`
@@ -953,22 +986,22 @@ function gpxData() {
       .join('')}<trk><name>${esc(name)}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`
   };
 }
-function gpxFile() {
-  const {name, x} = gpxData();
+function gpxFile(part) {
+  const {name, x} = gpxData(part);
   return new File([x], fname(name), {type: 'application/gpx+xml'});
 }
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-function gpx() {
+function gpx(part) {
   if (!last) return;
   if (standalone && navigator.canShare) {
     try {
-      if (navigator.canShare({files: [gpxFile()]})) return shareGpx();
+      if (navigator.canShare({files: [gpxFile(part)]})) return shareGpx(part);
     } catch (e) {}
   }
-  dl();
+  dl(part);
 }
-function dl() {
-  const {name, x} = gpxData();
+function dl(part) {
+  const {name, x} = gpxData(part);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([x], {type: 'application/gpx+xml'}));
   a.download = fname(name);
@@ -979,12 +1012,12 @@ function dl() {
     a.remove();
   }, 1000);
 }
-async function shareGpx() {
+async function shareGpx(part) {
   if (!last) return;
   try {
-    await navigator.share({files: [gpxFile()], title: 'Milestone route'});
+    await navigator.share({files: [gpxFile(part)], title: 'Milestone route' + (part ? ' · day ' + part : '')});
   } catch (e) {
-    if (e.name !== 'AbortError') dl();
+    if (e.name !== 'AbortError') dl(part);
   }
 }
 /* Follow me: shows your live position on the route, keeps the screen awake, and updates the trip summary. */
@@ -1048,6 +1081,9 @@ function clearRoute() {
   drawElev();
   for (const id of ['resCard', 'tripSec', 'staySec', 'homeSec', 'checkSec', 'stopSec', 'poiSec'])
     $('#' + id).hidden = true;
+  try {
+    wxDay2(null);
+  } catch (e) {}
   setRadio('poi', 'off');
   if (typeof poiLayer !== 'undefined' && poiLayer) poiLayer.clearLayers();
   try {
@@ -1416,6 +1452,7 @@ $('#country').addEventListener('change', () => {
 });
 ['#wantCafe', '#wantPub'].forEach(q => $(q).addEventListener('change', syncUI));
 $('#leaveIn').addEventListener('change', syncUI);
+$('#leave2In').addEventListener('change', syncUI);
 $('#leaveNow').addEventListener('click', () => {
   $('#leaveIn').value = '';
   syncUI();

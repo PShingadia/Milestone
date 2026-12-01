@@ -3637,3 +3637,8 @@ body.mapmode .mapback:not([hidden]) {
   border-color: #ff9a1f;
   box-shadow: 0 0 0 3px #ff9a1f33;
 }
+.wxday2 {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff14;
+}

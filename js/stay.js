@@ -204,6 +204,10 @@ function stayFindUi() {
   $('#stayWhereBlk').hidden = !where;
   $('#stayThereTxt').textContent = 'At ' + (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination');
   $('#stayFind').hidden = !way;
+  const stay = val('stay') === 'yes' && val('trip') !== 'round',
+    moves = val('trip') === 'half' || (val('trip') === 'to' && (val('toback') === 'back' || way));
+  $('#leave2Row').hidden = !stay;
+  $('#leave2Lbl').textContent = moves ? 'Day 2 setting off' : 'Heading home from';
   const mi = $('#stayMi');
   // a sensible Day 1: about half way there by route, or a typical day for the activity; kept up to date
   // (destination, activity) until you type your own number
@@ -430,12 +434,33 @@ document.addEventListener('change', e => {
 });
 setTimeout(stayFindUi, 0);
 
-/* ---- timing: day 1 out, the night, day 2 back from 9am ---- */
+/* ---- timing: Day 1, the night, then Day 2 from the Day 2 setting-off time ---- */
+/* When Day 2 starts: the morning after Day 1, at the Day 2 setting-off time chosen under Overnight (9:00 unless changed). */
 function stayDay2(d) {
-  const t = new Date(Math.max(Date.now(), +d.leave || 0));
+  const t = new Date(Math.max(Date.now(), +d.leave || 0)),
+    [h, m] = String(d.leave2 || '09:00')
+      .split(':')
+      .map(Number);
   t.setDate(t.getDate() + 1);
-  t.setHours(9, 0, 0, 0);
+  t.setHours(isNaN(h) ? 9 : h, isNaN(m) ? 0 : m, 0, 0);
   return +t;
+}
+/* Where you spend the night: your chosen stay, or else the turnaround, the finish or the destination. */
+function stayNight(d) {
+  if (!d || !d.stay || !d.c) return null;
+  if (d.stayAt) return {lat: d.stayAt.lat, lon: d.stayAt.lon, name: d.stayAt.name};
+  const tail = {lat: d.c[d.c.length - 1][0], lon: d.c[d.c.length - 1][1]};
+  if (d.trip === 'half') return {...tail, name: 'the turnaround'};
+  if (d.trip === 'to' && d.dest) return {lat: d.dest.lat, lon: d.dest.lon, name: d.dest.name};
+  return {...tail, name: d.place ? d.place.name : 'the finish'};
+}
+/* Does Day 2 involve walking or riding? Not for full distance or staying at a one-way destination: then Day 2 is
+   just the journey home. */
+const stayDay2Moves = d => !!(d && d.stay && stayDay1Frac(d) < 1);
+/* Moving time for each day, in hours. */
+function stayHours(d, hoursAll) {
+  const f = stayDay1Frac(d);
+  return {h1: hoursAll * f, h2: hoursAll * (1 - f)};
 }
 /* How much of the whole route is Day 1 (0–1). */
 function stayDay1Frac(d) {
@@ -448,7 +473,7 @@ function stayDay1Frac(d) {
         ? d.outKm / d.km
         : 1;
 }
-/* When you would reach a point frac of the way along, allowing for the night: Day 2 starts at 9:00. */
+/* When you would reach a point frac of the way along, allowing for the night: Day 2 starts at its setting-off time. */
 function stayEta(d, leave, frac, H) {
   const f1 = stayDay1Frac(d);
   if (f1 >= 1) return leave + H * frac * 3600e3;

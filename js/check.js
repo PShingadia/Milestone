@@ -295,14 +295,26 @@ async function renderCheck(d) {
     j = await weatherFor(d.start);
     w = wxSummary(j, new Date(from), hours);
   } catch (e) {}
+  // two-day trips: Day 2's forecast is for where you slept, from the Day 2 setting-off time
+  let w2 = null;
+  const night = stayNight(d),
+    from2 = d.stay ? stayDay2(d) : 0,
+    h2 = hoursAll - hours;
+  if (night)
+    try {
+      w2 = wxSummary(await weatherFor(night), new Date(from2), Math.max(1, h2));
+    } catch (e) {}
   if (gen !== renderCheck.g || !$('#ckWx')) return;
-  $('#ckWx').innerHTML = kitHtml(d, w, hours, from, j) + (d.stay ? stayDay2Html(d, j, hoursAll - hours) : '');
+  $('#ckWx').innerHTML =
+    (d.stay ? `<p class="cklbl">Day 1 · ${esc(dayWhen(from))}</p>` : '') +
+    kitHtml(d, w, hours, from, j, w2) +
+    (d.stay ? stayDay2Html(d, w2, night, from2, h2) : '');
   try {
     sunsetMark(w, from, hours);
   } catch (e) {}
 }
 /* The what-to-take list, built from the weather, length, terrain and activity. */
-function kitHtml(d, w, hours, from, j) {
+function kitHtml(d, w, hours, from, j, w2) {
   const act = d.act,
     walk = act === 'hike',
     ck = d.check,
@@ -311,7 +323,7 @@ function kitHtml(d, w, hours, from, j) {
     loose = ck ? (ck.surf.rough + ck.surf.gravel) / t : 0;
   const mon = new Date(from).getMonth(),
     winter = mon >= 9 || mon <= 2,
-    wet = w ? w.wet48 >= 5 || w.rain >= 50 : winter,
+    wet = (w ? w.wet48 >= 5 || w.rain >= 50 : winter) || !!(w2 && w2.rain >= 50), // either day
     finish = from + hours * 3600e3,
     items = [];
   const add = (icon, text) => items.push(`<li><span>${icon}</span>${esc(text)}</li>`);
@@ -551,15 +563,65 @@ setInterval(() => {
   if (start && document.visibilityState === 'visible') renderWeatherCard();
 }, 20 * 60e3);
 
-/* two-day trips: the forecast for the way back tomorrow */
-function stayDay2Html(d, j, h2) {
-  if (!j) return '';
-  const from = stayDay2(d);
-  let w = null;
+/* 'Wednesday from 09:00' */
+const dayWhen = t =>
+  new Date(t).toLocaleDateString('en-GB', {weekday: 'long'}) +
+  ' from ' +
+  new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+/* Two-day trips, Day 2: the forecast where you slept, and whether you'd finish before dark (or, when Day 2 is
+   just the journey home, the weather for setting off home). */
+function stayDay2Html(d, w2, night, from2, h2) {
+  const moves = stayDay2Moves(d),
+    head = `<p class="cklbl">Day 2 · ${esc(dayWhen(from2))} · ${esc(night ? night.name : 'where you stay')}</p>`;
+  if (!w2) return head + '<p class="note">The forecast for Day 2 isn’t available yet.</p>';
+  const line = `<div class="wxline"><b>${w2.tMin === w2.tMax ? w2.tMax : w2.tMin + '–' + w2.tMax}°C</b><span>feels ${w2.feels}°C</span><span>${w2.rain}% rain</span><span>wind ${w2.wind} mph</span></div>`;
+  if (!moves)
+    return (
+      head +
+      line +
+      '<p class="note" style="margin:6px 2px 0">Day 2 is the journey home, so this is the weather for setting off.</p>'
+    );
+  const fin = from2 + h2 * 3600e3,
+    hm = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}),
+    dark = w2.sunset && fin > w2.sunset;
+  return (
+    head +
+    line +
+    `<p class="note" style="margin:6px 2px 0">${
+      dark
+        ? `⚠ You’d finish about ${hm(fin)}, after sunset (${hm(w2.sunset)}). Set off earlier on Day 2, or take lights.`
+        : `You’d finish about ${hm(fin)}${w2.sunset ? `, before sunset (${hm(w2.sunset)})` : ''}.`
+    }</p>`
+  );
+}
+
+/* Weather card on two-day trips: a Day 2 line for where you slept, from the Day 2 setting-off time. */
+async function wxDay2(d) {
+  let el = $('#wxDay2');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'wxDay2';
+    $('#wxCard').after(el);
+  }
+  const night = stayNight(d);
+  if (!night) {
+    el.innerHTML = '';
+    return;
+  }
+  const from2 = stayDay2(d),
+    g = (wxDay2.g = (wxDay2.g || 0) + 1);
+  let w2 = null;
   try {
-    w = wxSummary(j, new Date(from), Math.max(1, h2));
+    w2 = wxSummary(
+      await weatherFor(night),
+      new Date(from2),
+      Math.max(1, stayHours(d, (last && last.hours) || estHours(d)).h2)
+    );
   } catch (e) {}
-  if (!w) return '';
-  const day = new Date(from).toLocaleDateString('en-GB', {weekday: 'long'});
-  return `<p class="cklbl">Day 2 · ${esc(day)} from 9:00</p><div class="wxline"><b>${w.tMin === w.tMax ? w.tMax : w.tMin + '–' + w.tMax}°C</b><span>feels ${w.feels}°C</span><span>${w.rain}% rain</span></div>`;
+  if (g !== wxDay2.g) return;
+  el.innerHTML = `<div class="wxday2"><p class="cklbl">Day 2 · ${esc(dayWhen(from2))} · ${esc(night.name)}</p>${
+    w2
+      ? `<div class="wxline"><b>${w2.tMin === w2.tMax ? w2.tMax : w2.tMin + '–' + w2.tMax}°C</b><span>feels ${w2.feels}°C</span><span>${w2.rain}% rain</span><span>wind ${w2.wind} mph</span></div>`
+      : '<p class="note">The forecast for Day 2 isn’t available yet.</p>'
+  }</div>`;
 }

@@ -97,10 +97,15 @@ async function loadDeps(from, to, quiet) {
     if (document.visibilityState === 'visible') loadDeps(from, to, true);
   }, 60000);
   const lv = last?.data?.leave ? new Date(last.data.leave) : new Date(),
-    finish = new Date(+lv + Math.round((last?.hours || 0) * 60) * 60000),
+    dd = last?.data,
+    // two-day trips: you head home on Day 2, when Day 2's walk or ride ends (or when you set off, if it's just the trip home)
+    finish =
+      dd && dd.stay
+        ? new Date(stayDay2(dd) + (stayDay2Moves(dd) ? stayHours(dd, last.hours || 0).h2 * 3600e3 : 0))
+        : new Date(+lv + Math.round((last?.hours || 0) * 60) * 60000),
     finMin = Math.round((finish - Date.now()) / 60000);
   const off = depMode === 'now' ? 0 : clamp(finMin - 20, 0, 119);
-  const tabs = `<div class="seg2"><button type="button" data-m="now" class="${depMode === 'now' ? 'on' : ''}">Leaving now</button><button type="button" data-m="finish" class="${depMode === 'finish' ? 'on' : ''}">When I finish (~${hhmm(finish)})</button></div>`;
+  const tabs = `<div class="seg2"><button type="button" data-m="now" class="${depMode === 'now' ? 'on' : ''}">Leaving now</button><button type="button" data-m="finish" class="${depMode === 'finish' ? 'on' : ''}">${dd && dd.stay ? (stayDay2Moves(dd) ? 'When I finish' : 'When I head home') + ' (' + new Date(finish).toLocaleDateString('en-GB', {weekday: 'short'}) + ' ~' + hhmm(finish) + ')' : 'When I finish (~' + hhmm(finish) + ')'}</button></div>`;
   const bind = () => {
     box.querySelectorAll('.seg2 button').forEach(b =>
       b.addEventListener('click', () => {
