@@ -1048,6 +1048,7 @@ function clearAll() {
    clearMiles leaves the distance empty, so a new one has to be chosen. */
 function resetControls(clearMiles) {
   document.querySelectorAll('#planCard input').forEach(i => {
+    if (i.id === 'startIn') return; // the start is kept
     if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.defaultChecked;
     else i.value = i.defaultValue;
   });
@@ -1080,14 +1081,11 @@ function startMoved(prev) {
 }
 const START_SET = 'Start set. Choose how far, then plan.',
   START_NEW = 'New start, so all your options are back to the defaults. Choose how far, then plan.';
-/* Shows the start in Plan your trip, highlighted when it still needs choosing. */
+/* Highlights the start search in Plan your trip while no start is chosen. */
 function startUi() {
   const blk = $('#startBlk');
   if (!blk) return;
   blk.classList.toggle('need', !start);
-  $('#startName').textContent = start
-    ? ($('#startIn').value || 'Pinned on map').split(',')[0]
-    : 'Choose where you start';
   $('#startHint').hidden = !!start;
 }
 /* Reset all options: every setting back to its default and no distance, like a new start but keeping the start. */
@@ -1350,26 +1348,15 @@ sIn.addEventListener('blur', () =>
     searchMini();
   }, 150)
 );
-/* once a start is chosen, the search and map tools slide away; the tools button brings them back */
+/* once a start is chosen the map tools slide away (the tools button brings them back); the plan summary updates */
 function searchMini() {
-  const s = $('.search');
-  if (!s) return;
   const k = start ? start.lat + ',' + start.lon : '';
   if (k !== searchMini.k) {
     searchMini.k = k;
     mapTools(!start);
   }
-  const lab = $('#searchPill');
-  if (lab) lab.textContent = (sIn.value || 'Start').split(',')[0];
   summary();
 }
-document.addEventListener('click', e => {
-  const p = e.target.closest('#searchPill');
-  if (!p) return;
-  $('.search').classList.remove('mini');
-  sIn.focus();
-  sIn.select();
-});
 sIn.addEventListener('keydown', e => {
   if (e.key === 'Escape') hideSug();
 });
@@ -1422,24 +1409,18 @@ syncUI();
 renderSaved();
 if ($('#startIn').value) $('#clrBtn').hidden = false;
 
-/* the Start row in Plan your trip: search opens the map's start search; My location uses GPS */
+/* takes you to the start search in Plan your trip */
 function startOpen() {
   try {
     mapMode(false);
   } catch (e) {}
-  mapTools(true);
-  $('.search').classList.remove('mini');
-  try {
-    sheetTo('peek');
-  } catch (e) {}
-  window.scrollTo({top: 0, behavior: 'smooth'});
+  $('#planCard').classList.remove('collapsed');
+  $('#startBlk').scrollIntoView({block: 'center', behavior: 'smooth'});
   setTimeout(() => {
     sIn.focus();
     sIn.select();
   }, 350);
 }
-$('#startPick').addEventListener('click', startOpen);
-$('#startHere').addEventListener('click', () => $('#locBtn').click());
 
 /* More options: everything beyond start and distance. Folded, it lists what's set so nothing applies unseen. */
 function moreUi() {

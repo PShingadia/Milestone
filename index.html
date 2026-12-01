@@ -65,11 +65,6 @@
   <button type="button" class="mtoggle" id="mToggle" aria-label="Search and map tools" aria-expanded="true" aria-controls="mPanel"><svg class="ic"><use href="#i-tools"/></svg><svg class="ic x"><use href="#i-x"/></svg></button>
   <button type="button" class="mapback" id="mapBack" hidden><svg class="ic"><use href="#i-chevup"/></svg><span>Show plan</span></button>
   <div class="mpanel" id="mPanel">
-  <div class="search">
-    <button type="button" class="spill" id="searchPill" aria-label="Change the start"></button><form id="searchForm"><svg class="ic"><use href="#i-search"/></svg><input id="startIn" type="text" placeholder="Start: postcode, town or place" autocomplete="off" enterkeyhint="search" role="combobox" aria-controls="sugg" aria-expanded="false"><button type="button" class="clr" id="clrBtn" aria-label="Clear start and route" hidden><svg class="ic"><use href="#i-x"/></svg></button></form>
-    <button class="fab" id="locBtn" type="button" aria-label="Use my location"><svg class="ic"><use href="#i-locate"/></svg></button>
-    <div class="sugg" id="sugg" role="listbox" hidden></div>
-  </div>
   <div class="mrow" id="mRow"></div>
   </div>
 </main>
@@ -84,7 +79,11 @@
     <div class="pbody">
     <div class="blk" id="startBlk">
       <p class="lbl">Start</p>
-      <div class="startrow"><button type="button" class="startname" id="startPick"><svg class="ic"><use href="#i-search"/></svg><span id="startName">Choose where you start</span></button><button type="button" class="pill" id="startHere"><svg class="ic"><use href="#i-locate"/></svg>My location</button></div>
+      <div class="search instart">
+        <form id="searchForm"><svg class="ic"><use href="#i-search"/></svg><input id="startIn" type="text" placeholder="Start: postcode, town or place" autocomplete="off" enterkeyhint="search" role="combobox" aria-controls="sugg" aria-expanded="false"><button type="button" class="clr" id="clrBtn" aria-label="Clear start and route" hidden><svg class="ic"><use href="#i-x"/></svg></button></form>
+        <button class="pill locpill" id="locBtn" type="button" aria-label="Use my location"><svg class="ic"><use href="#i-locate"/></svg>My location</button>
+        <div class="sugg" id="sugg" role="listbox" hidden></div>
+      </div>
       <p class="hint" id="startHint">Search for a postcode or place, tap the map, or use your location.</p>
     </div>
     <div class="blk" id="distBlk">

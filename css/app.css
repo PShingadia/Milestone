@@ -3562,6 +3562,78 @@ body.mapmode .mapback:not([hidden]) {
   transform: none;
 }
 /* Reset all options: a clear secondary button at the foot of More options */
-.resetbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:18px 0 6px;padding:14px 16px;border-radius:16px;border:1.5px solid #ffffff26;background:var(--soft);color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
-.resetbtn .ic{width:20px;height:20px;color:#ff9a1f}
-.resetbtn:hover,.resetbtn:active{border-color:#ff9a1f88;background:#ff9a1f14}
+.resetbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin: 18px 0 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid #ffffff26;
+  background: var(--soft);
+  color: var(--ink);
+  font:
+    600 16px Inter,
+    sans-serif;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.resetbtn .ic {
+  width: 20px;
+  height: 20px;
+  color: #ff9a1f;
+}
+.resetbtn:hover,
+.resetbtn:active {
+  border-color: #ff9a1f88;
+  background: #ff9a1f14;
+}
+/* the start search lives in Plan your trip (it used to float on the map) */
+.search.instart {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  max-width: none;
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.search.instart form {
+  box-shadow: none;
+  background: var(--soft);
+  border-color: #ffffff1f;
+  min-width: 0;
+}
+.search.instart input {
+  min-height: 48px;
+  min-width: 0;
+}
+.search.instart .sugg {
+  top: 56px;
+  right: 0;
+  z-index: 40;
+}
+.search.instart .locpill {
+  flex: none;
+  white-space: nowrap;
+}
+#startBlk.need .search.instart form {
+  border-color: #ff5d8f;
+  box-shadow: 0 0 0 3px #ff5d8f33;
+}
+/* focus shows on the whole rounded box, not as a square inside it */
+.search.instart input:focus,
+.search.instart input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.search.instart form:focus-within {
+  border-color: #ff9a1f;
+  box-shadow: 0 0 0 3px #ff9a1f33;
+}
