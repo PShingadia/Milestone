@@ -1,1 +1,43 @@
 # Milestone
+
+Plan walks and rides from where you are: round trips, half way & back, a full distance ending somewhere you can get home from, or to a place. It adds pubs and cafés that are open when you get there, places to stay for two-day trips, the weather for your hours, and trains, buses and taxis home.
+
+It's a web app (installable on the home screen) with no build step: open `index.html` or serve the folder.
+
+## How the code is organised
+
+All scripts share one global scope and load in the order listed at the bottom of `index.html`. Later files can use anything defined in earlier ones.
+
+| File | What it does |
+| --- | --- |
+| `js/errors.js` | Catches errors and keeps a short log (loaded first). |
+| `js/core.js` | Shared helpers, the map, map data and routing requests, and the route planners (round, line, to a station or town). Speeds, trip-shape checks (`tripLoops`, `tripOneWay`) and `estHours` live here. |
+| `js/stops.js` | Opening hours, and the café/pub stops ticked in Plan your trip. |
+| `js/plan.js` | The Plan form, `plan()` (plans a route) and `render()` (draws it and fills every section), saved routes, GPX export, Follow me. |
+| `js/to.js` | To a place: destination search and different-way-back routing. |
+| `js/check.js` | Before you go (surfaces, safety, weather for your hours, what to take) and the Weather card. |
+| `js/home.js` | Getting home: live trains, buses, taxis, or stay the night near the finish. |
+| `js/pubs.js` | Pubs and cafés along the route; add them as stops. |
+| `js/trip.js` | Trip summary: start, stops, night and finish; live progress; the late-finish offer; Find a bed near me. |
+| `js/stay.js` | Two-day trips: places to stay (OpenStreetMap, with a Photon backup) and Day 2 timings. |
+| `js/weather.js` | Rain radar, wind along the route, sunset on the map. |
+| `js/where.js` | Where am I (grid reference, address, what3words). |
+| `js/activity.js` | Activity screen: log walks and rides, import GPX, send to Momentum. |
+| `js/ai.js` | Ask Claude (through the Supabase `coach` function). |
+| `js/fold.js` | Folding sections and their one-line summaries. |
+| `js/phone.js` | The draggable bottom sheet on phones. |
+| `css/app.css` | All styles. |
+| `sw.js` | Offline support. **Bump `VERSION` when you change any file**, or phones keep the old copy. |
+
+## Outside services (all free, no keys in the app)
+
+- **BRouter** for routing (OSRM as a fallback), **Overpass** for map data (pubs, stations, buses, places to stay), **Photon** for search and as a backup when Overpass is busy.
+- **Open-Meteo** for weather, **RainViewer** for radar, **postcodes.io** for postcodes.
+- **Supabase** (the same project as Momentum) for Ask Claude, what3words and sending activities to Momentum.
+
+The Overpass servers turn away too many searches at once, so `overpassRace` and `overpass` in `core.js` run at most two at a time.
+
+## Conventions
+
+- Distances are kept in kilometres and shown in miles (`KM` = 1.609344).
+- Formatting: Prettier, with settings in `.prettierrc.json` (`prettier --write "js/*.js" css/app.css sw.js`).
