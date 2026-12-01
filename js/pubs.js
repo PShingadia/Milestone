@@ -60,6 +60,10 @@ function poiReproject(){const d=last&&last.data;if(!d||!PX.onRoute||val('poi')==
  PX.list=PX.list.filter(p=>!poiIsAdded(p)).map(p=>{const n=nearestOn(c,p),frac=n.i/len,eta=new Date(leave+H*(d.trip==='half'?frac/2:frac)*3600e3);
   return{...p,...(p.raw?poiPlace(p.raw,eta):{}),off:n.d,i:n.i,frac}}).sort((a,b)=>a.frac-b.frac);
  poiTags(PX.list,d.trip,d.back);poiDraw(false)}
+/* backup search along a route: several small boxes along the line, so results stay close to where you'll be */
+async function photonRoute(c,kinds){const n=6,step=Math.max(2,Math.ceil(c.length/n)),pad=0.012,boxes=[];
+ for(let i=0;i<c.length-1;i+=step){const s=c.slice(i,i+step+1),la=s.map(x=>x[0]),lo=s.map(x=>x[1]);boxes.push({s:Math.min(...la)-pad,n:Math.max(...la)+pad,w:Math.min(...lo)-pad*1.6,e:Math.max(...lo)+pad*1.6})}
+ const rs=await Promise.all(boxes.map(b=>photonPlaces(kinds,b)));return{elements:rs.flatMap(r=>r.elements),fromPhoton:true}}
 async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#poiNote');
  if(!poiLayer)poiLayer=L.layerGroup().addTo(map);poiLayer.clearLayers();PX.list=[];$('#poiPick').hidden=true;
  if(mode==='off'){note.textContent=PX.open?'Choose cafés, pubs or both to see them along your route.':'';return}
@@ -70,11 +74,17 @@ async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#po
   let bb;
   if(onRoute){const c=last.data.c,la=c.map(x=>x[0]),lo=c.map(x=>x[1]),pad=act==='hike'?0.006:0.01;
    bb={s:Math.min(...la)-pad,w:Math.min(...lo)-pad*1.6,n:Math.max(...la)+pad,e:Math.max(...lo)+pad*1.6};
-   q=`nwr["amenity"~"${re}"]["name"](${bb.s.toFixed(4)},${bb.w.toFixed(4)},${bb.n.toFixed(4)},${bb.e.toFixed(4)});out center tags;`}
+   q=`nwr["amenity"~"^(cafe|pub|bar)$"]["name"](${bb.s.toFixed(4)},${bb.w.toFixed(4)},${bb.n.toFixed(4)},${bb.e.toFixed(4)});out center tags;`}
   else{base=await hereNow();const r=act==='hike'?0.0145:0.036;bb={s:base.lat-r,n:base.lat+r,w:base.lon-r*1.6,e:base.lon+r*1.6};q=`nwr["amenity"~"${re}"]["name"](around:${act==='hike'?1610:4000},${base.lat},${base.lon});out center tags;`;NEAR.me=base;NEAR.act=act;
    if(youMarker)youMarker.setLatLng([base.lat,base.lon]);else youMarker=L.circleMarker([base.lat,base.lon],{radius:8,color:'#fff',weight:3,fillColor:'#3d8bff',fillOpacity:1}).addTo(map)}
   if(gen===PX.busy)note.innerHTML='<span class="spin"></span> Looking for '+(mode==='both'?'pubs and cafés':STOPN[mode]+'s')+'…';
-  let j;try{j=await overpassRace(q,15)}catch(e){if(gen===PX.busy)note.innerHTML='<span class="spin"></span> Main map server busy, trying the backup…';j=await photonPlaces(kinds,bb);if(!j.elements.length)throw new Error('busy')}
+  /* along a route we fetch pubs and cafés together once and keep them, so switching Cafés/Pubs/Both or adding
+     another stop doesn't hit the map server again (it turns away quick repeat searches) */
+  const C=PX.cache,hit=onRoute&&C&&Date.now()-C.at<45*60e3&&C.bb.s<=bb.s&&C.bb.w<=bb.w&&C.bb.n>=bb.n&&C.bb.e>=bb.e;
+  let j;if(hit)j={elements:C.el};
+  else try{j=await overpassRace(q,15);if(onRoute)PX.cache={bb,el:j.elements,at:Date.now()}}
+  catch(e){if(gen===PX.busy)note.innerHTML='<span class="spin"></span> Main map server busy, trying the backup…';j=onRoute?await photonRoute(last.data.c,kinds):await photonPlaces(kinds,bb);if(!j.elements.length)throw new Error('busy')}
+  const want=new RegExp(re);j={...j,elements:j.elements.filter(e=>want.test((e.tags||{}).amenity||''))};
   if(gen!==PX.busy||val('poi')!==mode)return;
   const d=onRoute?last.data:null,c=onRoute?d.c:null,leave=onRoute?Math.max(Date.now(),+d.leave||0):Date.now(),H=onRoute?estHours(d):0,len=onRoute?c.length-1:1;
   const seen={};PX.list=j.elements.map(pt).filter(e=>e.lat&&e.tags.name&&e.tags.access!=='private'&&e.tags.disused!=='yes').map(e=>{
@@ -84,6 +94,7 @@ async function poiRefresh(){const mode=val('poi');PX.mode=mode;const note=$('#po
      ;PX.list=PX.list.filter(p=>!poiIsAdded(p));;PX.list=onRoute?poiSpread(PX.list,40):PX.list.sort((a,b)=>a.off-b.off).slice(0,40);
   PX.onRoute=onRoute;PX.fromPhoton=!!j.fromPhoton;
   if(onRoute)poiTags(PX.list,d.trip,d.back);
+  if(!PX.list.length&&PX.fromPhoton){note.innerHTML='Couldn’t load the full list: the main map server is busy, and the backup only had places further from your route. <button type="button" class="pill" id="poiRetry">Try again</button>';return}
   if(!PX.list.length){note.textContent=`No ${mode==='both'?'pubs or cafés':STOPN[mode]+'s'} found ${onRoute?'within '+(act==='hike'?'¼ mile':'½ mile')+' of your route':'within '+(act==='hike'?'1 mile':'2½ miles')+' of you'}.`;return}
   poiDraw(true);
  }catch(e){if(gen===PX.busy)note.innerHTML=/location/i.test(e.message||'')?esc(e.message):e.message==='busy'?'The map data services are busy right now. <button type="button" class="pill" id="poiRetry">Try again</button>':'Something went wrong showing them ('+esc(String(e.message||e).slice(0,80))+'). <button type="button" class="pill" id="poiRetry">Try again</button>'}}
