@@ -18,7 +18,7 @@ function tripPoints(){const d=last.data,co=last.coords,cum=TRIP.cum,tot=cum[cum.
  return pts.sort((a,b)=>a.km-b.km||(a.k==='end')-(b.k==='end'))}
 function renderTrip(){const sec=$('#tripSec');if(!sec)return;if(!last||!last.data||!last.coords){sec.hidden=true;return}
  const key=(last.data.t||0)+'|'+last.coords.length+'|'+(last.data.vias||[]).length;
- if(key!==TRIP.key){TRIP.key=key;TRIP.cum=tripCum(last.coords);TRIP.i=0;TRIP.off=0;TRIP.live=false}
+ if(key!==TRIP.key){TRIP.key=key;TRIP.cum=tripCum(last.coords);TRIP.i=0;TRIP.off=0;TRIP.live=false;$('#tripBeds').innerHTML=''}
  const pts=tripPoints(),tot=TRIP.cum[TRIP.cum.length-1],done=TRIP.live?TRIP.cum[TRIP.i]:0,speed={hike:4.8,road:22,trail:14}[last.act]||4.8;
  const nextIx=TRIP.live?pts.findIndex(p=>p.km>done+0.05):-1;
  const dot={start:'S',stop:'★',turn:'↺',night:'🛏',end:'F'},ni=pts.findIndex(p=>p.k==='night');
@@ -33,7 +33,7 @@ function renderTrip(){const sec=$('#tripSec');if(!sec)return;if(!last||!last.dat
   ${TRIP.off>0.25?`<p class="note" style="margin:6px 0 0;color:#ff8fb1">You’re about ${distTxt(TRIP.off)} off the route.</p>`:''}</div>`
   :ni>=0&&ni<pts.length-1?`<div class="daysplit"><span><b>${tripMi(pts[ni].km)} mi</b>Day 1</span><span><b>${tripMi(tot-pts[ni].km)} mi</b>Day 2</span><span><b>${tripMi(tot)} mi</b>In all</span></div>`:`<div class="tnums"><span><b>${tripMi(tot)}</b> mi in all</span><span>${nStops?nStops+' stop'+(nStops===1?'':'s'):'No stops yet'}</span></div>`;
  const btn=followId==null?`<button type="button" class="pill hot" id="tripTrack">${ic('nav')}${TRIP.live?'Carry on tracking':'Track my progress'}</button>`:'';
- $('#tripCard').innerHTML=bar+`<div class="tlist">${rows}</div>`+(btn?`<div class="pills" style="margin-top:10px">${btn}</div>`:'');
+ $('#tripCard').innerHTML=bar+`<div class="tlist">${rows}</div>`+`<div class="pills" style="margin-top:10px">${btn}<button type="button" class="pill" id="bedNear">${ic('bed')}Find a bed near me</button></div>`;
  sec.hidden=false;
  if(TRIP.live&&document.body.classList.contains('mapmode')&&GOSTATE==='going'){const b=$('#mapBack'),nx=pts[nextIx];
   if(b)b.lastChild.textContent=`${tripMi(done)} of ${tripMi(tot)} mi`+(nx&&nx.k!=='end'?` · ${nx.name} in ${tripMi(nx.km-done)} mi`:'')}}
@@ -42,5 +42,24 @@ function tripLive(ll){if(!last||!last.coords)return;if(!TRIP.cum)renderTrip();co
  let bi=TRIP.i,bd=1e9;const lo=Math.max(0,TRIP.i-15),hi=Math.min(co.length-1,TRIP.i+400);
  for(let i=lo;i<=hi;i++){const d=hav(p,{lat:co[i][0],lon:co[i][1]});if(d<bd){bd=d;bi=i}}
  if(bd>0.4){const n=nearestOn(co,p);if(n.d<bd-0.1){bi=n.i;bd=n.d}}
- TRIP.i=bi;TRIP.off=bd;TRIP.live=true;renderTrip()}
+ TRIP.i=bi;TRIP.off=bd;TRIP.live=true;TRIP.pos={lat:ll[0],lon:ll[1],t:Date.now()};renderTrip()}
 document.addEventListener('click',e=>{if(e.target.closest('#tripTrack')){if(followId==null)follow();setGo('going');$('#map').scrollIntoView({behavior:'smooth',block:'start'})}});
+
+/* running late? places to stay near where you are now (uses your last tracked position, or asks for one) */
+function bedHere(){return new Promise((ok,bad)=>{if(TRIP.pos&&Date.now()-TRIP.pos.t<5*60e3)return ok(TRIP.pos);
+ if(!navigator.geolocation)return bad(new Error('no gps'));navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude}),bad,{enableHighAccuracy:true,timeout:15000,maximumAge:60000})})}
+async function bedNear(){const box=$('#tripBeds');box.innerHTML='<div class="status"><span class="spin"></span><span>Finding where you are…</span></div>';
+ let me;try{me=await bedHere()}catch(e){box.innerHTML='<p class="note">I couldn’t get your location. Check location is allowed for Milestone in Settings, then try again.</p>';return}
+ box.innerHTML='<div class="status"><span class="spin"></span><span>Looking for places to stay near you…</span></div>';
+ let l;try{l=await staySearch([me],3000,me);if(l.length<3)l=await staySearch([me],8000,me)}
+ catch(e){box.innerHTML='<p class="note">Places to stay didn’t load: the map data service is busy. <button type="button" class="pill" id="bedNear2">Try again</button></p>';return}
+ const act=last&&last.act||'hike',speed={hike:4.8,road:22,trail:14}[act]||4.8,mode=act==='hike'?'walking':'bicycling';
+ l=l.sort((a,b)=>(a.rank>2)-(b.rank>2)||a.d-b.d);
+ const row=(p,i)=>{const km=p.d*1.3,min=Math.max(1,Math.round(km/speed*60));
+  return stayRow(p,i,{dist:`${(p.d/KM).toFixed(1)} mi away · about ${min<60?min+' min':(min/60).toFixed(1)+' h'} ${act==='hike'?'walk':'ride'}`})
+   .replace(/<\/div><\/div>$/,`<div class="pills"><a class="pill hot" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=${mode}" target="_blank" rel="noopener">${ic('nav')}Take me there</a></div></div></div>`)};
+ box.innerHTML=`<p class="lbl" style="margin:14px 0 0">${ic('bed')}Beds near you</p>`+(l.length?'<p class="note" style="margin:2px 0 0">Phone first to check they have a room tonight.</p>'+l.slice(0,4).map(row).join('')
+  +(l.length>4?`<details class="staymore"><summary>${l.length-4} more</summary>${l.slice(4,12).map((p,i)=>row(p,i+4)).join('')}</details>`:'')
+  :'<p class="note">No places to stay on the map within about 5 miles of you. Try a Google search for rooms nearby.</p>')
+  +`<p class="note"><a href="https://www.google.com/maps/search/hotels+B%26B/@${me.lat},${me.lon},13z" target="_blank" rel="noopener">Search Google Maps nearby</a></p>`}
+document.addEventListener('click',e=>{if(e.target.closest('#bedNear,#bedNear2'))bedNear()});
