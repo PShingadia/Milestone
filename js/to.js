@@ -6,6 +6,16 @@ let DEST = null,
   TOSEED = 0;
 /* Sets (or clears) the To a place destination and its star on the map. */
 function setDest(p) {
+  if (
+    typeof STAYWAY !== 'undefined' &&
+    STAYWAY &&
+    (!p || !DEST || Math.abs(+p.lat - DEST.lat) + Math.abs(+p.lon - DEST.lon) > 0.002)
+  ) {
+    STAYWAY = null; // a stop on the way to somewhere else no longer fits
+    try {
+      $('#stayFound').innerHTML = '';
+    } catch (e) {}
+  }
   DEST = p
     ? {lat: +p.lat, lon: +p.lon, name: String(p.name || 'Your destination').split(',')[0], stay: p.stay || null}
     : null;
@@ -35,6 +45,7 @@ function setDest(p) {
   save();
   try {
     btnUi();
+    stayFindUi();
   } catch (e) {}
 }
 /* destination search: same sources as the start search */

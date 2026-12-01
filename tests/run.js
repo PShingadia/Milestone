@@ -111,19 +111,35 @@ const TESTS = [
         pick(s);
         moreOpen(true);
       }, FARNBOROUGH);
-      const blocks = ['distBlk', 'toBlk', 'retBox', 'dirBlk', 'stayBlk', 'stayFind', 'diffBlk', 'leaveBlk'];
+      const blocks = [
+        'distBlk',
+        'toBlk',
+        'retBox',
+        'dirBlk',
+        'stayBlk',
+        'stayWhereBlk',
+        'stayFind',
+        'diffBlk',
+        'leaveBlk'
+      ];
       const expect = {
         round: 'distBlk dirBlk diffBlk leaveBlk',
         half: 'distBlk dirBlk stayBlk diffBlk leaveBlk',
+        'half + overnight': 'distBlk dirBlk stayBlk diffBlk leaveBlk',
         full: 'distBlk retBox dirBlk stayBlk diffBlk leaveBlk',
+        'full + overnight': 'distBlk retBox dirBlk stayBlk diffBlk leaveBlk',
         to: 'toBlk stayBlk leaveBlk',
-        'to + overnight': 'toBlk stayBlk stayFind leaveBlk'
+        'to + overnight': 'toBlk stayBlk stayWhereBlk leaveBlk',
+        'to + overnight + on the way': 'toBlk stayBlk stayWhereBlk stayFind leaveBlk',
+        'to + back + overnight': 'toBlk stayBlk leaveBlk'
       };
       for (const [k, want] of Object.entries(expect)) {
         await run(k => {
           const t = k.split(' ')[0];
           $(`input[name=trip][value=${t}]`).click();
+          $(`input[name=toback][value=${k.includes('back') ? 'back' : 'one'}]`).click();
           $(`input[name=stay][value=${k.includes('overnight') ? 'yes' : 'no'}]`).click();
+          $(`input[name=stayWhere][value=${k.includes('on the way') ? 'way' : 'there'}]`).click();
           syncUI();
         }, k);
         const got = [];
@@ -357,6 +373,51 @@ const TESTS = [
     }
   },
   {
+    name: 'to a place: a night on the way',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(() => {
+        pick({label: 'Glasgow', lat: 55.8609, lon: -4.2514});
+        moreOpen(true);
+        $('input[name=trip][value=to]').click();
+        setDest({lat: 55.9533, lon: -3.1883, name: 'Edinburgh'});
+        $('input[name=toback][value=one]').click();
+        $('input[name=stay][value=yes]').click();
+        syncUI();
+      });
+      check(await shown(page, 'stayWhereBlk'), 'asks where you stay: at Edinburgh or on the way');
+      check(!(await shown(page, 'stayFind')), 'no Day 1 finder while staying at the destination');
+      await run(() => $('input[name=stayWhere][value=way]').click());
+      check(await shown(page, 'stayFind'), 'the Day 1 finder appears for a night on the way');
+      const mi = +(await page.evaluate(() => $('#stayMi').value));
+      check(mi >= 20 && mi <= 30, 'Day 1 starts at about half the way', mi);
+      await run(() => $('#stayGo').click(), null, 2500);
+      await run(() => $('#stayFound [data-stay]').click());
+      const chosen = await page.evaluate(() => ({dest: DEST && DEST.name, stop: STAYWAY && STAYWAY.name}));
+      check(chosen.dest === 'Edinburgh' && !!chosen.stop, 'picking a place keeps Edinburgh as the destination', chosen);
+      await run(() => plan(), null, 5000);
+      const r = await page.evaluate(() => ({
+        title: $('#resTitle').textContent,
+        day1: last.data.day1Km,
+        km: last.data.km,
+        trip: $('#tripCard').textContent.replace(/\s+/g, ' ')
+      }));
+      check(r.title === 'Two days: To Edinburgh', 'plans two days to Edinburgh', r.title);
+      check(r.day1 > 0 && r.day1 < r.km * 0.8, 'Day 1 ends at the stop, part way', [r.day1, r.km]);
+      check(
+        r.trip.includes(chosen.stop) && /Day 2/.test(r.trip) && /Edinburgh/.test(r.trip),
+        'trip summary: Day 1 to the stop, Day 2 on to Edinburgh',
+        r.trip.slice(0, 200)
+      );
+      check(
+        await page.evaluate(() => /tonight/.test($('#stayCard').textContent)),
+        'Your night away shows the stop as tonight'
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'places to stay when map data is busy',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true});
@@ -364,7 +425,9 @@ const TESTS = [
         pick(s);
         moreOpen(true);
         $('input[name=trip][value=to]').click();
+        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
         $('input[name=stay][value=yes]').click();
+        $('input[name=stayWhere][value=way]').click();
       }, FARNBOROUGH);
       await run(() => $('#stayGo').click(), null, 8000);
       const t = await page.evaluate(() => $('#stayFound').textContent);
@@ -475,7 +538,7 @@ const TESTS = [
       await run(() => {
         moreOpen(true);
         $('input[name=stay][value=yes]').click();
-        $('input[name=toback][value=back]').click();
+        $('input[name=stayWhere][value=way]').click();
       });
       await run(() => $('#stayGo').click(), null, 3000);
       await take('to: finding places to stay');

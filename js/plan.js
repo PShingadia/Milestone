@@ -25,6 +25,8 @@ const diffHints = {
 };
 /* overnight applies to every trip type except Round */
 const STAYON = () => val('trip') !== 'round' && val('stay') === 'yes';
+/* To a place, one way, overnight: stopping on the way (Day 2 carries on to the destination) rather than at it */
+const STAYWAYON = () => STAYON() && val('trip') === 'to' && val('toback') === 'one' && val('stayWhere') === 'way';
 function summary() {
   const n = ACT_NAME,
     TO = val('trip') === 'to',
@@ -46,7 +48,7 @@ function summary() {
     TO ? '' : $('#miles').value ? $('#miles').value + ' mi' : 'Distance not set',
     n[val('act')],
     t[val('trip')],
-    STAYON() ? 'Overnight' : '',
+    STAYON() ? (STAYWAYON() ? 'Overnight on the way' : 'Overnight') : '',
     TO ? '' : d[val('diff')],
     $('#country').checked ? 'Countryside' : '',
     ...wantedStops().map(
@@ -133,8 +135,10 @@ function syncUI() {
         : t === 'full'
           ? 'Stay where you finish, then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.'
           : val('toback') === 'back'
-            ? 'Stay there, then come back a different way the next day.'
-            : 'Stay there, then home by train, bus or taxi the next day.';
+            ? 'Stay at your destination, then come back a different way the next day. After planning, pick where to stay in Your night away.'
+            : STAYWAYON()
+              ? 'Stop for the night on the way, then carry on to your destination the next day.'
+              : 'Stay at your destination, then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.';
   try {
     stayFindUi();
   } catch (e) {}
@@ -149,6 +153,8 @@ function save() {
         tostyle: val('tostyle'),
         toback: val('toback'),
         stay: val('stay'),
+        stayWhere: val('stayWhere'),
+        stayWay: typeof STAYWAY !== 'undefined' ? STAYWAY : null,
         act: val('act'),
         trip: val('trip'),
         ret: val('ret'),
@@ -183,10 +189,11 @@ function load() {
       s.stay = 'yes';
       s.toback = s.toback === 'stay' ? 'back' : 'one';
     }
-    for (const n of ['act', 'trip', 'ret', 'diff', 'cafeWhere', 'pubWhere', 'tostyle', 'toback', 'stay']) {
+    for (const n of ['act', 'trip', 'ret', 'diff', 'cafeWhere', 'pubWhere', 'tostyle', 'toback', 'stay', 'stayWhere']) {
       const el = document.querySelector(`input[name=${n}][value="${s[n]}"]`);
       if (el) el.checked = true;
     }
+    if (s.stayWay) STAYWAY = s.stayWay;
     if (s.miles) setMiles(s.miles);
     else if ('miles' in s) $('#miles').value = '';
     if (s.start) setStart(s.start, s.label);
@@ -394,7 +401,16 @@ async function plan(opt) {
         throw new Error('Choose where you’re going: type a place in “Where to?”, or tap the map and choose Go here.');
       if (again) TOSEED++;
       else TOSEED = 0;
-      res = await planTo(start, DEST, act, val('tostyle'), val('toback') === 'back', TOSEED);
+      if (STAYWAYON()) {
+        if (!STAYWAY)
+          throw new Error(
+            'Choose where to stop for the night: tap Find places to stay under Overnight, or choose At ' +
+              DEST.name +
+              '.'
+          );
+        statusMsg('Planning Day 1 to ' + STAYWAY.name + ', then on to ' + DEST.name + '…', 'busy');
+        res = await route([start, STAYWAY, DEST], act, 0);
+      } else res = await planTo(start, DEST, act, val('tostyle'), val('toback') === 'back', TOSEED);
       place = {name: DEST.name, type: 'dest', lat: DEST.lat, lon: DEST.lon};
     } else {
       try {
@@ -433,12 +449,28 @@ async function plan(opt) {
       label: $('#startIn').value,
       stay: STAYON(),
       sig: optSig(), // the options this route was planned with
-      stayAt: trip === 'to' ? (DEST && DEST.stay) || null : (opt && opt.stayPick) || null,
+      stayWay: STAYWAYON(),
+      stayAt: STAYWAYON() ? {...STAYWAY} : trip === 'to' ? (DEST && DEST.stay) || null : (opt && opt.stayPick) || null,
       note,
       t: Date.now(),
       stops: ws,
       leave: +leaveDate()
     };
+    if (d.stayWay) {
+      // how far along the route the overnight stop is: Day 1 ends there
+      let best = 0,
+        bd = 1e9,
+        run = 0;
+      for (let i = 0; i < d.c.length; i++) {
+        if (i) run += hav({lat: d.c[i - 1][0], lon: d.c[i - 1][1]}, {lat: d.c[i][0], lon: d.c[i][1]});
+        const g = hav({lat: d.c[i][0], lon: d.c[i][1]}, STAYWAY);
+        if (g < bd) {
+          bd = g;
+          best = run;
+        }
+      }
+      d.day1Km = best;
+    }
     const anyVia = x => (x.stopRes || []).some(o => o.via);
     if (d.stops.length) {
       d = await applyStops(d);
@@ -709,6 +741,7 @@ function optSig() {
   const TO = val('trip') === 'to';
   return JSON.stringify([
     STAYON(),
+    STAYWAYON() && STAYWAY ? 'way:' + STAYWAY.lat.toFixed(5) + ',' + STAYWAY.lon.toFixed(5) : '',
     TO && DEST ? DEST.lat.toFixed(5) + ',' + DEST.lon.toFixed(5) + val('tostyle') + val('toback') : '',
     val('act'),
     val('trip'),
@@ -1062,7 +1095,9 @@ function resetControls(clearMiles) {
   try {
     setDest(null);
   } catch (e) {}
+  $('#stayMi').dataset.own = '';
   try {
+    STAYWAY = null;
     STAY.found = [];
     STAY.near = [];
     STAY.key = '';
@@ -1442,7 +1477,7 @@ function moreUi() {
   sum.textContent = [
     ACT_NAME[val('act')],
     trip[val('trip')],
-    STAYON() ? 'Overnight' : '',
+    STAYON() ? (STAYWAYON() ? 'Overnight on the way' : 'Overnight') : '',
     d[val('diff')] || '',
     $('#country').checked ? 'Countryside' : '',
     ...wantedStops().map(w => (w.kind === 'pub' ? 'Pub ' : 'Café ') + (w.where === 'end' ? 'at the end' : 'halfway')),

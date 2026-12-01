@@ -64,10 +64,13 @@ function tripPoints() {
         : d.place
           ? d.place.name + (d.place.type === 'station' ? ' station' : '')
           : 'Finish';
+  // a stop on the way: the night is there, and Day 2 carries on to the destination
+  if (d.stayWay && d.stayAt)
+    pts.push({k: 'night', name: d.stayAt.name, km: d.day1Km != null ? d.day1Km : at(d.stayAt), sub: 'Overnight'});
   pts.push(
-    d.stay && tripOneWay(d)
+    d.stay && !d.stayWay && tripOneWay(d)
       ? {k: 'night', name: fin, km: tot, sub: 'Overnight, then home by train, bus or taxi'}
-      : {k: 'end', name: fin, km: tot}
+      : {k: 'end', name: fin, km: tot, sub: d.stayWay ? 'Your destination, then home by train, bus or taxi' : undefined}
   );
   return pts.sort((a, b) => a.km - b.km || (a.k === 'end') - (b.k === 'end'));
 }

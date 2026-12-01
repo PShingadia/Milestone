@@ -194,66 +194,98 @@ function stayClearPins() {
 const stayMi = km => (km / KM).toFixed(1);
 
 /* ---- before planning: places about a day's distance from the start, in any direction ---- */
+/* The overnight stop on the way, for To a place, one way, Stay the night, On the way. Day 1 ends here and Day 2
+   carries on to the destination. Chosen with the finder below; cleared when the destination or options reset. */
+let STAYWAY = null;
+/* Shows "Where do you stay?" only for To a place, one way, overnight, and the Day 1 finder only for "On the way". */
 function stayFindUi() {
-  const on = val('trip') === 'to' && val('stay') === 'yes';
-  $('#stayFind').hidden = !on;
+  const where = val('trip') === 'to' && val('stay') === 'yes' && val('toback') === 'one',
+    way = where && val('stayWhere') === 'way';
+  $('#stayWhereBlk').hidden = !where;
+  $('#stayThereTxt').textContent = 'At ' + (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination');
+  $('#stayFind').hidden = !way;
   const mi = $('#stayMi');
-  if (!mi.value) mi.value = STAYDAY[val('act')] || 12;
-  if (!on) stayClearPins();
+  // a sensible Day 1: about half way there by route, or a typical day for the activity; kept up to date
+  // (destination, activity) until you type your own number
+  if (mi.dataset.own !== '1') {
+    const half = start && typeof DEST !== 'undefined' && DEST ? Math.round((hav(start, DEST) * 1.25) / KM / 2) : 0;
+    mi.value = half >= 2 ? half : STAYDAY[val('act')] || 12;
+  }
+  if (way && STAYWAY && !$('#stayFound').innerHTML) stayChosenUi();
+  if (!way) stayClearPins();
 }
-/* Not sure where to stay? Searches a ring about a day's distance from the start. */
+function stayChosenUi() {
+  $('#stayFound').innerHTML = STAYWAY
+    ? `<p class="note" style="margin-top:10px">🛏 <b>${esc(STAYWAY.name)}</b> is your stop for the night. Tap <b>Plan my route</b>: Day 1 ends there and Day 2 carries on to ${esc(DEST ? DEST.name : 'your destination')}.</p>`
+    : '';
+}
+/* Places to stay about Day 1's distance along the way to the destination. */
 async function stayFind() {
   const box = $('#stayFound'),
     gen = ++STAY.gen;
-  if (!start) {
-    box.innerHTML = '<p class="note">Choose your start first, then I can look for places about a day away.</p>';
+  if (!start || typeof DEST === 'undefined' || !DEST) {
+    box.innerHTML = `<p class="note">Choose your start and where you’re heading first, then I can look for places on the way.</p>`;
     return;
   }
   const mi = clamp(+$('#stayMi').value || 12, 2, 120),
-    route = mi * KM,
-    crow = route / 1.3,
-    n = clamp(Math.round((2 * Math.PI * crow) / 6), 8, 20),
-    r = Math.min(6000, ((Math.PI * crow) / n) * 1000 * 1.15);
+    crowAll = hav(start, DEST),
+    f = Math.min(0.92, (mi * KM) / 1.25 / Math.max(0.1, crowAll)), // routes run about a quarter longer than a straight line
+    T = {lat: start.lat + (DEST.lat - start.lat) * f, lon: start.lon + (DEST.lon - start.lon) * f};
   box.innerHTML =
     '<div class="status"><span class="spin"></span><span>Looking for places to stay about ' +
     mi +
-    ' miles away…</span></div>';
-  const pts = [];
-  for (let k = 0; k < n; k++) pts.push(dest(start, (k * 360) / n, crow));
+    ' miles along the way…</span></div>';
   let list;
   try {
-    list = await staySearch(pts, r, start);
+    list = await staySearch([T], 5000, T);
+    if (!list.length) list = await staySearch([T], 10000, T);
   } catch (e) {
     if (gen !== STAY.gen) return;
     box.innerHTML = '<p class="note">The map data service is busy. Try again in a moment.</p>';
     return;
   }
   if (gen !== STAY.gen) return;
-  /* keep what's roughly a day away, best kinds first, then closest to the distance you asked for */
-  list = list
-    .filter(p => p.d >= crow * 0.6 && p.d <= crow * 1.3)
-    .sort((a, b) => (a.rank > 2) - (b.rank > 2) || Math.abs(a.d - crow) - Math.abs(b.d - crow))
-    .slice(0, 15);
+  /* best kinds first, then closest to where Day 1 would end */
+  list = list.sort((a, b) => (a.rank > 2) - (b.rank > 2) || a.d - b.d).slice(0, 12);
   if (val('act') !== 'hike')
     list = list.filter(p => p.kind !== 'camp_site').concat(list.filter(p => p.kind === 'camp_site'));
   STAY.found = list;
   if (!list.length) {
-    box.innerHTML = `<p class="note">No places to stay on the map about ${mi} miles away. Try a different distance, or type a town in “Where to?” and I’ll look there.</p>`;
+    box.innerHTML = `<p class="note">No places to stay on the map about ${mi} miles along the way. Try a different Day 1 distance.</p>`;
     stayClearPins();
     return;
   }
   box.innerHTML =
-    `<p class="note" style="margin:10px 0 0">${list.length} places about ${mi} miles away by ${val('act') === 'hike' ? 'path' : 'road'}. Pick one and it becomes your destination.</p>` +
-    list.map((p, i) => stayRow(p, i, {pick: 'found', dist: `about ${Math.round((p.d * 1.3) / KM)} mi away`})).join('');
+    `<p class="note" style="margin:10px 0 0">${list.length} places about ${mi} miles along the way to ${esc(DEST.name)}. Pick one for the night.</p>` +
+    list
+      .map((p, i) =>
+        stayRow(p, i, {
+          pick: 'found',
+          btn: 'Stop here',
+          dist: `about ${Math.round((hav(start, p) * 1.25) / KM)} mi in · ${Math.round((hav(p, DEST) * 1.25) / KM)} mi to go`
+        })
+      )
+      .join('');
   stayPins(list, 'found');
   try {
-    map.fitBounds(L.latLngBounds(list.map(p => [p.lat, p.lon]).concat([[start.lat, start.lon]])), {padding: [50, 50]});
+    map.fitBounds(
+      L.latLngBounds(
+        list
+          .map(p => [p.lat, p.lon])
+          .concat([
+            [start.lat, start.lon],
+            [DEST.lat, DEST.lon]
+          ])
+      ),
+      {padding: [50, 50]}
+    );
   } catch (e) {}
 }
 
 /* ---- after planning: your stay, or places near where you're going ---- */
 /* where Day 1 ends: the destination, the turnaround, or the finish */
 function stayAnchor(d) {
+  if (d.stayWay && d.stayAt) return {lat: d.stayAt.lat, lon: d.stayAt.lon, name: d.stayAt.name, stay: d.stayAt};
   const c = d.c,
     tail = {lat: c[c.length - 1][0], lon: c[c.length - 1][1]};
   const at = d.stayAt || (d.trip === 'to' && d.dest && d.dest.stay) || null;
@@ -345,6 +377,31 @@ document.addEventListener('click', e => {
       map.closePopup();
     } catch (_) {}
     stayClearPins();
+    /* stopping on the way (To a place, one way): it becomes the overnight stop, the destination stays */
+    if (b.dataset.stay === 'found' || (b.dataset.stay === 'near' && last && last.data && last.data.stayWay)) {
+      STAYWAY = {
+        name: p.name,
+        lat: p.lat,
+        lon: p.lon,
+        kind: p.kind,
+        label: p.label,
+        phone: p.phone,
+        web: p.web,
+        addr: p.addr,
+        town: p.town,
+        food: p.food
+      };
+      save();
+      summary();
+      if (b.dataset.stay === 'near') {
+        statusMsg('Planning your route via ' + p.name + '…', 'busy');
+        stayReplan();
+      } else {
+        stayChosenUi();
+        statusMsg(p.name + ' is your stop for the night. Tap Plan my route.');
+      }
+      return;
+    }
     /* half way & back / full distance: re-plan so Day 1 ends at its door; to a place: it becomes the destination */
     if (b.dataset.stay === 'near' && val('trip') !== 'to') {
       statusMsg('Planning your route to ' + p.name + '…', 'busy');
@@ -369,7 +426,7 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => {
-  if (/^(toback|trip|act|stay)$/.test(e.target.name)) stayFindUi();
+  if (/^(toback|trip|act|stay|stayWhere)$/.test(e.target.name)) stayFindUi();
 });
 setTimeout(stayFindUi, 0);
 
@@ -382,6 +439,7 @@ function stayDay2(d) {
 }
 /* How much of the whole route is Day 1 (0–1). */
 function stayDay1Frac(d) {
+  if (d && d.stay && d.stayWay && d.day1Km && d.km) return d.day1Km / d.km;
   return !d || !d.stay
     ? 1
     : d.trip === 'half'
@@ -424,3 +482,4 @@ async function stayReplan(opt) {
     statusMsg('The new route is ready, but your stops couldn’t be put back. Add them again under Stops.', 'err');
   }
 }
+$('#stayMi').addEventListener('input', e => (e.target.dataset.own = e.target.value ? '1' : ''));

@@ -160,8 +160,15 @@
         <label class="opt row"><input type="radio" name="stay" value="yes"><span><svg class="ic"><use href="#i-bed"/></svg>Stay the night</span></label>
       </div>
       <p class="hint" id="stayHint"></p>
+      <div id="stayWhereBlk" hidden>
+        <p class="lbl" style="margin-top:14px">Where do you stay?</p>
+        <div class="opts two">
+          <label class="opt row"><input type="radio" name="stayWhere" value="there" checked><span><svg class="ic"><use href="#i-flag"/></svg><span id="stayThereTxt">At your destination</span></span></label>
+          <label class="opt row"><input type="radio" name="stayWhere" value="way"><span><svg class="ic"><use href="#i-route"/></svg>On the way</span></label>
+        </div>
+      </div>
       <div id="stayFind" hidden>
-        <p class="lbl" style="margin-top:14px">Not sure where to stay?</p>
+        <p class="lbl" style="margin-top:14px">Where to stop for the night</p>
         <div class="stayday"><span>Day 1 about</span><input type="number" id="stayMi" min="2" max="120" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
         <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
         <div id="stayFound"></div>
