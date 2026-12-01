@@ -128,9 +128,9 @@ function syncUI() {
     val('stay') !== 'yes'
       ? ''
       : t === 'half'
-        ? 'Stay near the turnaround, then come back the next day.'
+        ? 'Stay near the turnaround, then come back the next day. After planning, pick where to stay in Your night away.'
         : t === 'full'
-          ? 'Stay where you finish, then home by train, bus or taxi the next day.'
+          ? 'Stay where you finish, then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.'
           : val('toback') === 'back'
             ? 'Stay there, then come back a different way the next day.'
             : 'Stay there, then home by train, bus or taxi the next day.';
@@ -431,6 +431,7 @@ async function plan(opt) {
       start: {...start},
       label: $('#startIn').value,
       stay: STAYON(),
+      sig: optSig(), // the options this route was planned with
       stayAt: trip === 'to' ? (DEST && DEST.stay) || null : (opt && opt.stayPick) || null,
       note,
       t: Date.now(),
@@ -668,7 +669,7 @@ function render(d, fresh, keep) {
   try {
     renderStay(d);
   } catch (e) {}
-  PSIG = optSig();
+  PSIG = d.sig || optSig(); // only a real plan changes this; redraws (stops added etc.) keep the planned options
   btnUi();
 }
 /* everything that belongs to the previous route is cleared when a new one is shown */
@@ -1088,14 +1089,17 @@ function startUi() {
   blk.classList.toggle('need', !start);
   $('#startHint').hidden = !!start;
 }
-/* Reset all options: every setting back to its default and no distance, like a new start but keeping the start. */
+/* Reset all options (in the trip summary): every setting back to its default, no distance and the route cleared;
+   the start is kept. */
 function resetOpts() {
   cancelPlan('Options reset, and the plan that was running has been stopped.');
   resetControls(true);
   moreOpen(false);
+  clearRoute();
   syncUI();
   save();
-  statusMsg('Options reset to the defaults. Your start is kept: choose how far, then plan.');
+  $('#planCard').scrollIntoView({block: 'start', behavior: 'smooth'});
+  statusMsg('Options back to the defaults and the route cleared. Your start is kept: choose how far, then plan.');
 }
 const SKEY = 'milestone-saved';
 const getSaved = () => {
@@ -1392,7 +1396,6 @@ $('#startIn').addEventListener('input', () => btnUi());
 $('#gpxBtn').addEventListener('click', gpx);
 $('#saveBtn').addEventListener('click', toggleSave);
 $('#clrBtn').addEventListener('click', clearAll);
-$('#resetBtn').addEventListener('click', resetOpts);
 $('#shareBtn').addEventListener('click', shareGpx);
 $('#followBtn').addEventListener('click', follow);
 {

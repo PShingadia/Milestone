@@ -285,13 +285,15 @@ async function renderStay(d) {
       if (gen !== STAY.gen) return;
       box.innerHTML =
         head +
-        '<p class="note">Places to stay didn’t load: the map data services are busy. <button type="button" class="pill" id="stayRetry">Try again</button></p><p class="note"><a href="https://www.google.com/maps/search/hotels+B%26B/@' +
+        '<p class="note">Places to stay didn’t load: the map data services are busy.</p><div class="pills"><button type="button" class="pill hot" id="stayRetry">Try again</button><a class="pill" href="https://www.google.com/maps/search/hotels+B%26B/@' +
         dst.lat +
         ',' +
         dst.lon +
-        ',14z" target="_blank" rel="noopener">Search Google Maps near ' +
+        ',14z" target="_blank" rel="noopener">' +
+        ic('search') +
+        'Search Google Maps near ' +
         esc(dst.name) +
-        '</a></p>';
+        '</a></div>';
       return;
     }
   }

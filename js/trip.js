@@ -146,7 +146,7 @@ function renderTrip() {
     lateBox +
     bar +
     `<div class="tlist">${rows}</div>` +
-    `<div class="pills" style="margin-top:10px">${btn}<button type="button" class="pill" id="bedNear">${ic('bed')}Find a bed near me</button></div>`;
+    `<div class="pills" style="margin-top:10px">${btn}<button type="button" class="pill" id="bedNear">${ic('bed')}Find a bed near me</button><button type="button" class="pill" id="resetBtn">${ic('reset')}Reset all options</button></div>`;
   sec.hidden = false;
   if (TRIP.live && document.body.classList.contains('mapmode') && GOSTATE === 'going') {
     const b = $('#mapBack'),
@@ -256,7 +256,7 @@ async function bedNear() {
               .join('')}</details>`
           : '')
       : '<p class="note">No places to stay on the map within about 5 miles of you. Try a Google search for rooms nearby.</p>') +
-    `<p class="note"><a href="https://www.google.com/maps/search/hotels+B%26B/@${me.lat},${me.lon},13z" target="_blank" rel="noopener">Search Google Maps nearby</a></p>`;
+    `<div class="pills" style="margin-top:12px"><a class="pill" href="https://www.google.com/maps/search/hotels+B%26B/@${me.lat},${me.lon},13z" target="_blank" rel="noopener">${ic('search')}Search Google Maps nearby</a></div>`;
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#bedNear,#bedNear2')) bedNear();
@@ -268,6 +268,9 @@ document.addEventListener('click', e => {
     try {
       syncUI();
     } catch (_) {}
-    render({...last.data, stay: true, stayAt: null}, true);
+    render({...last.data, stay: true, stayAt: null, sig: optSig()}, true);
   }
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('#resetBtn')) resetOpts();
 });
