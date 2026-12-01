@@ -3,7 +3,7 @@
    Summaries are read from what each section has drawn, so the renderers don't need to know about folding.
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
-const FOLD={state:{},open:{check:false,poi:false,home:false,saved:false,ai:false}};
+const FOLD={state:{},open:{check:false,poi:false,home:false,saved:false,ai:false,wx:false}};
 try{Object.assign(FOLD.open,JSON.parse(localStorage.getItem('milestone-fold')||'{}'))}catch(e){}
 FOLD.open.ai=false; // Ask Claude always starts folded: it opens when you tap it
 const foldTxt=q=>{const e=typeof q==='string'?$(q):q;return e?e.textContent.trim():''};
@@ -16,6 +16,9 @@ const FOLDSUM={
   return'Add a pub or café on the way'},
  home(){const from=$('#homeCard .leg b'),fare=$('#homeCard .fare');
   return[from?'Train from '+foldTxt(from):'',fare?'taxi '+foldTxt(fare):''].filter(Boolean).map((s,i)=>i?s:s[0].toUpperCase()+s.slice(1)).filter(Boolean).join(' · ')||'Trains and taxis from where you finish'},
+ wx(){const b=$('#wxCard .wxnow b');if(!b)return'Next 12 hours, the next 4 days and the driest time to go';
+  const cond=(b.nextSibling&&b.nextSibling.textContent||'').trim(),dry=$('#wxCard .wxtip b');
+  return foldTxt(b)+(cond?' '+cond:'')+(dry?' · driest '+foldTxt(dry):'')},
  ai(){return'Tap to plan or change a route just by asking'},
  saved(){const n=document.querySelectorAll('#savedList > *').length;return n?`${n} route${n===1?'':'s'} kept to do again`:'Routes you’ve kept to do again'}};
 function foldSet(k,open,save){const c=FOLD.state[k];if(!c)return;FOLD.open[k]=open;
@@ -23,7 +26,7 @@ function foldSet(k,open,save){const c=FOLD.state[k];if(!c)return;FOLD.open[k]=op
  if(save)try{localStorage.setItem('milestone-fold',JSON.stringify(FOLD.open))}catch(e){}}
 function foldOpen(k){foldSet(k,true,false)}
 function foldSum(k){const c=FOLD.state[k];if(!c)return;const s=FOLDSUM[k]();if(c.sum.textContent!==s)c.sum.textContent=s}
-[['check','#checkSec'],['poi','#poiSec'],['home','#homeSec'],['saved','#savedSec'],['ai','#aiSec']].forEach(([k,sel])=>{
+[['wx','#wxSec'],['check','#checkSec'],['poi','#poiSec'],['home','#homeSec'],['saved','#savedSec'],['ai','#aiSec']].forEach(([k,sel])=>{
  const card=$(sel+' .card'),head=card&&card.querySelector('.sechead');if(!head)return;
  const body=document.createElement('div');body.className='foldbody';
  while(head.nextSibling)body.appendChild(head.nextSibling);card.appendChild(body);
