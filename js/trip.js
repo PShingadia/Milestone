@@ -1,5 +1,5 @@
-/* Milestone · trip.js: Trip summary: where you start, each stop, the turnaround and the finish, with the
-   distance to each. While Follow me is on it updates from your location: miles done, miles to go, next stop.
+/* Milestone · trip.js: Your progress, shown while tracking: where you start, each stop, the night and the finish,
+   with miles done, miles to go and the next stop, updated from your location. Also Find a bed near me.
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
 const TRIP = {key: '', cum: null, i: 0, off: 0, live: false};
@@ -36,23 +36,14 @@ function tripPoints() {
         planned: 1
       });
   });
-  if (d.trip === 'half')
-    pts.push(
-      d.stay
-        ? {
-            k: 'night',
-            name: d.stayAt ? d.stayAt.name : 'Turnaround',
-            km: cum[d.c.length - 1],
-            sub: d.stayAt ? 'Overnight' : 'Overnight · pick where to stay below'
-          }
-        : {k: 'turn', name: 'Turn round', km: cum[d.c.length - 1]}
-    );
-  if (d.trip === 'to' && d.back && d.dest)
-    pts.push(
-      d.stay
-        ? {k: 'night', name: d.dest.name, km: at(d.dest), sub: 'Overnight'}
-        : {k: 'turn', name: d.dest.name, km: at(d.dest), sub: 'Your destination'}
-    );
+  // the turnaround or destination of a there-and-back trip (unless it's where you spend the night, added below)
+  const two = Itinerary.day1Share(d) < 1,
+    night = Itinerary.nightOf(d);
+  if (d.trip === 'half' && !two) pts.push({k: 'turn', name: 'Turn round', km: tot / 2});
+  if (d.trip === 'to' && d.back && d.dest && !two)
+    pts.push({k: 'turn', name: d.dest.name, km: at(d.dest), sub: 'Your destination'});
+  // the night between the days, from Your trip, so the two always agree
+  if (two && night) pts.push({k: 'night', name: night.name, km: tot * Itinerary.day1Share(d), sub: 'Overnight'});
   const fin = loop
     ? 'Back at the start'
     : d.trip === 'to'
@@ -64,18 +55,7 @@ function tripPoints() {
         : d.place
           ? d.place.name + (d.place.type === 'station' ? ' station' : '')
           : 'Finish';
-  // a stop on the way: the night is there, and Day 2 carries on to the destination
-  if (d.stayWay)
-    pts.push(
-      d.stayAt
-        ? {k: 'night', name: d.stayAt.name, km: d.day1Km != null ? d.day1Km : at(d.stayAt), sub: 'Overnight'}
-        : {k: 'night', name: 'End of Day 1', km: d.day1Km || 0, sub: 'Overnight · pick where to stay in Your night away'}
-    );
-  pts.push(
-    d.stay && !d.stayWay && tripOneWay(d)
-      ? {k: 'night', name: fin, km: tot, sub: 'Overnight, then home by train, bus or taxi'}
-      : {k: 'end', name: fin, km: tot, sub: d.stayWay ? 'Your destination, then home by train, bus or taxi' : undefined}
-  );
+  pts.push({k: 'end', name: fin, km: tot});
   return pts.sort((a, b) => a.km - b.km || (a.k === 'end') - (b.k === 'end'));
 }
 /* Draws the trip summary, with live progress while Follow me is on. */
@@ -136,45 +116,12 @@ function renderTrip() {
     followId == null
       ? `<button type="button" class="pill hot" id="tripTrack">${ic('nav')}${TRIP.live ? 'Carry on tracking' : 'Track my progress'}</button>`
       : '';
-  /* a long day that would end late: offer to make it an overnight trip */
-  const d0 = last.data,
-    fin = new Date(Math.max(Date.now(), +d0.leave || 0) + (last.hours || 0) * 3600e3),
-    late =
-      !d0.stay &&
-      d0.trip !== 'round' &&
-      !TRIP.live &&
-      (fin.getHours() >= 21 ||
-        fin.getHours() < 5 ||
-        fin.toDateString() !== new Date(Math.max(Date.now(), +d0.leave || 0)).toDateString());
-  /* a Day 1 too long for one day (on its own, or as Day 1 of an overnight trip): say so, and for a one-way trip
-     to a place offer to stop for the night on the way */
-  const LONG = {hike: 10, road: 10, trail: 9},
-    h1 = d0.stay ? stayHours(d0, last.hours || 0).h1 : last.hours || 0,
-    tooLong = !TRIP.live && d0.trip !== 'round' && h1 > (LONG[d0.act] || 9),
-    wayOK = d0.trip === 'to' && !d0.back && !d0.stayWay;
-  const longBox = tooLong
-    ? `<div class="tlate"><b>${d0.stay ? 'Day 1 is' : 'That’s'} about ${fmtTime(h1)} of ${d0.act === 'hike' ? 'walking' : 'riding'}.</b> ${
-        wayOK
-          ? `That’s too long for one day. Stop for the night on the way and carry on the next day?<div class="pills" style="margin-top:8px"><button type="button" class="pill hot" id="tripWay">${ic('bed')}Stop on the way</button></div>`
-          : 'That’s too long for one day: ' +
-            (d0.stayWay
-              ? 'set a shorter Day 1 distance under More options.'
-              : d0.trip === 'to'
-                ? 'choose somewhere nearer' + (d0.stay ? '.' : ', or Stay the night under More options.')
-                : 'try a shorter distance' + (d0.stay ? '.' : ', or Stay the night under More options.'))
-      }</div>`
-    : '';
-  const lateBox = tooLong
-    ? longBox
-    : late
-      ? `<div class="tlate"><b>You’d finish about ${fin.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}${fin.toDateString() !== new Date().toDateString() ? ' ' + fin.toLocaleDateString('en-GB', {weekday: 'short'}) : ''}.</b> That’s a long day. Make it two days and stay the night ${d0.trip === 'half' ? 'near the turnaround' : d0.trip === 'full' ? 'where you finish' : 'there'}?<div class="pills" style="margin-top:8px"><button type="button" class="pill hot" id="tripStay">${ic('bed')}Make it overnight</button></div></div>`
-      : '';
   $('#tripCard').innerHTML =
-    lateBox +
     bar +
     `<div class="tlist">${rows}</div>` +
-    `<div class="pills" style="margin-top:10px">${btn}<button type="button" class="pill" id="bedNear">${ic('bed')}Find a bed near me</button><button type="button" class="pill" id="resetBtn">${ic('reset')}Reset all options</button></div>`;
-  sec.hidden = false;
+    `<div class="pills" style="margin-top:10px">${btn}<button type="button" class="pill" id="bedNear">${ic('bed')}Find a bed near me</button></div>`;
+  // shown only while tracking: before you set off, Your trip (src/itinerary.ts) lists the days and stops
+  sec.hidden = !TRIP.live;
   if (TRIP.live && document.body.classList.contains('mapmode') && GOSTATE === 'going') {
     const b = $('#mapBack'),
       nx = pts[nextIx];
@@ -287,30 +234,4 @@ async function bedNear() {
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#bedNear,#bedNear2')) bedNear();
-});
-/* keep the route you were shown; just make it two days */
-document.addEventListener('click', e => {
-  if (e.target.closest('#tripStay') && last && last.data) {
-    setRadio('stay', 'yes');
-    try {
-      syncUI();
-    } catch (_) {}
-    render({...last.data, stay: true, stayAt: null, sig: optSig()}, true);
-  }
-});
-document.addEventListener('click', e => {
-  if (e.target.closest('#resetBtn')) resetOpts();
-});
-/* Stop on the way: switch to a night on the way and take you to the Day 1 distance */
-document.addEventListener('click', e => {
-  if (!e.target.closest('#tripWay')) return;
-  setRadio('stay', 'yes');
-  setRadio('stayWhere', 'way');
-  try {
-    syncUI();
-  } catch (_) {}
-  $('#planCard').classList.remove('collapsed');
-  moreOpen(true);
-  setTimeout(() => $('#stayFind').scrollIntoView({block: 'center', behavior: 'smooth'}), 50);
-  statusMsg('Set how far to go on Day 1, then tap Re-plan. You pick where to stay after that.');
 });

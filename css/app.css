@@ -2225,7 +2225,8 @@ body.sheet-mode .leaflet-bottom {
   box-shadow: inset 0 0 0 1.5px var(--route);
 }
 body.v-act #planSec,
-body.v-act #staySec,
+body.v-act #itinSec,
+body.v-act #npStep2,
 body.v-act #wxSec,
 body.v-act #checkSec,
 body.v-act #tripSec,
@@ -3701,7 +3702,7 @@ body.mapmode .mapback:not([hidden]) {
   font-size: 13px;
 }
 
-/* ---- the new planner (src/setup.ts), behind "Try the new planner" ---- */
+/* ---- Plan your trip's step labels and setting-off date (src/setup.ts) ---- */
 .npstep {
   margin: 0 0 4px;
   font-size: 12px;
@@ -3713,28 +3714,21 @@ body.mapmode .mapback:not([hidden]) {
 .npstep[hidden] {
   display: none;
 }
-.np #leaveRow {
+#leaveRow {
   flex-wrap: wrap;
 }
-.np #leaveRow label {
+#leaveRow label {
   flex: 1 0 100%;
 }
-.np #leaveDay {
+#leaveDay {
   flex: 1;
 }
-/* the switch sits under Plan your trip, outside the card */
-.npswitch {
-  margin: 12px 4px 0;
-  padding: 12px 16px;
-  border: 1px dashed var(--line);
-  border-radius: 16px;
-}
-.np #finishBlk {
+#finishBlk {
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
-/* the new planner's itinerary (src/itinerary.ts): one block per day, night and the journey home */
+/* Your trip (src/itinerary.ts): one block per day, night and the journey home */
 .np2 {
   margin: 4px 6px 8px;
 }

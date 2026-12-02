@@ -102,14 +102,18 @@ function aiState() {
     destination: val('trip') === 'to' && DEST ? DEST.name : null,
     back: val('trip') === 'to' ? val('toback') === 'back' : null,
     style: val('trip') === 'to' ? val('tostyle') : null,
-    stay: STAYON(),
-    // only meaningful for an overnight trip
-    ...(STAYON() && {
-      stay_where: val('trip') === 'to' && val('toback') === 'one' ? val('stayWhere') : null,
-      day1_miles: STAYWAYON() ? +$('#stayMi').value || null : null,
-      stop_for_night: STAYWAYON() && STAYWAY ? STAYWAY.name : null,
-      leave2: $('#leave2In').value || '09:00'
-    })
+    // two days, and the nights (until Ask Claude learns the new choices, in the coach function's older terms)
+    ...(() => {
+      const p = Planner.prefs(),
+        oneWay = p.trip === 'to' && !p.back;
+      return {
+        stay: TripModel.nights(p) > 0,
+        stay_where: oneWay && p.days === 2 ? 'way' : oneWay && p.finishStay ? 'there' : null,
+        day1_miles: p.days === 2 && p.day1 !== 'auto' ? +(p.day1 / TripModel.M_PER_MILE).toFixed(1) : null,
+        stop_for_night: STAYWAYON() && STAYWAY ? STAYWAY.name : null,
+        leave2: p.nextLeave
+      };
+    })()
   };
   const L =
     last && last.data
@@ -176,11 +180,8 @@ async function aiApply(p) {
     $('#wantCafe').checked = false;
     $('#wantPub').checked = false;
     $('#leaveIn').value = '';
-    // a new trip is a day trip unless Claude says otherwise
-    setRadio('stay', 'no');
-    setRadio('stayWhere', 'there');
-    $('#leave2In').value = '09:00';
-    $('#stayMi').dataset.own = '';
+    // a new trip is a single day, home the same day, unless Claude says otherwise
+    Planner.setChoices({days: 1, finishStay: false, day1Mi: null, nextLeave: '09:00'});
     STAYWAY = null;
     AIVIA = [];
     aiViaChanged();
@@ -212,17 +213,18 @@ async function aiApply(p) {
   }
   if (p.style) setRadio('tostyle', p.style);
   if (typeof p.back === 'boolean') setRadio('toback', p.back ? 'back' : 'one');
-  if (typeof p.stay === 'boolean') setRadio('stay', p.stay ? 'yes' : 'no');
-  if (p.stay_where) {
-    setRadio('stay', 'yes');
-    setRadio('stayWhere', p.stay_where);
+  // the coach function's overnight terms, as the new choices (the same meaning as converting an older saved trip)
+  if (typeof p.stay === 'boolean' || p.stay_where) {
+    const c = TripModel.fromLegacy({
+      trip: val('trip'),
+      toback: val('toback'),
+      stay: p.stay !== false || !!p.stay_where,
+      stayWhere: p.stay_where || (val('trip') === 'to' && val('toback') === 'one' ? 'there' : '')
+    });
+    Planner.setChoices({days: c.days, finishStay: c.finishStay});
   }
-  if (p.day1_miles) {
-    $('#stayMi').value = p.day1_miles;
-    $('#stayMi').dataset.own = '1';
-    STAYWAY = null; // a different Day 1 distance means a different place to stop
-  }
-  if (p.leave2) $('#leave2In').value = p.leave2;
+  if (p.day1_miles) Planner.setChoices({days: 2, day1Mi: p.day1_miles});
+  if (p.leave2) Planner.setChoices({nextLeave: p.leave2});
   if (p.destination && p.destination.query) {
     statusMsg('Finding ' + p.destination.query.split(',')[0] + '…', 'busy');
     try {
@@ -369,7 +371,7 @@ function aiNightSay(d) {
   return (
     (n.place_to_stay
       ? ` Night at ${n.place_to_stay}.`
-      : ` Pick where to stay at ${n.night_at || 'the end of Day 1'} in Your night away.`) +
+      : ` Pick where to stay at ${n.night_at || 'the end of Day 1'} in Your trip.`) +
     (n.day2.miles > 0.1 ? ` Day 1 is ${n.day1.miles} miles, Day 2 is ${n.day2.miles} miles.` : '')
   );
 }

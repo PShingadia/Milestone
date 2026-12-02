@@ -1,5 +1,4 @@
-/* The new planner's itinerary (Plan rebuild, phase 4): one dated card for the whole trip, replacing Your night away
-   and Trip summary when "Try the new planner" is on.
+/* Your trip (step 2 of 3): one dated card for the whole trip.
 
      Day 1      date, from → to, miles, climbing, moving time, sets off / arrives, weather, warnings
      Night 1    between the days: your place to stay, or places to choose from near where Day 1 ends
@@ -16,7 +15,7 @@
    A place at the finish doesn't change the route: you walk or ride to the finish, then to your bed. */
 
 import {buildTrip, hm, indexAt, miles, profileOf, splitMiles, staysAtFinish, type Profile, type Trip, type TripPrefs} from './trip';
-import {isOn, prefs as screenPrefs} from './setup';
+import {fromRoute, prefs as screenPrefs} from './setup';
 
 /* ---------------------------------------------------------------- the existing app (js/) */
 
@@ -50,18 +49,17 @@ interface RouteData {
   leave2?: string;
   vias?: Place[];
   np?: TripPrefs | null;
-  /* new planner: the place to stay between the days on a Round or Full distance trip (routed through) */
+  /* the place to stay between the days on a Round or Full distance trip (routed through) */
   night?: Place | null;
   /* the route before that place was added, so choosing another starts from the original */
   preNight?: RouteData;
-  /* new planner: the place to stay at the finish (not routed) */
+  /* the place to stay at the finish (not routed) */
   finStay?: Place | null;
   t?: number;
   [k: string]: unknown;
 }
 declare let last: {data: RouteData; km: number; hours?: number; coords: Array<[number, number, number | null]>} | null;
 declare let followId: number | null;
-declare const TRIP: {live: boolean};
 declare function staySearch(pts: Place[], r: number, ref: Place): Promise<Place[]>;
 declare function stayRow(p: Place, i: number, opt?: {pick?: string; btn?: string; dist?: string}): string;
 declare function stayReplan(opt?: {stayPick?: Place}): Promise<void>;
@@ -79,7 +77,6 @@ declare function follow(): void;
 declare function setGo(s: string): void;
 declare function resetOpts(): void;
 declare function bedNear(): void;
-declare function plan(opt?: unknown): Promise<void>;
 declare function hav(a: {lat: number; lon: number}, b: {lat: number; lon: number}): number;
 
 const q = (sel: string) => document.querySelector(sel) as HTMLElement | null;
@@ -134,7 +131,7 @@ function fixedSplit(d: RouteData, pr: Profile, coords: RouteData['c']): number |
 }
 
 export function view(d: RouteData): View {
-  const p: TripPrefs = {...(d.np || screenPrefs()), leave: d.leave ?? null, act: d.act, trip: d.trip, back: !!d.back},
+  const p: TripPrefs = {...(d.np || fromRoute(d)), leave: d.leave ?? null, act: d.act, trip: d.trip, back: !!d.back},
     w = walked(d),
     pr = profileOf(w.coords, w.totalM),
     trip = buildTrip(p, pr, {now: Date.now(), ascentM: w.ascM, splitM: p.days === 2 ? fixedSplit(d, pr, w.coords) : undefined}),
@@ -158,6 +155,32 @@ export function view(d: RouteData): View {
       : {...at, name: d.trip === 'half' ? 'the turnaround' : 'the end of Day 1', along: `about ${miles(trip.days[0].toM)} mi along`};
   }
   return {d, p, pr, trip, nightAt, finishAt: {lat: end[0], lon: end[1], name: finishName}, startName};
+}
+
+/* the views of routes already worked out (a route's points don't change once planned) */
+const VIEWS = new WeakMap<RouteData, View>();
+const viewOf = (d: RouteData): View => {
+  let v = VIEWS.get(d);
+  if (!v || v.p.days !== (d.np?.days ?? v.p.days)) VIEWS.set(d, (v = view(d)));
+  return v;
+};
+
+/* How much of the route is Day 1 (0–1; 1 for a single day): for the timing in stay.js. */
+export const day1Share = (d: RouteData): number => {
+  const t = viewOf(d).trip;
+  return t.days.length === 2 ? t.days[0].toM / t.totalM : 1;
+};
+/* Where the first night is spent, for the next day's weather: the place to stay between the days (or where Day 1
+   ends), else at the finish; null with no night away. */
+export function nightOf(d: RouteData): {lat: number; lon: number; name: string} | null {
+  const v = viewOf(d);
+  if (v.trip.days.length === 2) {
+    const s = nightStay(v);
+    return s ? {lat: s.lat, lon: s.lon, name: s.name} : v.nightAt;
+  }
+  if (!v.trip.nights.length) return null;
+  const f = d.finStay;
+  return f ? {lat: f.lat, lon: f.lon, name: f.name} : v.finishAt;
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -213,7 +236,7 @@ function tooLongHtml(v: View, i: number): string {
   if (!day.tooLong) return '';
   const fix =
     v.trip.advice === 'try-two-days'
-      ? `<button type="button" class="pill" data-np-two>${ic('bed')}Make it two days</button>`
+      ? `<button type="button" class="pill" data-make-two>${ic('bed')}Make it two days</button>`
       : 'Set Day 1 nearer half way under Plan your trip, then re-plan.';
   return `<p class="iwarn"><b>That’s about ${hm(day.movingS)} of ${ACT_VERB[v.p.act]}</b>, more than one day should be. ${fix}</p>`;
 }
@@ -243,7 +266,7 @@ function nightHtml(v: View, kind: 'between' | 'finish', n: number): string {
     ${
       chosen
         ? `<div class="stayyours">${stayRow(chosen as Place, 0, {dist: 'Your stay tonight · chosen, not booked'})}</div>
-           <button type="button" class="pill" data-np-change="${kind}">${ic('search')}Choose another place</button>`
+           <button type="button" class="pill" data-stay-change="${kind}">${ic('search')}Choose another place</button>`
         : `<b class="iroute">Choose where to stay near ${esc(where)}</b>${
             kind === 'between' && v.nightAt?.along ? `<p class="imet">Day 1 ends ${esc(v.nightAt.along)}.</p>` : ''
           }`
@@ -259,7 +282,7 @@ function homeHtml(v: View): string {
   const from = h.from === 'stay' ? v.d.finStay?.name || 'where you stay' : v.finishAt.name;
   return `<div class="ihome"><p class="ihead">Getting home · ${dateTxt(h.leaves)}</p><b class="iroute">From ${esc(from)}, from about ${timeTxt(h.leaves)}</b>
     <p class="imet">Trains, buses and taxis are under Getting home below.</p>
-    <button type="button" class="pill" data-np-home>${ic('train')}See Getting home</button></div>`;
+    <button type="button" class="pill" data-see-home>${ic('train')}See Getting home</button></div>`;
 }
 
 let CUR: View | null = null;
@@ -282,11 +305,11 @@ function bedsLend(to: HTMLElement): void {
   to.appendChild(BEDS.box);
 }
 
-/* Draws the itinerary for the route on screen (called after every redraw while the new planner is on). */
+/* Draws the itinerary for the route on screen (called after every redraw of the route). */
 export function render(d: RouteData): void {
   const s = section();
   bedsHome();
-  if (!isOn() || !d || !d.c) {
+  if (!d || !d.c) {
     s.hidden = true;
     (q('#npStep2') as HTMLElement).hidden = true;
     return;
@@ -312,16 +335,11 @@ export function render(d: RouteData): void {
   (q('#itinBody') as HTMLElement).innerHTML =
     parts.join('') +
     `<div class="pills" style="margin-top:14px">${
-      followId == null ? `<button type="button" class="pill hot" data-np-track>${ic('nav')}Track my progress</button>` : ''
-    }<button type="button" class="pill" data-np-bed>${ic('bed')}Find a bed near me</button><button type="button" class="pill" data-np-reset>${ic('reset')}Reset all options</button></div>`;
+      followId == null ? `<button type="button" class="pill hot" data-track>${ic('nav')}Track my progress</button>` : ''
+    }<button type="button" class="pill" data-bed-near>${ic('bed')}Find a bed near me</button><button type="button" class="pill" data-reset-all>${ic('reset')}Reset all options</button></div>`;
   bedsLend(q('#itinBody') as HTMLElement);
   s.hidden = false;
   (q('#npStep2') as HTMLElement).hidden = false;
-  // the sections the itinerary replaces (Trip summary comes back only to show live progress while tracking)
-  (q('#staySec') as HTMLElement).hidden = true;
-  (q('#tripSec') as HTMLElement).hidden = !TRIP.live;
-  const sh = q('#stayHomeSec');
-  if (sh) sh.hidden = true;
   fill(v);
 }
 
@@ -351,6 +369,11 @@ async function fill(v: View): Promise<void> {
     if (!box() || (box() as HTMLElement).hidden) continue;
     const at = kind === 'between' ? v.nightAt : v.finishAt;
     if (!at) continue;
+    // the map data service can take a while: say so, rather than leave a spinner with no explanation
+    const slow = setTimeout(() => {
+      const t = box()?.querySelector('.status span:last-child');
+      if (gen === LISTS.gen && t) t.textContent = 'Still looking: the map data service is slow today…';
+    }, 8000);
     try {
       const ref = {...at},
         rows = await staySearch([ref], kind === 'between' && !nightStay(v) ? 5000 : 2500, ref);
@@ -363,7 +386,7 @@ async function fill(v: View): Promise<void> {
             .slice(0, 8)
             .map((p, i) =>
               stayRow(p, i, {
-                pick: kind === 'between' ? 'np-night' : 'np-final',
+                pick: kind === 'between' ? 'night' : 'final',
                 btn: 'Stay here',
                 dist: (hav(p, ref) / 1.609344).toFixed(1) + ' mi from ' + at.name
               })
@@ -375,7 +398,9 @@ async function fill(v: View): Promise<void> {
     } catch {
       if (gen === LISTS.gen && box())
         (box() as HTMLElement).innerHTML =
-          '<p class="note">Places to stay didn’t load: the map data services are busy. <button type="button" class="pill" data-np-retry>Try again</button></p>';
+          '<p class="note">Places to stay didn’t load: the map data services are busy. <button type="button" class="pill" data-stay-retry>Try again</button></p>';
+    } finally {
+      clearTimeout(slow);
     }
   }
 }
@@ -408,7 +433,6 @@ async function pickNight(p: Place): Promise<void> {
   }
   if (d.trip === 'to') {
     STAYWAY = k;
-    stayFindUi();
     return stayReplan();
   }
   // Round and Full distance: route through it, starting again from the route without an earlier choice
@@ -437,42 +461,37 @@ document.addEventListener(
   'click',
   e => {
     const t = e.target as HTMLElement;
-    if (!t.closest || !isOn()) return;
+    if (!t.closest) return;
     const b = t.closest('[data-stay]') as HTMLElement | null;
-    if (b && (b.dataset.stay === 'np-night' || b.dataset.stay === 'np-final')) {
-      // ours, not the old Your night away's: stop its handler seeing the click
-      e.stopImmediatePropagation();
-      const list = b.dataset.stay === 'np-night' ? LISTS.night : LISTS.final,
+    if (b && (b.dataset.stay === 'night' || b.dataset.stay === 'final')) {
+      const list = b.dataset.stay === 'night' ? LISTS.night : LISTS.final,
         p = list[+(b.dataset.i || 0)];
       if (p) {
-        if (b.dataset.stay === 'np-night') pickNight(p);
+        if (b.dataset.stay === 'night') pickNight(p);
         else pickFinal(p);
       }
       return;
     }
-    const c = t.closest('[data-np-change]') as HTMLElement | null;
+    const c = t.closest('[data-stay-change]') as HTMLElement | null;
     if (c) {
-      const box = q('#ilist-' + c.dataset.npChange);
+      const box = q('#ilist-' + c.dataset.stayChange);
       if (box) box.hidden = false;
       c.hidden = true;
       if (CUR) fill(CUR);
       return;
     }
-    if (t.closest('[data-np-retry]') && CUR) return void fill(CUR);
-    if (t.closest('[data-np-home]')) return void q('#homeSec')?.scrollIntoView({block: 'start', behavior: 'smooth'});
-    if (t.closest('[data-np-track]')) {
+    if (t.closest('[data-stay-retry]') && CUR) return void fill(CUR);
+    if (t.closest('[data-see-home]')) return void q('#homeSec')?.scrollIntoView({block: 'start', behavior: 'smooth'});
+    if (t.closest('[data-track]')) {
       if (followId == null) follow();
       setGo('going');
       q('#map')?.scrollIntoView({behavior: 'smooth', block: 'start'});
       return;
     }
-    if (t.closest('[data-np-bed]')) return void bedNear();
-    if (t.closest('[data-np-reset]')) return void resetOpts();
-    if (t.closest('[data-np-two]')) {
-      setRadio('days', '2');
-      document.querySelector('input[name=days][value="2"]')?.dispatchEvent(new Event('change', {bubbles: true}));
-      void plan();
-    }
+    if (t.closest('[data-bed-near]')) return void bedNear();
+    if (t.closest('[data-reset-all]')) return void resetOpts();
+    // a day too long: the same route over two days (the change keeps the route on screen; see keepRoute)
+    if (t.closest('[data-make-two]')) (document.querySelector('input[name=days][value="2"]') as HTMLInputElement | null)?.click();
   },
   true
 );

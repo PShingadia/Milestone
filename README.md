@@ -14,13 +14,13 @@ All scripts share one global scope and load in the order listed at the bottom of
 | `js/planner.js` | **Built, don't edit**: the trip model from `src/trip.ts`, as the global `TripModel`. |
 | `js/core.js` | Shared helpers, the map, map data and routing requests, and the route planners (round, line, to a station or town). Speeds, trip-shape checks (`tripLoops`, `tripOneWay`) and `estHours` live here. |
 | `js/stops.js` | Opening hours, and the café/pub stops ticked in Plan your trip. |
-| `js/plan.js` | The Plan form, `plan()` (plans a route) and `render()` (draws it and fills every section), saved routes, GPX export, Follow me. |
+| `js/plan.js` | `plan()` (plans a route) and `render()` (draws it and fills every section), saved routes, GPX export, Follow me. The choices themselves are read by `src/setup.ts`. |
 | `js/to.js` | To a place: destination search and different-way-back routing. |
 | `js/check.js` | Before you go (surfaces, safety, weather for your hours, what to take) and the Weather card. |
-| `js/home.js` | Getting home: live trains, buses, taxis, or stay the night near the finish. |
+| `js/home.js` | Getting home: live trains, buses and taxis. |
 | `js/pubs.js` | Pubs and cafés along the route; add them as stops. |
-| `js/trip.js` | Trip summary: start, stops, night and finish; live progress; the late-finish offer; Find a bed near me. |
-| `js/stay.js` | Two-day trips: places to stay (OpenStreetMap, with a Photon backup) and Day 2 timings. |
+| `js/trip.js` | Your progress while tracking (miles done and to go, next stop), and Find a bed near me. |
+| `js/stay.js` | Places to stay (OpenStreetMap, with a Photon backup) for the nights in Your trip, and Day 1 / Day 2 timing taken from it. |
 | `js/weather.js` | Rain radar, wind along the route, sunset on the map. |
 | `js/where.js` | Where am I (grid reference, address, what3words). |
 | `js/activity.js` | Activity screen: log walks and rides, import GPX, send to Momentum. |
@@ -40,9 +40,10 @@ needs no build. `npm test` fails if the built file is out of date.
   getting home. Splits Day 1 / Day 2 (by time, or as set), dates and times, distances from one source (the route
   scaled to the router's total, so days always add up), the one rounding rule for miles, and converting older saved
   options. Pure functions, no page or network. Units: metres, seconds, epoch ms.
-- `src/setup.ts`: the new planner's setup screen ("Try the new planner"), and keeping the route when only the days,
-  nights or times change.
-- `src/itinerary.ts`: the new planner's Your trip card: Day 1, the night, Day 2, a night at the finish, getting home.
+- `src/setup.ts`: Plan your trip (step 1): the choices, what shows for them, the folded summaries, roughly how far a
+  destination is, and keeping the route when only the days, nights or times change.
+- `src/itinerary.ts`: Your trip (step 2): Day 1, the night, Day 2, a night at the finish, getting home; choosing
+  places to stay.
 - `src/browser.ts`: puts them on the page as `TripModel` and `Planner`.
 
 The rebuild's plan and progress are in `docs/rebuild/`.

@@ -5,7 +5,7 @@
 'use strict';
 const FOLD = {
   state: {},
-  open: {check: false, poi: false, home: false, saved: false, ai: false, wx: false, route: true, trip: true, stay: true}
+  open: {check: false, poi: false, home: false, saved: false, ai: false, wx: false, route: true, itin: true, trip: true}
 };
 try {
   Object.assign(FOLD.open, JSON.parse(localStorage.getItem('milestone-fold') || '{}'));
@@ -85,35 +85,13 @@ const FOLDSUM = {
   },
   trip() {
     const live = $('#tripCard .tnums');
-    if ($('#tripCard .tprog') && live)
-      return foldTxt(live.children[0]) + ' done · ' + foldTxt(live.children[1]) + ' to go';
-    const ds = [...document.querySelectorAll('#tripCard .daysplit span')];
-    if (ds.length)
-      return ds
-        .slice(0, 2)
-        .map(
-          s =>
-            foldTxt(s.querySelector('b')) +
-            ' ' +
-            foldTxt(s)
-              .replace(foldTxt(s.querySelector('b')), '')
-              .trim()
-              .toLowerCase()
-        )
-        .join(' · ');
-    const n = document.querySelectorAll('#tripCard .trow.stop').length,
-      t = $('#tripCard .tnums b');
-    return t
-      ? foldTxt(t) + ' mi' + (n ? ` · ${n} stop${n === 1 ? '' : 's'}` : '')
-      : 'Start, stops and finish with distances · updates as you go';
+    return live && live.children.length > 1
+      ? foldTxt(live.children[0]) + ' done · ' + foldTxt(live.children[1]) + ' to go'
+      : 'How far you’ve come and what’s next, as you go';
   },
-  stay() {
-    const y = $('#stayCard .stayyours .sinfo>b');
-    if (y) return '🛏 ' + foldTxt(y) + ' tonight';
-    const n = document.querySelectorAll('#stayCard .stayrow').length;
-    return n
-      ? `Pick where to stay · ${n} place${n === 1 ? '' : 's'} nearby`
-      : 'Day 1, where you sleep, and Day 2';
+  itin() {
+    // Your trip: its own one-line description says it (Two days · 1 night · Wed 2 Dec – Thu 3 Dec)
+    return foldTxt($('#itinDesc')) || 'Day 1, the night, Day 2 and getting home';
   },
   saved() {
     const n = document.querySelectorAll('#savedList > *').length;
@@ -146,8 +124,8 @@ function foldSum(k) {
 [
   ['wx', '#wxSec'],
   ['route', '#resCard'],
+  ['itin', '#itinSec'],
   ['trip', '#tripSec'],
-  ['stay', '#staySec'],
   ['check', '#checkSec'],
   ['poi', '#poiSec'],
   ['home', '#homeSec'],

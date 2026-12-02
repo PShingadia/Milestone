@@ -23,49 +23,20 @@ const diffHints = {
   mod: 'Some hills, nothing too steep for long.',
   hard: 'Hilliest route I can find for the distance.'
 };
-/* overnight applies to every trip type except Round */
 /* the start cleared with ×, kept (and saved) so choosing a new start after clearing still counts as a new outing */
 let START_GONE = null;
-const STAYON = () => val('trip') !== 'round' && val('stay') === 'yes';
-/* To a place, one way, overnight: stopping on the way (Day 2 carries on to the destination) rather than at it */
-const STAYWAYON = () => STAYON() && val('trip') === 'to' && val('toback') === 'one' && val('stayWhere') === 'way';
+/* The nights this planner routes itself, from the choices in Plan your trip (src/setup.ts): a two-day Half way & back
+   (the night at the turnaround) or To a place (at the destination, or on the way for one way). Round and Full
+   distance nights, and nights at the finish, are added by the itinerary after planning (src/itinerary.ts). */
+const STAYON = () => Planner.overnightPlanned();
+/* To a place, one way, two days: a night on the way (Day 2 carries on to the destination) */
+const STAYWAYON = () => Planner.nightOnWay();
+/* Refreshes the Plan card after any change: the start prompt, what shows for the choices made and the two
+   one-line summaries (Planner.ui in src/setup.ts), and saves the options. */
 function summary() {
-  const n = ACT_NAME,
-    TO = val('trip') === 'to',
-    t = {
-      round: 'Round',
-      half: 'Half way & back',
-      full: 'Full distance',
-      to:
-        'To ' +
-        (typeof DEST !== 'undefined' && DEST ? DEST.name : 'a place') +
-        (val('toback') === 'back' ? ' and back' : '') +
-        (val('tostyle') === 'scenic' ? ' (scenic)' : '')
-    },
-    d = {any: '', easy: 'Easy', mod: 'Moderate', hard: 'Challenging'};
   startUi();
-  try {
-    stayFindUi();
-  } catch (e) {}
   $('#psum').classList.toggle('need', !start);
-  $('#planSum').textContent = [
-    start ? 'From ' + ($('#startIn').value || 'pinned start').split(',')[0] : 'Set your start',
-    n[val('act')],
-    TO ? '' : $('#miles').value ? $('#miles').value + ' mi' : 'Distance not set',
-    t[val('trip')],
-    STAYON() ? (STAYWAYON() ? 'Overnight on the way' : 'Overnight') : '',
-    TO ? '' : d[val('diff')],
-    $('#country').checked ? 'Countryside' : '',
-    ...wantedStops().map(
-      w =>
-        (w.kind === 'pub' ? 'Pub' : 'Café') +
-        (w.where === 'half' ? (val('trip') === 'half' ? ' at turnaround' : ' halfway') : ' at end')
-    ),
-    $('#leaveIn').value ? 'Leave ' + $('#leaveIn').value : ''
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  moreUi();
+  Planner.ui();
 }
 function $$stop() {
   document
@@ -120,12 +91,8 @@ function syncUI() {
       (val('trip') === 'full' ? ', and train times home.' : '.');
   $('#toBlk').hidden = !TO;
   $('#distBlk').hidden = TO;
-  // To a place: the destination sets the distance; say so where the miles would be, so they don't just vanish
+  // To a place: roughly how far it is goes where the miles would be (Planner.ui in src/setup.ts)
   $('#distToBlk').hidden = !TO;
-  $('#distToHint').textContent =
-    typeof DEST !== 'undefined' && DEST
-      ? `Set by where you’re going: ${DEST.name}${val('toback') === 'back' ? ' and back' : ''}. To choose your own miles, pick another trip type.`
-      : 'Set by where you’re going. Choose it under More options, or pick another trip type to choose your own miles.';
   $('#diffBlk').hidden = TO;
   $('#dirBlk').hidden = TO;
   if (TO) $('#leaveBlk').hidden = false;
@@ -137,28 +104,6 @@ function syncUI() {
     val('toback') === 'back'
       ? 'Comes back a different way where it can.'
       : 'Ends there, with trains, buses and taxis home.';
-  $('#stayBlk').hidden = t === 'round';
-  $('#stayHint').textContent =
-    val('stay') !== 'yes'
-      ? ''
-      : t === 'half'
-        ? 'Stay near the turnaround, then come back the next day. After planning, pick where to stay in Your night away.'
-        : t === 'full'
-          ? 'Stay where you finish, then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.'
-          : val('toback') === 'back'
-            ? 'Stay at ' +
-              (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
-              ', then come back a different way the next day. After planning, pick where to stay in Your night away.'
-            : STAYWAYON()
-              ? 'Stop for the night on the way, then carry on to ' +
-                (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
-                ' the next day. Set how far to go on Day 1; after planning, pick where to stay in Your night away.'
-              : 'Stay at ' +
-                (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
-                ', then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.';
-  try {
-    stayFindUi();
-  } catch (e) {}
   save();
 }
 function save() {
@@ -170,8 +115,6 @@ function save() {
         gone: START_GONE,
         tostyle: val('tostyle'),
         toback: val('toback'),
-        stay: val('stay'),
-        stayWhere: val('stayWhere'),
         leave2: $('#leave2In').value,
         stayWay: typeof STAYWAY !== 'undefined' ? STAYWAY : null,
         act: val('act'),
@@ -209,7 +152,7 @@ function load() {
       s.stay = 'yes';
       s.toback = s.toback === 'stay' ? 'back' : 'one';
     }
-    for (const n of ['act', 'trip', 'ret', 'diff', 'cafeWhere', 'pubWhere', 'tostyle', 'toback', 'stay', 'stayWhere']) {
+    for (const n of ['act', 'trip', 'ret', 'diff', 'cafeWhere', 'pubWhere', 'tostyle', 'toback']) {
       const el = document.querySelector(`input[name=${n}][value="${s[n]}"]`);
       if (el) el.checked = true;
     }
@@ -369,7 +312,6 @@ async function plan(opt) {
   clearInterval(depTimer);
   $('#resCard').hidden = true;
   $('#tripSec').hidden = true;
-  $('#staySec').hidden = true;
   $('#homeSec').hidden = true;
   $('#checkSec').hidden = true;
   $('#stopSec').hidden = true;
@@ -465,7 +407,8 @@ async function plan(opt) {
         : {}),
       start: {...start},
       label: $('#startIn').value,
-      stay: STAYON(),
+      // a night away (between the days or at the finish): the weather, Getting home and exports plan for the next day
+      stay: TripModel.nights(Planner.prefs()) > 0,
       sig: optSig(), // the options this route was planned with
       stayWay: STAYWAYON(),
       leave2: $('#leave2In').value || '09:00',
@@ -478,14 +421,14 @@ async function plan(opt) {
       t: Date.now(),
       stops: ws,
       leave: +leaveDate(),
-      // the new planner's choices this route was planned with (its itinerary is drawn from them), and the options
-      // that shape the route itself (so overnight and time changes can redraw this route instead of planning anew)
-      np: typeof Planner !== 'undefined' && Planner.isOn() ? Planner.prefs() : null,
-      shape: typeof Planner !== 'undefined' ? Planner.shapeSig() : ''
+      // the choices this route was planned with (Your trip is drawn from them), and the options that shape the
+      // route itself (so overnight and time changes redraw this route instead of planning anew)
+      np: Planner.prefs(),
+      shape: Planner.shapeSig()
     };
-    if (d.stayWay && !STAYWAY)
-      d.day1Km = Math.min(d.km * 0.95, Math.max(0.5, (+$('#stayMi').value || STAYDAY[act] || 12) * KM));
-    else if (d.stayWay) {
+    // a night on the way at a chosen place: Day 1 ends at the nearest point of the route to it (with no place chosen
+    // yet, the itinerary splits the route by time or by your Day 1 miles)
+    if (d.stayWay && STAYWAY) {
       // how far along the route the overnight stop is: Day 1 ends there
       let best = 0,
         bd = 1e9,
@@ -611,11 +554,9 @@ function render(d, fresh, keep) {
   const speed = SPEED[act],
     climb = CLIMB[act];
   const hours = km / speed + (asc || 0) / climb;
-  // two activity days: from the new planner's choices when it planned this route, else the old overnight option
-  // (which also covered a night at the finish). With the new planner the itinerary lists the days and nights, so
-  // the lines below leave the overnight details out.
-  const two = d.np ? d.np.days === 2 : d.stay,
-    oldNight = !d.np && d.stay;
+  // two activity days (Your trip lists the days and nights; a route saved before this version is converted)
+  if (!d.np) d.np = Planner.fromRoute(d);
+  const two = d.np.days === 2;
   const titles = {
     round: (two ? 'Two days: ' : '') + 'Round route',
     half: (two ? 'Two days: ' : '') + 'Half way & back',
@@ -640,11 +581,6 @@ function render(d, fresh, keep) {
         : null;
     $('#resSub').textContent =
       `${actName} · ${d.style === 'scenic' ? 'scenic way' : 'most direct way'}` +
-      (!oldNight
-        ? ''
-        : d.stayWay
-          ? ' · a night on the way' + (d.stayAt ? ' at ' + d.stayAt.name : '')
-          : ' · stay the night' + (!d.back ? ', then home by train, bus or taxi' : '')) +
       (d.back
         ? d.sameBack
           ? ' · back the same way (no other good way)'
@@ -660,12 +596,6 @@ function render(d, fresh, keep) {
       (trip === 'full' && place && Math.abs(km - T) / T > 0.05
         ? ` · ${km < T ? 'a bit shorter' : 'a bit longer'} so you finish in ${place.name}`
         : '');
-  // two-day trips: how long each day is (the new planner's itinerary shows this per day)
-  if (oldNight) {
-    const {h1, h2} = stayHours(d, hours);
-    $('#resSub').textContent +=
-      ` · Day 1 about ${fmtTime(h1)}` + (stayDay2Moves(d) ? `, Day 2 about ${fmtTime(h2)}` : '');
-  }
   const P = {diff: d.diff},
     gname = {easy: 'Easy', mod: 'Moderate', hard: 'Challenging'};
   $('#chips').innerHTML =
@@ -744,9 +674,6 @@ function render(d, fresh, keep) {
     renderTrip();
   } catch (e) {}
   try {
-    renderStay(d);
-  } catch (e) {}
-  try {
     wxDay2(d);
   } catch (e) {}
   PSIG = d.sig || optSig(); // only a real plan changes this; redraws (stops added etc.) keep the planned options
@@ -786,9 +713,8 @@ let NEWMODE = 0,
 function optSig() {
   const TO = val('trip') === 'to';
   return JSON.stringify([
-    STAYON(),
-    STAYWAYON() ? 'way:' + (STAYWAY ? STAYWAY.lat.toFixed(5) + ',' + STAYWAY.lon.toFixed(5) : $('#stayMi').value) : '',
-    STAYON() ? $('#leave2In').value : '',
+    // a chosen place to stay on the way (the other overnight choices are in the planner's choices, at the end)
+    STAYWAYON() && STAYWAY ? STAYWAY.lat.toFixed(5) + ',' + STAYWAY.lon.toFixed(5) : '',
     TO && DEST ? DEST.lat.toFixed(5) + ',' + DEST.lon.toFixed(5) + val('tostyle') + val('toback') : '',
     val('act'),
     val('trip'),
@@ -800,8 +726,8 @@ function optSig() {
     start ? start.lat.toFixed(5) + ',' + start.lon.toFixed(5) : '',
     $('#leaveIn').value,
     AIVIA.map(v => v.name).join('|'),
-    // the new planner's own choices (two days, Day 1, at the finish, next morning) and setting-off date
-    typeof Planner !== 'undefined' && Planner.isOn() ? JSON.stringify(Planner.prefs()) + Planner.leaveDay() : ''
+    // two days, Day 1, at the finish, the next-morning time, and the setting-off date
+    JSON.stringify(Planner.prefs()) + Planner.leaveDay()
   ]);
 }
 /* bottom bar hides while you scroll down, comes back when you scroll up */
@@ -873,12 +799,12 @@ function btnUi() {
 /* When the options no longer match the route on screen, say so at the top of the sections drawn from it, so an
    old route is never mistaken for the new choice. Shown under each heading, so it's seen even when folded. */
 function staleUi(stale) {
-  for (const sel of ['#resCard', '#staySec', '#tripSec', '#itinSec']) {
+  for (const sel of ['#resCard', '#itinSec']) {
     const card = $(sel + ' .card'),
       head = card && card.querySelector('.sechead');
     if (!head) continue;
     let n = card.querySelector(':scope > .stalenote');
-    // only in sections that are showing (the old and new planners each hide the other's)
+    // only in sections that are showing
     if (!stale || card.closest('section').hidden) {
       if (n) n.remove();
       continue;
@@ -1144,7 +1070,7 @@ function clearRoute() {
   routeLayer.clearLayers();
   last = null;
   drawElev();
-  for (const id of ['resCard', 'tripSec', 'staySec', 'homeSec', 'checkSec', 'stopSec', 'poiSec'])
+  for (const id of ['resCard', 'tripSec', 'homeSec', 'checkSec', 'stopSec', 'poiSec'])
     $('#' + id).hidden = true;
   try {
     wxDay2(null);
@@ -1197,13 +1123,8 @@ function resetControls(clearMiles) {
   try {
     setDest(null);
   } catch (e) {}
-  $('#stayMi').dataset.own = '';
-  try {
-    STAYWAY = null;
-    STAY.near = [];
-    STAY.key = '';
-    stayClearPins();
-  } catch (e) {}
+  STAYWAY = null;
+  stayClearPins();
 }
 /* A start somewhere new (over 500 m away) means a new outing: every option back to its default, no distance,
    no destination, and the old route cleared. prev is the start before the change. */
@@ -1543,12 +1464,6 @@ $('#startIn').addEventListener('input', () => btnUi());
 $('#gpxBtn').addEventListener('click', gpx);
 $('#saveBtn').addEventListener('click', toggleSave);
 $('#clrBtn').addEventListener('click', clearAll);
-/* To a place hides the miles: this switches back to a Round trip and opens the distance */
-$('#distToBtn').addEventListener('click', () => {
-  setRadio('trip', 'round');
-  syncUI();
-  setTimeout(() => $('#distBlk').scrollIntoView({block: 'center', behavior: 'smooth'}), 50);
-});
 $('#shareBtn').addEventListener('click', shareGpx);
 $('#followBtn').addEventListener('click', follow);
 {
@@ -1579,29 +1494,6 @@ function startOpen() {
 }
 
 /* More options: everything beyond start and distance. Folded, it lists what's set so nothing applies unseen. */
-function moreUi() {
-  const sum = $('#moreSum');
-  if (!sum) return;
-  const d = {easy: 'Easy', mod: 'Moderate', hard: 'Challenging'},
-    dirs = {0: 'Head north', 90: 'Head east', 180: 'Head south', 270: 'Head west'},
-    trip = {
-      round: 'Round',
-      half: 'Half way & back',
-      full: 'Full distance',
-      to: 'To ' + (typeof DEST !== 'undefined' && DEST ? DEST.name : 'a place')
-    };
-  sum.textContent = [
-    trip[val('trip')],
-    STAYON() ? (STAYWAYON() ? 'Overnight on the way' : 'Overnight') : '',
-    d[val('diff')] || '',
-    $('#country').checked ? 'Countryside' : '',
-    ...wantedStops().map(w => (w.kind === 'pub' ? 'Pub ' : 'Café ') + (w.where === 'end' ? 'at the end' : 'halfway')),
-    dirs[val('dir')] || '',
-    $('#leaveIn').value ? 'Leave ' + $('#leaveIn').value : ''
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
 function moreOpen(open) {
   $('#moreBody').hidden = !open;
   $('#moreBtn').setAttribute('aria-expanded', String(open));

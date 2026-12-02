@@ -62,6 +62,17 @@ async function openApp(browser, opts = {}) {
     try {
       localStorage.clear();
     } catch (e) {}
+    // choose({days, trip, back, dest, finish, act, miles}): makes choices in Plan your trip, as tapping them would
+    window.choose = o => {
+      const tap = (n, v) => document.querySelector(`input[name=${n}][value="${v}"]`).click();
+      if (o.act) tap('act', o.act);
+      if (o.trip) tap('trip', o.trip);
+      if (o.dest) setDest(o.dest);
+      if (o.back != null) tap('toback', o.back ? 'back' : 'one');
+      if (o.days) tap('days', o.days);
+      if (o.finish) tap('finish', o.finish);
+      if (o.miles) setMiles(o.miles);
+    };
   });
   const errors = [];
   // where.js looks for a button the real map library creates; the stand-in map doesn't, so ignore that one
@@ -105,66 +116,80 @@ const TESTS = [
     async run(b) {
       const {page, errors, ctx} = await openApp(b);
       const r = await page.evaluate(() => {
-        const parent = id => {
-          const e = document.getElementById(id);
-          return e ? (e.parentElement.closest('[id]') || {}).id : 'missing';
-        };
-        const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
+        const ids = [...document.querySelectorAll('[id]')].map(e => e.id),
+          kids = sel => [...$(sel).children].filter(e => e.id).map(e => e.id).join(' ');
         return {
-          top: ['startBlk', 'actBlk', 'distBlk', 'moreBlk'].map(id => [id, parent(id)]),
-          more: ['toBlk', 'retBox', 'dirBlk', 'stayBlk', 'diffBlk', 'leaveBlk'].map(id => [id, parent(id)]),
+          card: kids('#planCard .pbody'),
+          more: kids('#moreBody'),
+          gone: ['stayBlk', 'staySec', 'stayCard', 'stayWhereBlk', 'stayMi', 'npOn', 'stayHomeSec'].filter(id =>
+            document.getElementById(id)
+          ),
           dupes: [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))]
         };
       });
-      for (const [id, p] of r.top) check(p === 'planCard', `${id} sits directly in Plan your trip`, p);
-      for (const [id, p] of r.more) check(p === 'moreBody', `${id} sits directly in More options`, p);
+      check(
+        r.card ===
+          'npStep daysBlk startBlk actBlk leaveBlk tripBlk toBlk retBox distToBlk distBlk moreBlk finishBlk',
+        'Plan your trip, in order: how long, start, activity, setting off, trip type, distance, more options, at the finish',
+        r.card
+      );
+      check(r.more === 'diffBlk countryBlk dirBlk', 'More options holds difficulty, countryside and direction', r.more);
+      check(!r.gone.length, 'the old overnight controls and sections are gone', r.gone);
       check(!r.dupes.length, 'no duplicate ids on the page', r.dupes);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
   },
   {
-    name: 'options shown for each trip type',
+    name: 'what shows for each choice',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
-      await run(s => {
-        pick(s);
-        moreOpen(true);
-      }, FARNBOROUGH);
-      const blocks = [
-        'distBlk',
-        'toBlk',
-        'retBox',
-        'dirBlk',
-        'stayBlk',
-        'stayWhereBlk',
-        'stayFind',
-        'diffBlk',
-        'leaveBlk'
+      await run(s => pick(s), FARNBOROUGH);
+      // trip, back, days, finish → finish choice, Day 1 choice, next-morning time, the night plan.js routes itself,
+      // a night on the way
+      const cases = [
+        ['round', false, 1, 'home', false, false, false, false, false],
+        ['round', false, 2, 'stay', false, true, true, false, false],
+        ['half', false, 2, 'home', false, false, true, true, false],
+        ['full', false, 1, 'stay', true, false, true, false, false],
+        ['full', false, 2, 'home', true, true, true, false, false],
+        ['to', true, 2, 'home', false, false, true, true, false],
+        ['to', false, 1, 'stay', true, false, true, false, false],
+        ['to', false, 2, 'home', true, true, true, true, true],
+        ['to', false, 1, 'home', true, false, false, false, false]
       ];
-      const expect = {
-        round: 'distBlk dirBlk diffBlk leaveBlk',
-        half: 'distBlk dirBlk stayBlk diffBlk leaveBlk',
-        'half + overnight': 'distBlk dirBlk stayBlk diffBlk leaveBlk',
-        full: 'distBlk retBox dirBlk stayBlk diffBlk leaveBlk',
-        'full + overnight': 'distBlk retBox dirBlk stayBlk diffBlk leaveBlk',
-        to: 'toBlk stayBlk leaveBlk',
-        'to + overnight': 'toBlk stayBlk stayWhereBlk leaveBlk',
-        'to + overnight + on the way': 'toBlk stayBlk stayWhereBlk stayFind leaveBlk',
-        'to + back + overnight': 'toBlk stayBlk leaveBlk'
-      };
-      for (const [k, want] of Object.entries(expect)) {
-        await run(k => {
-          const t = k.split(' ')[0];
-          $(`input[name=trip][value=${t}]`).click();
-          $(`input[name=toback][value=${k.includes('back') ? 'back' : 'one'}]`).click();
-          $(`input[name=stay][value=${k.includes('overnight') ? 'yes' : 'no'}]`).click();
-          $(`input[name=stayWhere][value=${k.includes('on the way') ? 'way' : 'there'}]`).click();
-          syncUI();
-        }, k);
-        const got = [];
-        for (const id of blocks) if (await shown(page, id)) got.push(id);
-        check(got.join(' ') === want, `${k}: ${want}`, got.join(' '));
+      for (const [trip, back, days, finish, fp, d1, next, routed, way] of cases) {
+        const r = await page.evaluate(
+          ([trip, back, days, finish]) => {
+            choose({trip, back, days, finish, dest: trip === 'to' ? {lat: 51.45, lon: -0.6, name: 'Windsor'} : null});
+            const sh = id => !$('#' + id).closest('[hidden]');
+            return {
+              finishPick: sh('finishPick'),
+              day1Pick: sh('day1Pick'),
+              next: sh('leave2Row'),
+              routed: STAYON(),
+              way: STAYWAYON(),
+              dist: sh('distBlk'),
+              distTo: sh('distToBlk'),
+              ret: sh('retBox'),
+              to: sh('toBlk')
+            };
+          },
+          [trip, back, days, finish]
+        );
+        check(
+          r.finishPick === fp &&
+            r.day1Pick === d1 &&
+            r.next === next &&
+            r.routed === routed &&
+            r.way === way &&
+            r.dist === (trip !== 'to') &&
+            r.distTo === (trip === 'to') &&
+            r.ret === (trip === 'full') &&
+            r.to === (trip === 'to'),
+          `${trip}${back ? ' and back' : ''}, ${days === 2 ? 'two days' : 'single day'}, ${finish}`,
+          r
+        );
       }
       check(!errors.length, 'no errors', errors);
       await ctx.close();
@@ -175,30 +200,24 @@ const TESTS = [
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
       let s = await state(page);
-      check(s.btn === 'Choose a start' && s.sum.startsWith('Set your start'), 'no start: asks for one', s);
+      check(s.btn === 'Choose a start' && /Set your start/.test(s.sum), 'no start: asks for one', s);
       check(await page.evaluate(() => $('#startBlk').classList.contains('need')), 'no start: start box highlighted');
       await run(st => pick(st), FARNBOROUGH, 500);
       s = await state(page);
-      check(s.btn === 'Plan my route' && s.sum.startsWith('From Farnborough'), 'start chosen: ready to plan', s);
+      check(s.btn === 'Plan my route' && s.sum.startsWith('Single day · From Farnborough'), 'start chosen: ready to plan', s);
       await run(() => {
-        for (const [n, v] of [
-          ['trip', 'full'],
-          ['stay', 'yes'],
-          ['diff', 'hard'],
-          ['act', 'road']
-        ])
-          $(`input[name=${n}][value=${v}]`).click();
+        choose({trip: 'full', days: 2, finish: 'stay', act: 'road', miles: 34});
+        $('input[name=diff][value=hard]').click();
         $('#country').click();
-        setMiles(34);
       });
       await run(() => plan(), null, 4500);
       check((await state(page)).route, 'planned a route');
       await run(() => pick({label: 'Lewes, East Sussex', lat: 50.873, lon: 0.009}), null, 500);
       s = await state(page);
       const opts = await page.evaluate(() =>
-        [val('trip'), val('stay'), val('diff'), val('act'), $('#country').checked].join(' ')
+        [val('trip'), val('days'), val('finish'), val('diff'), val('act'), $('#country').checked].join(' ')
       );
-      check(opts === 'round no any hike false', 'new start: every option back to its default', opts);
+      check(opts === 'round 1 home any hike false', 'new start: every choice back to its default', opts);
       check(
         s.miles === '' && s.btn === 'Choose a distance' && !s.route,
         'new start: distance cleared, old route gone, asks for distance',
@@ -210,38 +229,58 @@ const TESTS = [
       });
       await run(() => pick({label: 'Lewes station', lat: 50.8705, lon: 0.0115}), null, 400);
       s = await state(page);
-      check(s.miles === '12' && s.sum.includes('Challenging'), 'a move of a few hundred metres keeps options', s);
+      check(
+        s.miles === '12' && (await page.evaluate(() => $('#moreSum').textContent)).includes('Challenging'),
+        'a move of a few hundred metres keeps the choices',
+        s
+      );
       await run(() => $('#locBtn').click(), null, 800);
       check((await state(page)).miles === '', 'My location far away also resets');
-      // clearing the start with × and then choosing somewhere else is still a new start
       await run(() => {
         setMiles(12);
-        moreOpen(true);
-        $('input[name=trip][value=to]').click();
-        setDest({lat: 50.5, lon: -3.9, name: 'Dartmoor Zoo'});
-        $('input[name=stay][value=yes]').click();
+        choose({trip: 'to', dest: {lat: 50.5, lon: -3.9, name: 'Dartmoor Zoo'}, days: 2});
       });
       const toNote = await page.evaluate(() => ({
         dist: !$('#distBlk').hidden,
         note: !$('#distToBlk').hidden && $('#distToHint').textContent
       }));
       check(
-        !toNote.dist && /Set by where you’re going: Dartmoor Zoo/.test(toNote.note),
-        'To a place: says the destination sets the distance, instead of the miles just vanishing',
+        !toNote.dist && /^From here to Dartmoor Zoo is about \d+ miles: about \d+ a day over two days\./.test(toNote.note),
+        'To a place: shows roughly how far it is (and per day over two days) instead of the miles',
         toNote
       );
-      await run(() => $('#distToBtn').click());
-      check(
-        await page.evaluate(() => val('trip') === 'round' && !$('#distBlk').hidden),
-        'Set my own distance switches back to a trip with miles'
-      );
       await run(() => {
-        $('input[name=trip][value=to]').click();
+        choose({days: 1, back: true});
+        setRadio('tostyle', 'scenic');
+        syncUI();
+      });
+      const sc = await page.evaluate(() => $('#distToHint').textContent);
+      check(/about \d+–\d+ miles each way, \d+–\d+ there and back/.test(sc), 'scenic, there and back: a range each way and in all', sc);
+      await run(() => {
+        choose({trip: 'to'});
         $('#clrBtn').click();
       });
       await run(() => pick({label: 'Glasgow', lat: 55.8609, lon: -4.2514}), null, 500);
-      const g = await page.evaluate(() => [val('trip'), val('stay'), DEST, $('#miles').value].join(' '));
-      check(g === 'round no  ', 'clearing the start and choosing a new one resets everything too', g);
+      const g = await page.evaluate(() => [val('trip'), val('days'), DEST, $('#miles').value].join(' '));
+      check(g === 'round 1  ', 'clearing the start and choosing a new one resets everything too', g);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'start search',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      check(!(await page.evaluate(() => !!$('#mPanel #startIn'))), 'no search box on the map');
+      check(await page.evaluate(() => !!$('#planCard #startIn')), 'search box is in Plan your trip');
+      await page.click('#startIn');
+      await page.keyboard.type('Lew', {delay: 60});
+      await page.waitForTimeout(1500);
+      const n = await page.evaluate(() => document.querySelectorAll('#sugg button[data-i]').length);
+      check(n > 0, 'suggestions appear as you type', n);
+      await run(() => $('#sugg button[data-i]').click(), null, 800);
+      const s = await state(page);
+      check(s.sum.includes('From Lewes'), 'picking a suggestion sets the start', s.sum);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
@@ -277,91 +316,12 @@ const TESTS = [
     }
   },
   {
-    name: 'new planner: setup screen',
+    name: 'setting off, choices kept and reset',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
-      // what the current planner shows, to compare after switching the new one on and off again
-      const visible = () =>
-        page.evaluate(() =>
-          [...document.querySelectorAll('#planCard [id]')]
-            .filter(e => !e.closest('[hidden]') && e.offsetParent !== null)
-            .map(e => e.id)
-            // these depend on whether a start is set, not on the layout
-            .filter(id => id !== 'clrBtn' && id !== 'startHint')
-            .join(',')
-        );
-      await run(() => moreOpen(true));
-      const before = await visible();
-      check(await page.evaluate(() => !$('#npOn').checked && !document.body.classList.contains('np')), 'off by default');
-      check(!(await shown(page, 'daysBlk')) && !(await shown(page, 'finishBlk')), 'the current planner looks as it did');
-      await run(() => $('#npOn').click());
-      const order = await page.evaluate(() =>
-        [...$('#planCard .pbody').children].filter(e => e.id && !e.hidden).map(e => e.id)
-      );
-      check(
-        order.join(',') === 'npStep,daysBlk,startBlk,actBlk,leaveBlk,tripBlk,distBlk,moreBlk,finishBlk',
-        'new order: how long, start, activity, setting off, trip type, distance, more options, at the finish',
-        order
-      );
-      check(
-        await page.evaluate(() =>
-          ['diffBlk', 'countryBlk', 'dirBlk'].every(id => $('#' + id).parentNode.id === 'moreBody')
-        ),
-        'More options holds difficulty, countryside and direction'
-      );
-      check(!(await shown(page, 'stayBlk')), 'the old overnight block is gone');
-      // what shows for each trip type
-      const look = (trip, back, days, finish) =>
-        page.evaluate(
-          ([trip, back, days, finish]) => {
-            $(`input[name=trip][value=${trip}]`).click();
-            if (trip === 'to') {
-              setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
-              $(`input[name=toback][value=${back ? 'back' : 'one'}]`).click();
-            }
-            $(`input[name=days][value="${days}"]`).click();
-            $(`input[name=finish][value=${finish}]`).click();
-            const sh = id => !$('#' + id).closest('[hidden]');
-            return {
-              finishPick: sh('finishPick'),
-              day1Pick: sh('day1Pick'),
-              day1Blk: sh('day1Blk'),
-              next: sh('leave2Row'),
-              stay: val('stay'),
-              where: val('stayWhere')
-            };
-          },
-          [trip, back, days, finish]
-        );
       await run(s => pick(s), FARNBOROUGH);
-      const cases = [
-        // trip, back, days, finish → finish choice, Day 1 choice, next-morning time, old stay, old where
-        ['round', false, 1, 'home', false, false, false, 'no', 'there'],
-        ['round', false, 2, 'stay', false, true, true, 'no', 'there'],
-        ['half', false, 2, 'home', false, false, true, 'yes', 'there'],
-        ['full', false, 1, 'stay', true, false, true, 'no', 'there'],
-        ['full', false, 2, 'home', true, true, true, 'no', 'there'],
-        ['to', true, 2, 'home', false, false, true, 'yes', 'there'],
-        ['to', false, 1, 'stay', true, false, true, 'no', 'there'],
-        ['to', false, 2, 'home', true, true, true, 'yes', 'way'],
-        ['to', false, 1, 'home', true, false, false, 'no', 'there']
-      ];
-      for (const [trip, back, days, finish, fp, d1, next, stay, where] of cases) {
-        const r = await look(trip, back, days, finish),
-          id = `${trip}${back ? ' and back' : ''}, ${days} day(s), ${finish}`;
-        check(
-          r.finishPick === fp && r.day1Pick === d1 && r.next === next && r.stay === stay && r.where === where,
-          id,
-          r
-        );
-      }
-      // plan end to end: two days to Windsor, night on the way, Day 1 as set, a date
       await run(() => {
-        $('input[name=trip][value=to]').click();
-        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
-        $('input[name=toback][value=one]').click();
-        $('input[name=days][value="2"]').click();
-        $('input[name=finish][value=home]').click();
+        choose({trip: 'to', dest: {lat: 51.45, lon: -0.6, name: 'Windsor'}, back: false, days: 2, finish: 'home'});
         $('input[name=day1][value=own]').click();
         $('#day1Mi').value = '6';
         $('#day1Mi').dispatchEvent(new Event('input', {bubbles: true}));
@@ -370,46 +330,459 @@ const TESTS = [
         $('#leaveIn').dispatchEvent(new Event('change', {bubbles: true}));
       });
       const sum = await page.evaluate(() => $('#planSum').textContent);
-      check(
-        sum === 'Two days · From Farnborough · Hike · To Windsor',
-        'the folded summary reads in the new order',
-        sum
-      );
+      check(sum === 'Two days · From Farnborough · Hike · To Windsor', 'the folded summary reads in order', sum);
       await run(() => plan(), null, 5000);
       const d = await page.evaluate(() => ({
         way: last && last.data.stayWay,
-        day1: last && last.data.day1Km / KM,
-        leave: last && new Date(last.data.leave).toString()
+        day1: Itinerary.day1Share(last.data) * last.km,
+        leave: last && new Date(last.data.leave).toString(),
+        sets: $('#itinBody .itime').textContent
       }));
-      check(d.way && Math.abs(d.day1 - 6) < 0.3, 'plans two days with the night 6 miles in', d);
-      check(/Sat Dec 05 2026 09:30/.test(d.leave), 'sets off on the chosen date and time', d.leave);
+      check(d.way && Math.abs(d.day1 / 1.609344 - 6) < 0.3, 'plans two days with Day 1 ending 6 miles in', d);
+      check(/Sat Dec 05 2026 09:30/.test(d.leave) && /^Sets off 09:30/.test(d.sets), 'sets off on the chosen date and time', d);
       // kept for next time (the test browser clears storage on every load, so read what was saved), except the date
       const k = await page.evaluate(() => JSON.parse(localStorage.getItem('milestone-np') || '{}'));
-      check(k.on && k.days === '2' && k.day1 === 'own' && k.day1Mi === '6', 'the new planner and its choices are kept', k);
-      check(!('date' in k) && !JSON.stringify(k).includes('2026-12-05'), 'the date is not kept');
-      // reset puts the new choices back too
-      await run(() => resetOpts());
+      check(k.days === '2' && k.day1 === 'own' && k.day1Mi === '6', 'the choices are kept for next time', k);
+      check(!JSON.stringify(k).includes('2026-12-05'), 'the date is not kept');
+      await run(() => document.querySelector('[data-reset-all]').click(), null, 800);
+      const r = await page.evaluate(() => ({
+        c: [val('days'), val('finish'), val('day1'), val('trip')].join(' '),
+        route: !!last,
+        sum: $('#planSum').textContent
+      }));
       check(
-        await page.evaluate(() => val('days') === '1' && val('finish') === 'home' && val('day1') === 'auto'),
-        'Reset all options: single day, home the same day'
+        r.c === '1 home auto round' && !r.route && r.sum.startsWith('Single day · From Farnborough'),
+        'Reset all options: single day, home the same day, start kept, route cleared',
+        r
       );
-      // off again: the current planner exactly as it was
-      await run(() => $('#npOn').click());
-      await run(() => moreOpen(true));
-      const after = await visible();
-      check(after === before, 'switched off, the current planner is exactly as it was', {before, after});
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
   },
   {
-    name: 'new planner: itinerary',
+    name: 'stops, a place to stay and the panel',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'half', days: 2, miles: 20});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 5000);
+      let s = await state(page);
+      check(s.title === 'Two days: Half way & back', 'plans a two-day half way & back', s.title);
+      check(await shown(page, 'itinSec'), 'Your trip appears');
+      await run(
+        () => {
+          window.__sheet.to('full');
+          $('.side').scrollTop = 900;
+        },
+        null,
+        400
+      );
+      await run(
+        () => {
+          setRadio('poi', 'both');
+          poiRefresh();
+        },
+        null,
+        3000
+      );
+      s = await state(page);
+      check(s.sheet === 'full' && s.scroll === 900 && !s.mapmode, 'choosing Pubs/Cafés leaves the panel where it was', s);
+      await run(
+        () => {
+          const d = last.data;
+          poiApply({
+            ...d,
+            preStops: {c: d.c, km: d.km, asc: d.asc, vias: d.vias || []},
+            vias: (d.vias || []).concat([
+              {name: 'The Exchequer', lat: d.c[30][0], lon: d.c[30][1], poi: true, type: 'pub'}
+            ])
+          });
+          poiFocus();
+        },
+        null,
+        1500
+      );
+      s = await state(page);
+      check(s.sheet === 'full' && s.scroll === 900, 'adding a stop leaves the panel where it was', s);
+      await run(() => document.querySelector('[data-stay=night]').click(), null, 9000);
+      s = await state(page);
+      check(s.stayAt === 'Fox Inn', 'Stay here sets the place to stay', s.stayAt);
+      check(s.stops.includes('The Exchequer'), 'the pub stop survives choosing a place to stay', s.stops);
+      check(
+        await page.evaluate(() => /Your stay tonight/.test($('#itinBody').textContent)),
+        'Your trip shows it as your stay tonight'
+      );
+      await run(() => {
+        window.__sheet.to('full');
+        $('.side').scrollTop = 700;
+        mapMode(true);
+      });
+      await run(() => mapMode(false));
+      await run(() => window.__sheet.to('full'), null, 500);
+      s = await state(page);
+      check(s.scroll === 700, 'back from the map, the panel returns to your place', s.scroll);
+      await run(() => toggleSave());
+      await run(() => {
+        choose({trip: 'round'});
+        syncUI();
+      });
+      await run(() => $('#savedList [data-open]').click(), null, 1500);
+      check((await state(page)).btn === 'Let’s go', 'opening a saved route is ready to go (no false re-plan)');
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 're-plan button',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        setMiles(20);
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 4000);
+      await run(() => choose({trip: 'full', days: 2}));
+      check((await state(page)).btn === 'Re-plan with new options', 'a new trip type asks to re-plan');
+      await run(
+        () => {
+          const d = last.data;
+          poiApply({
+            ...d,
+            vias: (d.vias || []).concat([
+              {name: 'The Exchequer', lat: d.c[40][0], lon: d.c[40][1], poi: true, type: 'pub', on: true}
+            ])
+          });
+        },
+        null,
+        1500
+      );
+      check((await state(page)).btn === 'Re-plan with new options', 'adding a stop still asks to re-plan');
+      await run(() => $('#goBtn').click(), null, 6000);
+      const s = await state(page);
+      check(/^Two days: To /.test(s.title) && (await shown(page, 'itinSec')), 're-planned as a two-day trip', s.title);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'a day too long, and finishing after dark',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'full', miles: 48});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 500);
+      // wait until planning has really finished (a busy machine can take longer than a fixed wait)
+      await page.waitForFunction(() => !PLANNING && last && !$('#itinSec').hidden, null, {timeout: 20000});
+      await page.waitForTimeout(500);
+      const r0 = await page.evaluate(() => ({
+        km: last.km,
+        t: last.data.t,
+        warn: ($('#itinBody .iwarn') || {}).textContent || '',
+        two: !!document.querySelector('[data-make-two]')
+      }));
+      check(/more than one day should be/.test(r0.warn) && r0.two, 'a single day that is too long says so, and offers two days', r0);
+      await run(() => document.querySelector('[data-make-two]').click(), null, 1000);
+      const r1 = await page.evaluate(() => ({
+        km: last.km,
+        t: last.data.t,
+        title: $('#resTitle').textContent,
+        desc: $('#itinDesc').textContent,
+        warn: !!$('#itinBody .iwarn')
+      }));
+      check(
+        r1.km === r0.km && r1.t === r0.t && r1.title.startsWith('Two days') && r1.desc.startsWith('Two days · 1 night') && !r1.warn,
+        'Make it two days keeps the same route, split over two days',
+        {r0, r1}
+      );
+      await run(() => {
+        choose({days: 1, trip: 'half', miles: 15});
+        $('#leaveIn').value = '14:00';
+        syncUI();
+      });
+      await run(() => plan(), null, 5000);
+      check(
+        /finishes after dark/.test(await page.evaluate(() => $('#itinBody').textContent)),
+        'setting off at 2pm: Your trip warns it finishes after dark'
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'to a place: a night on the way',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(() => {
+        pick({label: 'Glasgow', lat: 55.8609, lon: -4.2514});
+        choose({trip: 'to', dest: {lat: 55.9533, lon: -3.1883, name: 'Edinburgh'}, back: false, days: 2});
+      });
+      check(await shown(page, 'day1Pick'), 'two days one way: asks where Day 1 ends');
+      await run(() => plan(), null, 5000);
+      const p0 = await page.evaluate(() => ({
+        routes: [...document.querySelectorAll('#itinBody .iroute')].map(e => e.textContent),
+        list: document.querySelectorAll('[data-stay=night]').length
+      }));
+      check(
+        /^Glasgow → about [\d.]+ mi along$/.test(p0.routes[0]) && p0.list > 0,
+        'plans straight away: Day 1 ends about half way, with places to stay there',
+        p0
+      );
+      await run(() => document.querySelector('[data-stay=night]').click(), null, 5000);
+      const r = await page.evaluate(() => ({
+        dest: DEST && DEST.name,
+        stop: STAYWAY && STAYWAY.name,
+        title: $('#resTitle').textContent,
+        routes: [...document.querySelectorAll('#itinBody .iroute')].map(e => e.textContent)
+      }));
+      check(r.dest === 'Edinburgh' && !!r.stop, 'picking a place keeps Edinburgh as the destination', r);
+      check(r.title === 'Two days: To Edinburgh', 'plans two days to Edinburgh', r.title);
+      check(
+        r.routes[0] === 'Glasgow → ' + r.stop && r.routes[1] === r.stop + ' → Edinburgh',
+        'Day 1 ends at the place, Day 2 carries on to Edinburgh',
+        r.routes
+      );
+      // back to a single day takes the place away: that needs a new plan, and it says so
+      await run(() => choose({days: 1}));
+      check(
+        await page.evaluate(() => !!$('#itinSec .stalenote') && /Re-plan/.test($('#goBtn').textContent)),
+        'back to a single day marks the trip out of date'
+      );
+      await run(() => choose({days: 2}));
+      check(await page.evaluate(() => !document.querySelector('.stalenote')), 'and the mark goes when it matches again');
+      // a different destination forgets the place on the way
+      await run(() => setDest({lat: 56.462, lon: -2.9707, name: 'Dundee'}));
+      check(await page.evaluate(() => STAYWAY === null), 'a new destination forgets the place to stay on the way');
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'to a place: staying there keeps its name',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'to', dest: {lat: 51.45, lon: -0.6, name: 'Windsor'}, back: true, days: 2});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 4500);
+      await run(() => document.querySelector('[data-stay=night]').click(), null, 4500);
+      let r = await page.evaluate(() => ({
+        dest: DEST.name,
+        to: $('#toIn').value,
+        title: $('#resTitle').textContent,
+        stay: DEST.stay && DEST.stay.name
+      }));
+      check(
+        r.dest === 'Windsor' && r.to === 'Windsor' && r.title === 'Two days: To Windsor and back' && !!r.stay,
+        'there and back: the night is at a place in Windsor, and the trip is still to Windsor',
+        r
+      );
+      await run(() => choose({back: false, days: 1, finish: 'stay'}));
+      await run(() => plan(), null, 4500);
+      const km = await page.evaluate(() => last.km);
+      await run(() => document.querySelector('[data-stay=final]').click(), null, 1500);
+      r = await page.evaluate(() => ({
+        km: last.km,
+        dest: DEST.name,
+        title: $('#resTitle').textContent,
+        heads: [...document.querySelectorAll('#itinBody .ihead')].map(e => e.textContent).join('|')
+      }));
+      check(
+        r.km === km && r.dest === 'Windsor' && /^To Windsor/.test(r.title) && /Night 1 · .* · at the finish/.test(r.heads),
+        'one way with a night at the finish: the route and its name stay, the night is added',
+        r
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'Ask Claude: two-day trips',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      // stand-ins: Claude's reply goes through the real coach function's filter (supabase/functions/coach),
+      // and place names resolve to fixed points
+      await run(() => {
+        const at = {
+          glasgow: {lat: 55.8609, lon: -4.2514, label: 'Glasgow'},
+          edinburgh: {lat: 55.9533, lon: -3.1883, label: 'Edinburgh'}
+        };
+        geocode = async q => at[q.split(',')[0].trim().toLowerCase()];
+        placeSearch = async q => [at[q.split(',')[0].trim().toLowerCase()]];
+        AI.client = {
+          auth: {getSession: async () => ({data: {session: {user: {email: 'test@example.com'}}}})},
+          functions: {invoke: async () => ({data: {...window.NEXT_REPLY, used: 1}})}
+        };
+      });
+      const ask = async (text, reply, wait = 3000) => {
+        const out = coachSplit(reply);
+        await page.evaluate(r => (window.NEXT_REPLY = r), out);
+        await run(t => aiSend(t), text, wait);
+        return out;
+      };
+      const r1 = await ask(
+        'Walk from Glasgow to Edinburgh over two days, stopping after about 25 miles, off at half eight on day 2',
+        'Planning two days with the night about 25 miles in.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"activity":"hike","trip":"to","destination":{"name":"Edinburgh","query":"Edinburgh"},"stay":true,"stay_where":"way","day1_miles":25,"leave2":"8:30","hotel":"made up"}</plan>',
+        7000
+      );
+      check(!('hotel' in r1.plan), 'the coach function drops anything it doesn’t know');
+      const a = await page.evaluate(() => ({
+        p: Planner.prefs(),
+        way: STAYWAYON(),
+        planned: !!last,
+        found: document.querySelectorAll('[data-stay=night]').length,
+        said: $('#aiOut').textContent
+      }));
+      check(
+        a.way && a.p.days === 2 && Math.round(a.p.day1 / 1609.344) === 25 && a.p.nextLeave === '08:30',
+        'the app sets two days, Day 1 about 25 miles, setting off at 08:30 next morning',
+        a.p
+      );
+      check(a.planned && a.found > 0, 'it plans both days and lists places to stay where Day 1 ends', a);
+      check(/Pick where to stay at the end of Day 1 in Your trip/.test(a.said), 'and says where to pick one', a.said);
+      await run(() => document.querySelector('[data-stay=night]').click(), null, 5000);
+      const st = await page.evaluate(() => ({s: aiState(), sum: routeSummary()}));
+      const n = st.s.last_route && st.s.last_route.overnight;
+      check(
+        st.s.settings.stay && st.s.settings.stay_where === 'way' && st.s.settings.destination === 'Edinburgh',
+        'Claude is told the overnight settings',
+        st.s.settings
+      );
+      check(n && n.day1.miles > 0 && n.day2.miles > 0 && n.day2.leave === '08:30' && !!n.place_to_stay, 'and both days', n);
+      check(/Night at .+\. Day 1 is [\d.]+ miles, Day 2 is [\d.]+ miles\./.test(st.sum), 'the spoken summary covers both days', st.sum);
+      await ask(
+        'Plan a 6 mile walk from Glasgow',
+        'Planning a 6 mile loop.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"miles":6}</plan>',
+        5000
+      );
+      const f = await page.evaluate(() => ({p: Planner.prefs(), way: STAYWAY}));
+      check(
+        f.p.days === 1 && !f.p.finishStay && f.p.day1 === 'auto' && f.p.nextLeave === '09:00' && f.p.trip === 'round' && !f.way,
+        'a new request starts as a single day, home the same day',
+        f
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'two days: Day 1 and Day 2 everywhere',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'half', days: 2, miles: 20});
+        $('#leaveIn').value = '10:00';
+        $('#leave2In').value = '10:30';
+        syncUI();
+      }, FARNBOROUGH);
+      check(await shown(page, 'leave2Row'), 'the next-morning time is offered');
+      await run(() => plan(), null, 6000);
+      const r = await page.evaluate(() => ({
+        wx2: ($('#wxDay2') || {}).textContent || '',
+        ck: $('#checkSec').textContent.replace(/\s+/g, ' '),
+        places: Object.keys(WX).length,
+        itin: $('#itinBody').textContent.replace(/\s+/g, ' ')
+      }));
+      check(/Day 2 · Thu 3 Dec.*Sets off 10:30/.test(r.itin), 'Your trip: Day 2 on Thursday at 10:30', r.itin.slice(0, 300));
+      check(/Day 2 · Thursday from 10:30 · the turnaround/.test(r.wx2), 'the Weather card has a Day 2 line for where you sleep', r.wx2);
+      check(r.places >= 2, 'Day 2 weather is fetched for where you sleep, not the start', r.places);
+      check(
+        /Day 1 · Wednesday from 10:00/.test(r.ck) && /Day 2 · Thursday from 10:30/.test(r.ck),
+        'Before you go has Day 1 and Day 2 weather',
+        r.ck.slice(0, 160)
+      );
+      await run(() => goSheet(), null, 300);
+      check(
+        await page.evaluate(() => !!document.querySelector('[data-gopick=day1]') && !!document.querySelector('[data-gopick=day2]')),
+        'Let’s go offers Day 1 and Day 2 GPX files'
+      );
+      const g = await page.evaluate(() => {
+        const n = x => (x.match(/<trkpt/g) || []).length;
+        return {all: n(gpxData().x), d1: n(gpxData(1).x), d2: n(gpxData(2).x)};
+      });
+      check(g.d1 > 0 && g.d2 > 0 && Math.abs(g.d1 + g.d2 - g.all) <= 1, 'Day 1 and Day 2 GPX files split the route', g);
+      await run(() => $('#goOv') && ($('#goOv').hidden = true));
+      await run(() => choose({trip: 'full', days: 1, finish: 'stay'}));
+      await run(() => plan(), null, 6000);
+      const f = await page.evaluate(() => ({home: $('#homeSec').textContent, itin: $('#itinBody').textContent}));
+      check(
+        /When I head home \(Thu ~10:30\)/.test(f.home),
+        'a night at the finish: Getting home looks at trains when you head home next morning',
+        (f.home.match(/When I[^)]*\)/) || [''])[0]
+      );
+      check(/Getting home · Thu 3 Dec/.test(f.itin), 'and Your trip says the same', f.itin.slice(-200));
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'places to stay when map data is busy',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true});
+      await run(s => {
+        pick(s);
+        choose({trip: 'to', dest: {lat: 51.45, lon: -0.6, name: 'Windsor'}, back: false, days: 2});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 12000);
+      const t = await page.evaluate(() => $('#ilist-between').textContent);
+      check(/Backup stay/.test(t), 'falls back to the backup search', t.slice(0, 100));
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'places to stay when map data is busy and the backup finds nothing',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true, photonEmpty: true});
+      await run(s => {
+        pick(s);
+        choose({trip: 'to', dest: {lat: 51.45, lon: -0.6, name: 'Windsor'}, back: false, finish: 'stay'});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 14000);
+      const t = await page.evaluate(() => $('#ilist-finish').textContent);
+      check(/No places to stay on the map near/.test(t) && !/busy/.test(t), 'says nothing was found, not that the service is busy', t.slice(0, 160));
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'places to stay when map data is slow',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b, {overpassSlow: 30000});
+      await run(s => {
+        pick(s);
+        choose({trip: 'full', finish: 'stay', miles: 30});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 3000);
+      await run(
+        () => {
+          setRadio('poi', 'pubs');
+          poiRefresh();
+        },
+        null,
+        7000
+      );
+      const t1 = await page.evaluate(() => $('#ilist-finish').textContent + ' | ' + $('#poiNote').textContent);
+      check(/Still looking/.test(t1), 'after a few seconds the spinners say the service is slow', t1.slice(0, 160));
+      await page.waitForTimeout(8000);
+      const t2 = await page.evaluate(() => $('#ilist-finish').textContent);
+      check(/Backup stay/.test(t2), 'places to stay appear from the backup within about 20 seconds', t2.slice(0, 120));
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'Your trip',
     async run(b) {
       // one fresh page per trip; each plans, optionally picks the first place to stay, and reads the itinerary
       const trip = async (set, pick) => {
         const {page, errors, ctx, run} = await openApp(b);
         await run(s => {
-          $('#npOn').click();
           pick(s);
         }, FARNBOROUGH);
         await run(set);
@@ -423,12 +796,11 @@ const TESTS = [
               routes: [...document.querySelectorAll('#itinBody .iroute')].map(e => e.textContent),
               met: [...document.querySelectorAll('#itinBody .iday .imet')].map(e => e.textContent),
               list: {
-                night: document.querySelectorAll('[data-stay=np-night]').length,
-                final: document.querySelectorAll('[data-stay=np-final]').length
+                night: document.querySelectorAll('[data-stay=night]').length,
+                final: document.querySelectorAll('[data-stay=final]').length
               },
               shown: {
                 itin: !$('#itinSec').hidden,
-                stay: !$('#staySec').hidden,
                 trip: !$('#tripSec').hidden,
                 step: !$('#npStep2').hidden
               },
@@ -440,7 +812,7 @@ const TESTS = [
         const before = await read();
         let after = null;
         if (pick) {
-          await run(k => document.querySelector(`[data-stay=np-${k}]`).click(), pick, 5000);
+          await run(k => document.querySelector(`[data-stay=${k}]`).click(), pick, 5000);
           after = await read();
         }
         return {before, after, page, errors, ctx, run};
@@ -453,8 +825,8 @@ const TESTS = [
 
       let t = await trip(() => setMiles(10));
       check(
-        t.before.shown.itin && t.before.shown.step && !t.before.shown.stay && !t.before.shown.trip,
-        'the itinerary replaces Your night away and Trip summary',
+        t.before.shown.itin && t.before.shown.step && !t.before.shown.trip,
+        'Your trip shows, and the progress section stays hidden until you track',
         t.before.shown
       );
       check(
@@ -465,7 +837,7 @@ const TESTS = [
         t.before
       );
       check(adds(t.before), 'the day matches the route total', t.before);
-      await t.run(() => document.querySelector('[data-np-bed]').click(), null, 2500);
+      await t.run(() => document.querySelector('[data-bed-near]').click(), null, 2500);
       check(
         await t.page.evaluate(() => $('#tripBeds').closest('#itinBody') && $('#tripBeds').textContent.length > 0),
         'Find a bed near me shows its results in the itinerary'
@@ -540,13 +912,6 @@ const TESTS = [
         await t.page.evaluate(() => !!$('#itinSec .stalenote')),
         'changing an option marks the itinerary out of date'
       );
-      // the new planner off: the old sections come back with the next plan
-      await t.run(() => $('#npOn').click());
-      await t.run(() => plan(), null, 5000);
-      check(
-        await t.page.evaluate(() => $('#itinSec').hidden && $('#npStep2').hidden && !$('#tripSec').hidden),
-        'switched off, the old sections are back'
-      );
       check(!t.errors.length, 'no errors', t.errors);
       await t.ctx.close();
 
@@ -614,11 +979,10 @@ const TESTS = [
     }
   },
   {
-    name: 'new planner: My location is named by its town',
+    name: 'My location is named by its town',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
       await run(() => {
-        $('#npOn').click();
         $('#locBtn').click();
       }, null, 1500);
       await run(() => setMiles(8), null, 300);
@@ -634,572 +998,6 @@ const TESTS = [
     }
   },
   {
-    name: 'start search',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      check(!(await page.evaluate(() => !!$('#mPanel #startIn'))), 'no search box on the map');
-      check(await page.evaluate(() => !!$('#planCard #startIn')), 'search box is in Plan your trip');
-      await page.click('#startIn');
-      await page.keyboard.type('Lew', {delay: 60});
-      await page.waitForTimeout(1500);
-      const n = await page.evaluate(() => document.querySelectorAll('#sugg button[data-i]').length);
-      check(n > 0, 'suggestions appear as you type', n);
-      await run(() => $('#sugg button[data-i]').click(), null, 800);
-      const s = await state(page);
-      check(s.sum.startsWith('From Lewes'), 'picking a suggestion sets the start', s.sum);
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'overnight journey: stops, stay, panel',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      await run(s => {
-        pick(s);
-        setMiles(20);
-        moreOpen(true);
-        $('input[name=trip][value=half]').click();
-        $('input[name=stay][value=yes]').click();
-      }, FARNBOROUGH);
-      await run(() => plan(), null, 5000);
-      let s = await state(page);
-      check(s.title === 'Two days: Half way & back', 'plans a two-day half way & back', s.title);
-      check(await shown(page, 'staySec'), 'Your night away appears');
-      await run(
-        () => {
-          window.__sheet.to('full');
-          $('.side').scrollTop = 900;
-        },
-        null,
-        400
-      );
-      await run(
-        () => {
-          setRadio('poi', 'both');
-          poiRefresh();
-        },
-        null,
-        3000
-      );
-      s = await state(page);
-      check(
-        s.sheet === 'full' && s.scroll === 900 && !s.mapmode,
-        'choosing Pubs/Cafés leaves the panel where it was',
-        s
-      );
-      await run(
-        () => {
-          const d = last.data;
-          poiApply({
-            ...d,
-            preStops: {c: d.c, km: d.km, asc: d.asc, vias: d.vias || []},
-            vias: (d.vias || []).concat([
-              {name: 'The Exchequer', lat: d.c[30][0], lon: d.c[30][1], poi: true, type: 'pub'}
-            ])
-          });
-          poiFocus();
-        },
-        null,
-        1500
-      );
-      s = await state(page);
-      check(s.sheet === 'full' && s.scroll === 900, 'adding a stop leaves the panel where it was', s);
-      await run(() => $('#staySec [data-stay]').click(), null, 9000);
-      s = await state(page);
-      check(s.stayAt === 'Fox Inn', 'Stay here sets the stay', s.stayAt);
-      check(s.stops.includes('The Exchequer'), 'the pub stop survives picking a stay', s.stops);
-      check(
-        await page.evaluate(() => /tonight/.test($('#stayCard').textContent)),
-        'Your night away shows the stay tonight'
-      );
-      await run(() => {
-        window.__sheet.to('full');
-        $('.side').scrollTop = 700;
-        mapMode(true);
-      });
-      await run(() => mapMode(false));
-      await run(() => window.__sheet.to('full'), null, 500);
-      s = await state(page);
-      check(s.scroll === 700, 'back from the map, the panel returns to your place', s.scroll);
-      await run(() => toggleSave());
-      await run(() => {
-        $('input[name=trip][value=round]').click();
-        syncUI();
-      });
-      await run(() => $('#savedList [data-open]').click(), null, 1500);
-      check((await state(page)).btn === 'Let’s go', 'opening a saved route is ready to go (no false re-plan)');
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 're-plan button and reset',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      await run(s => {
-        pick(s);
-        setMiles(20);
-      }, FARNBOROUGH);
-      await run(() => plan(), null, 4000);
-      await run(() => {
-        $('input[name=trip][value=full]').click();
-        $('input[name=stay][value=yes]').click();
-      });
-      check((await state(page)).btn === 'Re-plan with new options', 'changing options asks to re-plan');
-      await run(
-        () => {
-          const d = last.data;
-          poiApply({
-            ...d,
-            vias: (d.vias || []).concat([
-              {name: 'The Exchequer', lat: d.c[40][0], lon: d.c[40][1], poi: true, type: 'pub', on: true}
-            ])
-          });
-        },
-        null,
-        1500
-      );
-      check((await state(page)).btn === 'Re-plan with new options', 'adding a stop still asks to re-plan');
-      await run(() => $('#goBtn').click(), null, 6000);
-      let s = await state(page);
-      check(
-        /^Two days: To /.test(s.title) && (await shown(page, 'staySec')),
-        're-planned as a two-day trip with Your night away',
-        s.title
-      );
-      check(await page.evaluate(() => !!$('#tripCard #resetBtn')), 'Reset all options is in the trip summary');
-      await run(() => $('#resetBtn').click(), null, 800);
-      s = await state(page);
-      check(
-        !s.route && s.miles === '' && s.btn === 'Choose a distance' && s.sum.startsWith('From Farnborough'),
-        'Reset clears options, distance and route, keeps the start',
-        s
-      );
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'late finish offer',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      await run(s => {
-        pick(s);
-        setMiles(15);
-        $('#leaveIn').value = '17:00';
-        syncUI();
-      }, FARNBOROUGH);
-      await run(() => moreOpen(true));
-      await run(() => {
-        $('input[name=trip][value=half]').click();
-      });
-      await run(() => plan(), null, 4500);
-      check(await page.evaluate(() => !!$('#tripStay')), 'a trip finishing late offers to make it overnight');
-      const km = await page.evaluate(() => last.data.km);
-      await run(() => $('#tripStay').click(), null, 3000);
-      const s = await state(page);
-      check(
-        /^Two days/.test(s.title) && (await page.evaluate(() => last.data.km)) === km,
-        'Make it overnight keeps the same route',
-        s.title
-      );
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'to a place: a night on the way',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      await run(() => {
-        pick({label: 'Glasgow', lat: 55.8609, lon: -4.2514});
-        moreOpen(true);
-        $('input[name=trip][value=to]').click();
-        setDest({lat: 55.9533, lon: -3.1883, name: 'Edinburgh'});
-        $('input[name=toback][value=one]').click();
-        $('input[name=stay][value=yes]').click();
-        syncUI();
-      });
-      check(await shown(page, 'stayWhereBlk'), 'asks where you stay: at Edinburgh or on the way');
-      check(!(await shown(page, 'stayFind')), 'no Day 1 finder while staying at the destination');
-      await run(() => $('input[name=stayWhere][value=way]').click());
-      check(await shown(page, 'stayFind'), 'the Day 1 distance appears for a night on the way');
-      check(!(await page.evaluate(() => !!$('#stayGo'))), 'and no second place-to-stay finder in More options');
-      const mi = +(await page.evaluate(() => $('#stayMi').value));
-      check(mi >= 20 && mi <= 30, 'Day 1 starts at about half the way', mi);
-      await run(() => plan(), null, 5000);
-      const p0 = await page.evaluate(() => ({
-        planned: !!last,
-        day1: last && last.data.day1Km / KM,
-        night: $('#stayCard').textContent,
-        trip: $('#tripCard').textContent
-      }));
-      check(p0.planned, 'it plans straight away, before a place to stay is chosen');
-      check(Math.abs(p0.day1 - mi) < 1, 'Day 1 ends at the Day 1 distance', [p0.day1, mi]);
-      check(
-        /Day 1.*Glasgow to about [\d.]+ mi along.*Tonight.*Pick a place to stay below.*Day 2.*On to Edinburgh/.test(p0.night),
-        'Your night away shows Day 1, tonight (to choose) and Day 2',
-        p0.night.slice(0, 220)
-      );
-      check(/End of Day 1/.test(p0.trip), 'the trip summary marks the end of Day 1', p0.trip.slice(0, 200));
-      await run(() => $('#stayCard [data-stay]').click(), null, 5000);
-      const chosen = await page.evaluate(() => ({dest: DEST && DEST.name, stop: STAYWAY && STAYWAY.name}));
-      check(chosen.dest === 'Edinburgh' && !!chosen.stop, 'picking a place keeps Edinburgh as the destination', chosen);
-      const r = await page.evaluate(() => ({
-        title: $('#resTitle').textContent,
-        day1: last.data.day1Km,
-        km: last.data.km,
-        trip: $('#tripCard').textContent.replace(/\s+/g, ' ')
-      }));
-      check(r.title === 'Two days: To Edinburgh', 'plans two days to Edinburgh', r.title);
-      check(r.day1 > 0 && r.day1 < r.km * 0.8, 'Day 1 ends at the stop, part way', [r.day1, r.km]);
-      check(
-        r.trip.includes(chosen.stop) && /Day 2/.test(r.trip) && /Edinburgh/.test(r.trip),
-        'trip summary: Day 1 to the stop, Day 2 on to Edinburgh',
-        r.trip.slice(0, 200)
-      );
-      check(
-        await page.evaluate(
-          () => /Tonight/.test($('#stayCard .splan').textContent) && !!$('#stayCard .stayyours')
-        ),
-        'Your night away shows the stop as tonight'
-      );
-      await run(() => $('input[name=stay][value=no]').click());
-      const st = await page.evaluate(() => ({
-        n: document.querySelectorAll('.stalenote').length,
-        btn: $('#goBtn').textContent
-      }));
-      check(st.n === 3 && /Re-plan/.test(st.btn), 'changing an option flags the route on screen as out of date', st);
-      await run(() => $('input[name=stay][value=yes]').click());
-      check(
-        await page.evaluate(() => !document.querySelector('.stalenote')),
-        'and the flag goes when the options match again'
-      );
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'to a place: changing destination and a too-long Day 1',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      await run(() => {
-        pick({label: 'Glasgow', lat: 55.8609, lon: -4.2514});
-        moreOpen(true);
-        $('input[name=trip][value=to]').click();
-        $('input[name=stay][value=yes]').click();
-        setDest({lat: 56.462, lon: -2.9707, name: 'Dundee'});
-      });
-      await run(() => setDest({lat: 55.9533, lon: -3.1883, name: 'Edinburgh'}));
-      const r = await page.evaluate(() => ({
-        lbl: $('#stayThereLbl').textContent,
-        nested: !!$('#stayThereLbl span'),
-        mi: +$('#stayMi').value,
-        hint: $('#stayMiHint').textContent
-      }));
-      check(r.lbl === 'At Edinburgh', 'the button follows the new destination', r.lbl);
-      const h1 = await page.evaluate(() => $('#stayHint').textContent);
-      await run(() => $('input[name=stayWhere][value=way]').click());
-      const h2 = await page.evaluate(() => $('#stayHint').textContent);
-      await run(() => $('input[name=stayWhere][value=there]').click());
-      check(
-        /^Stay at Edinburgh/.test(h1) && /^Stop for the night on the way, then carry on to Edinburgh/.test(h2),
-        'the explanation under the choice changes with it',
-        [h1, h2]
-      );
-      check(
-        await page.evaluate(() => {
-          const a = $('#stayWhereBlk'),
-            h = $('#stayHint');
-          return !!(a.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
-        }),
-        'the explanation sits under the choice'
-      );
-      check(!r.nested, 'the button is one label like the others');
-      check(
-        r.mi >= 22 && r.mi <= 30 && /half way is about/.test(r.hint),
-        'Day 1 miles follow the new destination and say they are half way',
-        r
-      );
-      await run(() => plan(), null, 5000);
-      check(await page.evaluate(() => !!$('#tripWay')), 'a Day 1 far too long to walk offers to stop on the way');
-      await run(() => $('#tripWay').click(), null, 400);
-      check(
-        (await page.evaluate(() => val('stayWhere') === 'way')) && (await shown(page, 'stayFind')),
-        'Stop on the way opens the Day 1 finder'
-      );
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'Ask Claude: overnight trips',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      // stand-ins: Claude's reply goes through the real coach function's filter (supabase/functions/coach),
-      // and place names resolve to fixed points
-      await run(() => {
-        const at = {
-          glasgow: {lat: 55.8609, lon: -4.2514, label: 'Glasgow'},
-          edinburgh: {lat: 55.9533, lon: -3.1883, label: 'Edinburgh'}
-        };
-        geocode = async q => at[q.split(',')[0].trim().toLowerCase()];
-        placeSearch = async q => [at[q.split(',')[0].trim().toLowerCase()]];
-        AI.client = {
-          auth: {getSession: async () => ({data: {session: {user: {email: 'test@example.com'}}}})},
-          functions: {invoke: async () => ({data: {...window.NEXT_REPLY, used: 1}})}
-        };
-      });
-      const ask = async (text, reply, wait = 3000) => {
-        const out = coachSplit(reply);
-        await page.evaluate(r => (window.NEXT_REPLY = r), out);
-        await run(t => aiSend(t), text, wait);
-        return out;
-      };
-      const r1 = await ask(
-        'Walk from Glasgow to Edinburgh over two days, stopping after about 25 miles, off at half eight on day 2',
-        'Planning two days with the night about 25 miles in; pick where to stay in Your night away.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"activity":"hike","trip":"to","destination":{"name":"Edinburgh","query":"Edinburgh"},"stay":true,"stay_where":"way","day1_miles":25,"leave2":"8:30","hotel":"made up"}</plan>',
-        7000
-      );
-      check(
-        r1.plan.stay === true &&
-          r1.plan.stay_where === 'way' &&
-          r1.plan.day1_miles === 25 &&
-          r1.plan.leave2 === '08:30',
-        'the coach function passes the overnight settings through',
-        r1.plan
-      );
-      check(!('hotel' in r1.plan), 'and drops anything it doesn’t know');
-      const a = await page.evaluate(() => ({
-        way: STAYWAYON(),
-        mi: $('#stayMi').value,
-        leave2: $('#leave2In').value,
-        planned: !!last,
-        found: document.querySelectorAll('#stayCard [data-stay]').length,
-        said: $('#aiOut').textContent
-      }));
-      check(
-        a.way && a.mi === '25' && a.leave2 === '08:30',
-        'the app sets a night on the way, Day 1 25 miles, Day 2 at 08:30',
-        a
-      );
-      check(a.planned && a.found > 0, 'it plans both days and lists places to stay where Day 1 ends', a);
-      check(/Pick where to stay at the end of Day 1 in Your night away/.test(a.said), 'and says where to pick one', a.said);
-      await run(() => $('#stayCard [data-stay]').click(), null, 5000);
-      const st = await page.evaluate(() => ({s: aiState(), sum: routeSummary()}));
-      const n = st.s.last_route && st.s.last_route.overnight;
-      check(
-        st.s.settings.stay && st.s.settings.stay_where === 'way' && st.s.settings.destination === 'Edinburgh',
-        'Claude is told the overnight settings',
-        st.s.settings
-      );
-      check(
-        n && n.day1.miles > 0 && n.day2.miles > 0 && n.day2.leave === '08:30' && !!n.place_to_stay,
-        'and both days of the planned route',
-        n
-      );
-      check(
-        /Night at .+\. Day 1 is [\d.]+ miles, Day 2 is [\d.]+ miles\./.test(st.sum),
-        'the spoken summary covers both days',
-        st.sum
-      );
-      await ask(
-        'Plan a 6 mile walk from Glasgow',
-        'Planning a 6 mile loop.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"miles":6}</plan>',
-        5000
-      );
-      const f = await page.evaluate(() => ({
-        stay: val('stay'),
-        where: val('stayWhere'),
-        way: STAYWAY,
-        leave2: $('#leave2In').value,
-        trip: val('trip')
-      }));
-      check(
-        f.stay === 'no' && f.where === 'there' && !f.way && f.leave2 === '09:00' && f.trip === 'round',
-        'a new request starts as a day trip again',
-        f
-      );
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'two-day trips: Day 1 and Day 2 everywhere',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      await run(s => {
-        pick(s);
-        setMiles(20);
-        moreOpen(true);
-        $('input[name=trip][value=half]').click();
-        $('input[name=stay][value=yes]').click();
-        $('#leaveIn').value = '10:00';
-        $('#leave2In').value = '10:30';
-        syncUI();
-      }, FARNBOROUGH);
-      check(await shown(page, 'leave2Row'), 'Day 2 setting-off time is offered');
-      await run(() => plan(), null, 6000);
-      const r = await page.evaluate(() => ({
-        sub: $('#resSub').textContent,
-        wx2: ($('#wxDay2') || {}).textContent || '',
-        ck: $('#checkSec').textContent.replace(/\s+/g, ' '),
-        places: Object.keys(WX).length,
-        trip: $('#tripCard').textContent
-      }));
-      check(/Day 1 about .*Day 2 about/.test(r.sub), 'Your route gives each day’s time', r.sub);
-      check(
-        /Day 2 · Thursday from 10:30 · the turnaround/.test(r.wx2),
-        'Weather card has a Day 2 line for where you sleep',
-        r.wx2
-      );
-      check(r.places >= 2, 'Day 2 weather is fetched for where you sleep, not the start', r.places);
-      check(
-        /Day 1 · Wednesday from 10:00/.test(r.ck) && /Day 2 · Thursday from 10:30/.test(r.ck),
-        'Before you go has Day 1 and Day 2 weather',
-        r.ck.slice(0, 160)
-      );
-      check(/You’d finish about/.test(r.ck), 'Before you go says when Day 2 finishes, against sunset');
-      check(
-        /Day 2 · Thursday from 10:30/.test(r.trip),
-        'trip summary’s Day 2 uses the Day 2 time',
-        r.trip.slice(0, 160)
-      );
-      await run(() => goSheet(), null, 300);
-      check(
-        await page.evaluate(
-          () => !!document.querySelector('[data-gopick=day1]') && !!document.querySelector('[data-gopick=day2]')
-        ),
-        'Let’s go offers Day 1 and Day 2 GPX files'
-      );
-      const g = await page.evaluate(() => {
-        const n = x => (x.match(/<trkpt/g) || []).length;
-        return {all: n(gpxData().x), d1: n(gpxData(1).x), d2: n(gpxData(2).x)};
-      });
-      check(g.d1 > 0 && g.d2 > 0 && Math.abs(g.d1 + g.d2 - g.all) <= 1, 'Day 1 and Day 2 GPX files split the route', g);
-      await run(() => $('#goOv') && ($('#goOv').hidden = true));
-      await run(() => {
-        $('input[name=trip][value=full]').click();
-        syncUI();
-      });
-      check(
-        (await page.evaluate(() => $('#leave2Lbl').textContent)) === 'Heading home from',
-        'full distance: Day 2 time is when you head home'
-      );
-      await run(() => plan(), null, 6000);
-      const f = await page.evaluate(() => ({sub: $('#resSub').textContent, home: $('#homeSec').textContent}));
-      check(/Day 1 about/.test(f.sub) && !/Day 2 about/.test(f.sub), 'full distance: only Day 1 is walked', f.sub);
-      check(
-        /When I head home \(Thu ~10:30\)/.test(f.home),
-        'Getting home looks at trains when you head home on Day 2',
-        (f.home.match(/When I[^)]*\)/) || [''])[0]
-      );
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'places to stay when map data is busy',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true});
-      await run(s => {
-        pick(s);
-        moreOpen(true);
-        $('input[name=trip][value=to]').click();
-        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
-        $('input[name=stay][value=yes]').click();
-        $('input[name=stayWhere][value=way]').click();
-      }, FARNBOROUGH);
-      await run(() => plan(), null, 12000);
-      const t = await page.evaluate(() => $('#stayCard').textContent);
-      check(/Backup stay/.test(t), 'falls back to the backup search', t.slice(0, 100));
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'places to stay when map data is busy and the backup finds nothing',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true, photonEmpty: true});
-      await run(s => {
-        pick(s);
-        moreOpen(true);
-        $('input[name=trip][value=to]').click();
-        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
-        $('input[name=stay][value=yes]').click();
-      }, FARNBOROUGH);
-      await run(() => plan(), null, 12000);
-      const t = await page.evaluate(() => $('#stayCard').textContent);
-      check(
-        /No places to stay on the map near/.test(t) && !/busy/.test(t),
-        'says nothing was found, not that the service is busy',
-        t.slice(0, 160)
-      );
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'a place to stay at the destination keeps the destination',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b);
-      await run(s => {
-        pick(s);
-        moreOpen(true);
-        $('input[name=trip][value=to]').click();
-        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
-        $('input[name=stay][value=yes]').click();
-      }, FARNBOROUGH);
-      await run(() => plan(), null, 4500);
-      await run(() => $('#stayCard [data-stay]').click(), null, 4500);
-      const r = await page.evaluate(() => ({
-        dest: DEST.name,
-        stay: DEST.stay && DEST.stay.name,
-        title: $('#resTitle').textContent,
-        to: $('#toIn').value,
-        night: $('#stayCard .splan').textContent
-      }));
-      check(
-        r.dest === 'Windsor' && r.to === 'Windsor' && /Windsor/.test(r.title) && !!r.stay,
-        'the trip is still to Windsor, with the stay as tonight',
-        r
-      );
-      check(new RegExp('Tonight.*' + r.stay).test(r.night), 'Your night away shows it as tonight', r.night);
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
-    name: 'places to stay when map data is slow',
-    async run(b) {
-      const {page, errors, ctx, run} = await openApp(b, {overpassSlow: 30000});
-      await run(s => {
-        pick(s);
-        setMiles(30);
-        moreOpen(true);
-        $('input[name=trip][value=full]').click();
-        $('input[name=stay][value=yes]').click();
-      }, FARNBOROUGH);
-      await run(() => plan(), null, 3000);
-      await run(
-        () => {
-          setRadio('poi', 'pubs');
-          poiRefresh();
-        },
-        null,
-        7000
-      );
-      const t1 = await page.evaluate(() => $('#stayCard').textContent + ' | ' + $('#poiNote').textContent);
-      check(/Still looking/.test(t1), 'after a few seconds the spinners say the service is slow', t1.slice(0, 160));
-      await page.waitForTimeout(8000);
-      const t2 = await page.evaluate(() => $('#stayCard').textContent);
-      check(/Backup stay/.test(t2), 'places to stay appear from the backup within about 20 seconds', t2.slice(0, 120));
-      check(!errors.length, 'no errors', errors);
-      await ctx.close();
-    }
-  },
-  {
     name: 'snapshot of planned trips',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
@@ -1209,14 +1007,13 @@ const TESTS = [
         'resSub',
         'stats',
         'chips',
+        'itinDesc',
+        'itinBody',
         'poiSec',
-        'staySec',
-        'tripSec',
         'homeSec',
         'checkSec',
         'wxSec',
-        'stayCard',
-        'tripBeds'
+        'tripSec'
       ];
       const snap = {};
       const take = async name =>
@@ -1232,62 +1029,36 @@ const TESTS = [
           }
           return o;
         }, IDS));
+      const planned = async (name, set, wait = 4500) => {
+        if (set) await run(set);
+        await run(() => plan(), null, wait);
+        await take(name);
+      };
+      const pickStay = async (kind, name) => {
+        await run(k => document.querySelector(`[data-stay=${k}]`) && document.querySelector(`[data-stay=${k}]`).click(), kind, 6000);
+        await take(name);
+      };
       await run(() => setStart({lat: 51.29, lon: -0.75}, 'Farnborough'), null, 600);
-      await run(() => $('input[name=trip][value=round]').click());
-      await run(() => plan(), null, 3500);
-      await take('round');
+      await planned('round', () => choose({trip: 'round', miles: 10}), 3500);
       await run(() => $('#poiOpen') && $('#poiOpen').click(), null, 2500);
       await take('round + pubs');
-      await run(() => {
-        $('input[name=trip][value=half]').click();
-        setMiles(20);
-      });
-      await run(() => plan(), null, 3500);
-      await take('half');
-      await run(() => $('input[name=stay][value=yes]').click());
-      await run(() => plan(), null, 4000);
-      await take('half + overnight');
-      await run(() => $('#staySec [data-stay]') && $('#staySec [data-stay]').click(), null, 6000);
-      await take('half + overnight + stay picked');
-      await run(() => {
-        $('input[name=stay][value=no]').click();
-        $('input[name=trip][value=full]').click();
-      });
-      await run(() => plan(), null, 4500);
-      await take('full');
-      await run(() => $('input[name=stay][value=yes]').click());
-      await run(() => plan(), null, 4500);
-      await take('full + overnight');
-      await run(() => {
-        $('input[name=stay][value=no]').click();
-        $('input[name=trip][value=to]').click();
-        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
-        $('input[name=toback][value=back]').click();
-      });
-      await run(() => plan(), null, 4500);
-      await take('to Windsor and back');
-      await run(() => $('input[name=toback][value=one]').click());
-      await run(() => plan(), null, 4500);
-      await take('to Windsor one way');
-      await run(() => {
-        moreOpen(true);
-        $('input[name=stay][value=yes]').click();
-        $('input[name=stayWhere][value=way]').click();
-      });
-      await run(() => plan(), null, 4500);
-      await take('to: night on the way, place not chosen');
-      await run(() => $('#stayCard [data-stay]').click(), null, 4500);
-      await take('to: overnight at a stay');
-      await run(() => $('#bedNear').click(), null, 3000);
+      await planned('half', () => choose({trip: 'half', miles: 20}));
+      await planned('half, two days', () => choose({days: 2}));
+      await pickStay('night', 'half, two days, place chosen');
+      await planned('full', () => choose({days: 1, trip: 'full'}));
+      await planned('full + stay at the finish', () => choose({finish: 'stay'}));
+      await pickStay('final', 'full + stay at the finish, place chosen');
+      await planned('full, two days', () => choose({finish: 'home', days: 2}));
+      await pickStay('night', 'full, two days, place chosen');
+      await planned('to Windsor and back', () =>
+        choose({days: 1, trip: 'to', dest: {lat: 51.45, lon: -0.6, name: 'Windsor'}, back: true})
+      );
+      await planned('to Windsor one way', () => choose({back: false}));
+      await planned('to Windsor, two days', () => choose({days: 2}));
+      await pickStay('night', 'to Windsor, two days, place chosen');
+      await run(() => document.querySelector('[data-bed-near]').click(), null, 3000);
       await take('find a bed near me');
-      await run(() => {
-        $('input[name=stay][value=no]').click();
-        $('input[name=act][value=road]').click();
-        $('input[name=trip][value=full]').click();
-        setMiles(100);
-      });
-      await run(() => plan(), null, 4500);
-      await take('100 mile ride');
+      await planned('100 mile ride', () => choose({days: 1, act: 'road', trip: 'full', miles: 100}));
       check(!errors.length, 'no errors', errors);
       if (UPDATE || !fs.existsSync(SNAP)) {
         fs.writeFileSync(SNAP, JSON.stringify(snap, null, 1) + '\n');

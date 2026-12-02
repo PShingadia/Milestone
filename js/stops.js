@@ -162,8 +162,8 @@ async function findStops(p, kind, rad, eta, pool) {
 }
 function leaveDate() {
   const v = $('#leaveIn').value,
-    // the new planner can also set a date (Planner in js/planner.js)
-    day = typeof Planner !== 'undefined' ? Planner.leaveDay() : '';
+    // the setting-off date, if one is chosen (Planner in js/planner.js)
+    day = Planner.leaveDay();
   if (day) {
     const [y, mo, dd] = day.split('-').map(Number),
       [h, m] = (v || '09:00').split(':').map(Number),

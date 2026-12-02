@@ -49,14 +49,27 @@
   // src/setup.ts
   var exports_setup = {};
   __export(exports_setup, {
-    isOn: () => isOn,
+    ROAD: () => ROAD,
+    SCENIC: () => SCENIC,
+    fromRoute: () => fromRoute,
     keepRoute: () => keepRoute,
     leaveDay: () => leaveDay,
+    nightOnWay: () => nightOnWay,
+    overnightPlanned: () => overnightPlanned,
     prefs: () => prefs,
-    setOn: () => setOn,
+    setChoices: () => setChoices,
     shapeSig: () => shapeSig,
-    toLegacy: () => toLegacy,
     ui: () => ui
+  });
+
+  // src/itinerary.ts
+  var exports_itinerary = {};
+  __export(exports_itinerary, {
+    day1Share: () => day1Share,
+    hook: () => hook,
+    nightOf: () => nightOf,
+    render: () => render2,
+    view: () => view
   });
 
   // src/trip.ts
@@ -249,19 +262,61 @@
   }
 
   // src/setup.ts
-  var KEY = "milestone-np";
   var q = (sel) => document.querySelector(sel);
   var input = (id) => q("#" + id);
-  function load() {
-    try {
-      return JSON.parse(localStorage.getItem(KEY) || "{}");
-    } catch {
-      return {};
-    }
+  function prefs() {
+    const mi = +(input("day1Mi")?.value || 0), own = val("day1") === "own" && mi > 0;
+    return {
+      act: val("act") || "hike",
+      trip: val("trip") || "round",
+      back: val("toback") === "back",
+      days: val("days") === "2" ? 2 : 1,
+      finishStay: val("finish") === "stay",
+      day1: own ? mi * M_PER_MILE : "auto",
+      leave: null,
+      nextLeave: input("leave2In")?.value || "09:00",
+      returnTo: null
+    };
   }
+  var leaveDay = () => input("leaveDay")?.value || "";
+  var overnightPlanned = () => {
+    const p = prefs();
+    return p.days === 2 && (p.trip === "half" || p.trip === "to");
+  };
+  var nightOnWay = () => {
+    const p = prefs();
+    return p.days === 2 && p.trip === "to" && !p.back;
+  };
+  function setChoices(c) {
+    if (c.days)
+      setRadio("days", String(c.days));
+    if (c.finishStay != null)
+      setRadio("finish", c.finishStay ? "stay" : "home");
+    if (c.day1Mi !== undefined) {
+      setRadio("day1", c.day1Mi ? "own" : "auto");
+      input("day1Mi").value = c.day1Mi ? String(c.day1Mi) : "";
+      STAYWAY = null;
+    }
+    if (c.nextLeave)
+      input("leave2In").value = c.nextLeave;
+    keep();
+  }
+  function fromRoute(d) {
+    return {
+      ...DEFAULT_PREFS,
+      ...fromLegacy({
+        trip: d.trip,
+        toback: d.back ? "back" : "one",
+        stay: !!d.stay,
+        stayWhere: d.stayWay ? "way" : "there",
+        act: d.act,
+        leave2: d.leave2
+      })
+    };
+  }
+  var KEY = "milestone-np";
   function keep() {
     const s = {
-      on: isOn(),
       days: val("days") === "2" ? "2" : "1",
       finish: val("finish") === "stay" ? "stay" : "home",
       day1: val("day1") === "own" ? "own" : "auto",
@@ -271,171 +326,77 @@
       localStorage.setItem(KEY, JSON.stringify(s));
     } catch {}
   }
-  var isOn = () => document.body.classList.contains("np");
-  function prefs() {
-    const own = val("day1") === "own" && +(input("day1Mi")?.value || 0) > 0;
-    return {
-      act: val("act") || "hike",
-      trip: val("trip") || "round",
-      back: val("toback") === "back",
-      days: val("days") === "2" ? 2 : 1,
-      finishStay: val("finish") === "stay",
-      day1: own ? +input("day1Mi").value * M_PER_MILE : "auto",
-      leave: null,
-      nextLeave: input("leave2In")?.value || "09:00",
-      returnTo: null
-    };
-  }
-  function toLegacy(p) {
-    let stay = "no", where = "there";
-    if (p.days === 2 && (p.trip === "half" || p.trip === "to" && p.back))
-      stay = "yes";
-    else if (p.days === 2 && p.trip === "to") {
-      stay = "yes";
-      where = "way";
+  function restore() {
+    let s = {};
+    try {
+      s = JSON.parse(localStorage.getItem(KEY) || "{}");
+    } catch {
+      s = {};
     }
-    const changed = val("stay") !== stay || val("stayWhere") !== where;
-    setRadio("stay", stay);
-    setRadio("stayWhere", where);
-    const mi = input("stayMi");
-    if (mi) {
-      const own = where === "way" && p.day1 !== "auto";
-      if (own)
-        mi.value = String(Math.round(p.day1 / M_PER_MILE * 10) / 10);
-      if (own || mi.dataset.own === "1")
-        STAYWAY = null;
-      mi.dataset.own = own ? "1" : "";
+    if (!s.days) {
+      let old = {};
+      try {
+        old = JSON.parse(localStorage.getItem("milestone") || "{}");
+      } catch {
+        old = {};
+      }
+      const p = fromLegacy(old);
+      s = { days: p.days === 2 ? "2" : "1", finish: p.finishStay ? "stay" : "home", day1: "auto", day1Mi: "" };
     }
-    if (changed)
-      STAYWAY = null;
-  }
-  function fromOld() {
-    const mi = input("stayMi"), p = fromLegacy({
-      trip: val("trip"),
-      toback: val("toback"),
-      stay: val("stay"),
-      stayWhere: val("stayWhere"),
-      stayMi: mi ? mi.value : null,
-      stayMiOwn: !!mi && mi.dataset.own === "1"
-    });
-    setRadio("days", String(p.days || 1));
-    setRadio("finish", p.finishStay ? "stay" : "home");
-    if (typeof p.day1 === "number") {
-      setRadio("day1", "own");
-      input("day1Mi").value = String(Math.round(p.day1 / M_PER_MILE * 10) / 10);
-    }
-  }
-  var radio = (name, value, label, icon, checked = false) => `<label class="opt row"><input type="radio" name="${name}" value="${value}"${checked ? " checked" : ""}><span>${ic(icon)}${label}</span></label>`;
-  function build() {
-    const body = q("#planCard .pbody");
-    body.insertAdjacentHTML("afterbegin", `<p class="npstep" id="npStep" hidden>Step 1 of 3 · Set up</p>
-    <div class="blk" id="daysBlk" hidden>
-      <p class="lbl">How long</p>
-      <div class="opts two">${radio("days", "1", "Single day", "clock", true)}${radio("days", "2", "Two days", "bed")}</div>
-      <p class="hint" id="daysHint"></p>
-      <div id="day1Blk" hidden>
-        <p class="lbl" style="margin-top:14px">Where Day 1 ends</p>
-        <div class="opts two" id="day1Pick">${radio("day1", "auto", "About half way", "route", true)}${radio("day1", "own", "I’ll set the miles", "flag")}</div>
-        <div class="stayday" id="day1Own" hidden><span>Day 1 about</span><input type="number" id="day1Mi" min="1" max="150" step="0.5" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
-        <p class="hint" id="day1Hint"></p>
-      </div>
-    </div>`);
-    body.insertAdjacentHTML("beforeend", `<div class="blk" id="finishBlk" hidden>
-      <p class="lbl">At the finish</p>
-      <div class="opts two" id="finishPick">${radio("finish", "home", "Home the same day", "home", true)}${radio("finish", "stay", "Stay at the finish", "bed")}</div>
-      <p class="hint" id="finishHint"></p>
-    </div>`);
-    const leaveIn = input("leaveIn");
-    leaveIn.insertAdjacentHTML("beforebegin", '<input type="date" id="leaveDay" aria-label="Setting off date" hidden>');
-    const tripBlk = q("input[name=trip]").closest(".blk"), countryBlk = input("country").closest(".blk");
-    tripBlk.id ||= "tripBlk";
-    countryBlk.id ||= "countryBlk";
-  }
-  var ORDER = [
-    "npStep",
-    "daysBlk",
-    "startBlk",
-    "actBlk",
-    "leaveBlk",
-    "tripBlk",
-    "toBlk",
-    "retBox",
-    "distToBlk",
-    "distBlk",
-    "moreBlk",
-    "finishBlk"
-  ];
-  var MORE = ["diffBlk", "countryBlk", "dirBlk", "stayBlk"];
-  var marks = new Map;
-  function arrange(on) {
-    const body = q("#planCard .pbody"), more = q("#moreBody");
-    if (!marks.size)
-      [...ORDER, ...MORE, "leave2Row"].forEach((id) => {
-        const e = q("#" + id);
-        if (!e)
-          return;
-        const m = document.createComment(id);
-        e.before(m);
-        marks.set(e, m);
-      });
-    if (on) {
-      ORDER.forEach((id) => {
-        const e = q("#" + id);
-        if (e)
-          body.appendChild(e);
-      });
-      MORE.forEach((id) => {
-        const e = q("#" + id);
-        if (e)
-          more.appendChild(e);
-      });
-      const l2 = q("#leave2Row");
-      if (l2)
-        q("#finishBlk").appendChild(l2);
-    } else
-      marks.forEach((m, e) => m.after(e));
+    setRadio("days", s.days || "1");
+    setRadio("finish", s.finish || "home");
+    setRadio("day1", s.day1 || "auto");
+    input("day1Mi").value = s.day1Mi || "";
   }
   var TRIP_NAME = { round: "Round", half: "Half way & back", full: "Full distance", to: "To a place" };
+  var ACT_LABEL = { hike: "Hike", road: "Road bike", trail: "Trail bike" };
+  var show = (id, on) => {
+    const e = q("#" + id);
+    if (e)
+      e.hidden = !on;
+  };
+  var text = (id, t) => {
+    const e = q("#" + id);
+    if (e)
+      e.textContent = t;
+  };
   function ui() {
-    if (!isOn())
-      return;
     keep();
-    const p = prefs(), two = p.days === 2, ends = endsAtStart(p);
-    q("#stayBlk").hidden = true;
-    q("#daysHint").textContent = two ? "Walk or ride over two days, with a night in between." : "One day of walking or riding.";
-    q("#day1Blk").hidden = !two;
-    const half = p.trip === "half", there = p.trip === "to" && p.back;
-    q("#day1Pick").hidden = half || there;
-    q("#day1Own").hidden = half || there || val("day1") !== "own";
-    q("#day1Hint").textContent = half ? "You stay at the turnaround and come back on Day 2." : there ? `You stay at ${DEST ? DEST.name : "your destination"} and come back on Day 2.` : val("day1") === "own" ? "Day 1 ends about this far along. After planning, you choose where to stay there." : "Day 1 ends about half way by time, so a hilly start makes it shorter. After planning, you choose where to stay there.";
-    q("#finishPick").hidden = ends;
-    q("#finishHint").textContent = ends ? "You finish back at the start, so there’s no journey home to plan." : p.finishStay ? "Stay near the finish and head home the next morning. After planning, you choose where." : "Trains, buses and taxis home from the finish are shown after planning.";
-    const l2 = q("#leave2Row"), l2l = q("#leave2Lbl");
-    if (l2)
-      l2.hidden = nights(p) === 0;
-    if (l2l)
-      l2l.textContent = "Setting off next morning";
-    input("leaveDay").hidden = false;
-    const lbl = q("#distBlk .lbl");
-    if (lbl)
-      lbl.textContent = two ? "Total distance (both days)" : "Total distance";
-    const sum = q("#moreSum");
-    if (sum) {
-      const d = { easy: "Easy", mod: "Moderate", hard: "Challenging" }, dirs = { 0: "Head north", 90: "Head east", 180: "Head south", 270: "Head west" };
-      sum.textContent = [d[val("diff")] || "", input("country").checked ? "Countryside" : "", dirs[val("dir")] || ""].filter(Boolean).join(" · ") || "Difficulty, countryside and direction";
-    }
-    const ps = q("#planSum");
-    if (ps) {
-      const s = input("startIn")?.value || "", TO = p.trip === "to";
-      ps.textContent = [
-        two ? "Two days" : "Single day",
-        start ? "From " + (s || "pinned start").split(",")[0] : "Set your start",
-        { hike: "Hike", road: "Road bike", trail: "Trail bike" }[p.act],
-        TO ? "To " + (DEST ? DEST.name : "a place") + (p.back ? " and back" : "") : TRIP_NAME[p.trip],
-        TO ? "" : input("miles")?.value ? input("miles")?.value + " mi" : "Distance not set",
-        !ends && p.finishStay ? "Stay at the finish" : ""
-      ].filter(Boolean).join(" · ");
-    }
+    const p = prefs(), two = p.days === 2, ends = endsAtStart(p), half = p.trip === "half", there = p.trip === "to" && p.back, dest = DEST ? DEST.name : "your destination";
+    text("daysHint", two ? "Walk or ride over two days, with a night in between." : "One day of walking or riding.");
+    show("day1Blk", two);
+    show("day1Pick", !half && !there);
+    show("day1Own", !half && !there && val("day1") === "own");
+    text("day1Hint", half ? "You stay at the turnaround and come back on Day 2." : there ? `You stay at ${dest} and come back on Day 2.` : val("day1") === "own" ? "Day 1 ends about this far along. After planning, you choose where to stay there." : "Day 1 ends about half way by time, so a hilly start makes it shorter. After planning, you choose where to stay there.");
+    show("finishPick", !ends);
+    text("finishHint", ends ? "You finish back at the start, so there’s no journey home to plan." : p.finishStay ? "Stay near the finish and head home the next morning. After planning, you choose where." : "Trains, buses and taxis home from the finish are shown after planning.");
+    show("leave2Row", nights(p) > 0);
+    text("distToHint", roughly(p));
+    text("distLbl", two ? "Total distance (both days)" : "Total distance");
+    const diff = { easy: "Easy", mod: "Moderate", hard: "Challenging" }, dirs = { 0: "Head north", 90: "Head east", 180: "Head south", 270: "Head west" };
+    text("moreSum", [diff[val("diff")] || "", input("country").checked ? "Countryside" : "", dirs[val("dir")] || ""].filter(Boolean).join(" · ") || "Difficulty, countryside and direction");
+    const TO = p.trip === "to", from = (input("startIn")?.value || "pinned start").split(",")[0], miles = input("miles")?.value;
+    text("planSum", [
+      two ? "Two days" : "Single day",
+      start ? "From " + from : "Set your start",
+      ACT_LABEL[p.act],
+      TO ? "To " + (DEST ? DEST.name : "a place") + (p.back ? " and back" : "") : TRIP_NAME[p.trip],
+      TO ? "" : miles ? miles + " mi" : "Distance not set",
+      staysAtFinish(p) ? "Stay at the finish" : ""
+    ].filter(Boolean).join(" · "));
+  }
+  var ROAD = 1.25;
+  var SCENIC = 1.33;
+  function roughly(p) {
+    if (!start || !DEST)
+      return "Choose where you’re going to see roughly how far it is.";
+    const from = (input("startIn")?.value || "").split(",")[0], each = hav(start, DEST) * ROAD / 1.609344, scenic = val("tostyle") === "scenic", whole = each * (p.back ? 2 : 1), r = (x) => x < 20 ? Math.round(x) : Math.round(x / 5) * 5, range = (x) => scenic ? `${r(x)}–${r(x * SCENIC)}` : String(r(x));
+    let t = `${/my location|pinned/i.test(from) || !from ? "From here" : from} to ${DEST.name} is about ${range(each)} miles`;
+    if (p.back)
+      t += ` each way, ${range(whole)} there and back`;
+    if (p.days === 2)
+      t += `: about ${range(whole / 2)} a day over two days`;
+    return t + ". You’ll get the exact distance when you plan.";
   }
   function shapeSig() {
     const at = (p) => p ? p.lat.toFixed(4) + "," + p.lon.toFixed(4) : "";
@@ -453,7 +414,7 @@
   }
   function keepRoute() {
     const d = last && last.data;
-    if (!isOn() || !d || PLANNING || d.shape !== shapeSig() || optSig() === d.sig)
+    if (!d || PLANNING || d.shape !== shapeSig() || optSig() === d.sig)
       return false;
     const p = prefs(), throughNight = !!(d.night || d.stayAt), sameDay1 = !!d.np && d.np.days === 2 && JSON.stringify(d.np.day1) === JSON.stringify(p.day1);
     if (throughNight && !(p.days === 2 && sameDay1))
@@ -461,7 +422,7 @@
     const nd = {
       ...d,
       np: p,
-      stay: STAYON(),
+      stay: nights(p) > 0,
       stayWay: STAYWAYON(),
       leave2: input("leave2In")?.value || "09:00",
       leave: +leaveDate(),
@@ -471,105 +432,38 @@
       nd.night = null;
     if (!staysAtFinish(p))
       nd.finStay = null;
-    if (nd.stayWay && !nd.stayAt)
-      nd.day1Km = Math.min(d.km * 0.95, Math.max(0.5, (+(input("stayMi")?.value || 0) || 12) * KM));
     render(nd, false, true);
     return true;
   }
-  function setOn(on) {
-    document.body.classList.toggle("np", on);
-    ["npStep", "daysBlk", "finishBlk"].forEach((id) => q("#" + id).hidden = !on);
-    const day = input("leaveDay");
-    day.hidden = !on;
-    if (!on) {
-      day.value = "";
-      const lbl = q("#distBlk .lbl");
-      if (lbl)
-        lbl.textContent = "Total distance";
-    }
-    arrange(on);
-    const sw = input("npOn");
-    if (sw)
-      sw.checked = on;
-    if (on)
-      toLegacy(prefs());
-    else
-      q("#stayBlk").hidden = false;
-    syncUI();
-    keep();
-  }
-  function leaveDay() {
-    return isOn() ? input("leaveDay")?.value || "" : "";
-  }
   function init() {
-    build();
-    const s = load();
-    if (s.days || s.finish) {
-      setRadio("days", s.days || "1");
-      setRadio("finish", s.finish || "home");
-      setRadio("day1", s.day1 || "auto");
-      input("day1Mi").value = s.day1Mi || "";
-    } else
-      fromOld();
-    const today = new Date;
-    input("leaveDay").min = today.toISOString().slice(0, 10);
-    const w = window, { summary: oldSummary, aiApply: oldAi } = w;
-    w.summary = () => {
-      oldSummary();
-      ui();
-    };
-    const oldStayUi = w.stayFindUi;
-    w.stayFindUi = () => {
-      oldStayUi();
-      ui();
-    };
-    if (oldAi)
-      w.aiApply = async (p) => {
-        await oldAi(p);
-        if (isOn()) {
-          fromOld();
-          ui();
-        }
-      };
+    restore();
+    input("leaveDay").min = new Date().toISOString().slice(0, 10);
     document.addEventListener("change", (e) => {
       const t = e.target;
-      if (!isOn() || !t.closest || !t.closest("#planCard"))
+      if (!t.closest || !t.closest("#planCard"))
         return;
-      if (["days", "finish", "day1", "trip", "toback"].includes(t.name) || t.id === "day1Mi")
-        toLegacy(prefs());
-      if (["days", "finish", "day1"].includes(t.name) || t.id === "day1Mi" || t.id === "leaveDay") {
-        keep();
-        syncUI();
-      }
-    }, true);
-    document.addEventListener("change", (e) => {
-      const t = e.target;
-      if (isOn() && t.closest && t.closest("#planCard"))
-        setTimeout(keepRoute, 0);
+      if (STAYWAY && ["days", "day1"].includes(t.name))
+        STAYWAY = null;
+      syncUI();
+      setTimeout(keepRoute, 0);
+    });
+    input("day1Mi")?.addEventListener("input", () => {
+      STAYWAY = null;
+      syncUI();
     });
     input("leaveNow")?.addEventListener("click", () => setTimeout(keepRoute, 0));
     let startTouched = 0;
     const touch = () => startTouched = Date.now();
     input("startIn")?.addEventListener("focus", touch);
     input("locBtn")?.addEventListener("click", touch);
-    const w2 = window, oldMoved = w2.startMoved;
-    w2.startMoved = (prev) => {
+    const w = window, oldMoved = w.startMoved;
+    w.startMoved = (prev) => {
       const r = oldMoved(prev);
-      if (isOn() && Date.now() - startTouched < 120000)
+      if (Date.now() - startTouched < 120000)
         setTimeout(() => q("#startBlk")?.scrollIntoView({ block: "start", behavior: "smooth" }), 350);
       return r;
     };
-    input("day1Mi")?.addEventListener("input", () => {
-      if (!isOn())
-        return;
-      toLegacy(prefs());
-      keep();
-      syncUI();
-    });
-    q("#planCard").insertAdjacentHTML("afterend", `<label class="switch npswitch"><span><b>Try the new planner</b><small>A simpler way to plan, still being built. Turn off to go back.</small></span><input type="checkbox" id="npOn" role="switch"><i></i></label>`);
-    input("npOn").addEventListener("change", (e) => setOn(e.target.checked));
-    if (s.on)
-      setOn(true);
+    syncUI();
   }
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", init);
@@ -610,13 +504,35 @@
     return;
   }
   function view(d) {
-    const p = { ...d.np || prefs(), leave: d.leave ?? null, act: d.act, trip: d.trip, back: !!d.back }, w = walked(d), pr = profileOf(w.coords, w.totalM), trip = buildTrip(p, pr, { now: Date.now(), ascentM: w.ascM, splitM: p.days === 2 ? fixedSplit(d, pr, w.coords) : undefined }), label = (d.label || "").split(",")[0], startName = (/my location|pinned/i.test(label) || !label ? d.start?.name : label) || label || "your start", end = w.coords[w.coords.length - 1], finishName = d.trip === "to" && !d.back && d.dest ? d.dest.name : d.trip === "full" ? d.place && d.place.name || "the finish" : startName;
+    const p = { ...d.np || fromRoute(d), leave: d.leave ?? null, act: d.act, trip: d.trip, back: !!d.back }, w = walked(d), pr = profileOf(w.coords, w.totalM), trip = buildTrip(p, pr, { now: Date.now(), ascentM: w.ascM, splitM: p.days === 2 ? fixedSplit(d, pr, w.coords) : undefined }), label = (d.label || "").split(",")[0], startName = (/my location|pinned/i.test(label) || !label ? d.start?.name : label) || label || "your start", end = w.coords[w.coords.length - 1], finishName = d.trip === "to" && !d.back && d.dest ? d.dest.name : d.trip === "full" ? d.place && d.place.name || "the finish" : startName;
     let nightAt = null;
     if (p.days === 2) {
       const named = nightStayOf(d) || (d.trip === "to" && d.back ? d.dest || null : null), at = pt(pr, w.coords, trip.days[0].toM);
       nightAt = named ? { lat: named.lat, lon: named.lon, name: named.name } : { ...at, name: d.trip === "half" ? "the turnaround" : "the end of Day 1", along: `about ${miles(trip.days[0].toM)} mi along` };
     }
     return { d, p, pr, trip, nightAt, finishAt: { lat: end[0], lon: end[1], name: finishName }, startName };
+  }
+  var VIEWS = new WeakMap;
+  var viewOf = (d) => {
+    let v = VIEWS.get(d);
+    if (!v || v.p.days !== (d.np?.days ?? v.p.days))
+      VIEWS.set(d, v = view(d));
+    return v;
+  };
+  var day1Share = (d) => {
+    const t = viewOf(d).trip;
+    return t.days.length === 2 ? t.days[0].toM / t.totalM : 1;
+  };
+  function nightOf(d) {
+    const v = viewOf(d);
+    if (v.trip.days.length === 2) {
+      const s = nightStay(v);
+      return s ? { lat: s.lat, lon: s.lon, name: s.name } : v.nightAt;
+    }
+    if (!v.trip.nights.length)
+      return null;
+    const f = d.finStay;
+    return f ? { lat: f.lat, lon: f.lon, name: f.name } : v.finishAt;
   }
   var dateTxt = (t) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   var timeTxt = (t) => new Date(t).toTimeString().slice(0, 5);
@@ -652,7 +568,7 @@
     const day = v.trip.days[i];
     if (!day.tooLong)
       return "";
-    const fix = v.trip.advice === "try-two-days" ? `<button type="button" class="pill" data-np-two>${ic("bed")}Make it two days</button>` : "Set Day 1 nearer half way under Plan your trip, then re-plan.";
+    const fix = v.trip.advice === "try-two-days" ? `<button type="button" class="pill" data-make-two>${ic("bed")}Make it two days</button>` : "Set Day 1 nearer half way under Plan your trip, then re-plan.";
     return `<p class="iwarn"><b>That’s about ${hm(day.movingS)} of ${ACT_VERB[v.p.act]}</b>, more than one day should be. ${fix}</p>`;
   }
   function dayHtml(v, i) {
@@ -672,7 +588,7 @@
     return `<div class="inight" data-kind="${kind}">
     <p class="ihead">${head}</p>
     ${chosen ? `<div class="stayyours">${stayRow(chosen, 0, { dist: "Your stay tonight · chosen, not booked" })}</div>
-           <button type="button" class="pill" data-np-change="${kind}">${ic("search")}Choose another place</button>` : `<b class="iroute">Choose where to stay near ${esc(where)}</b>${kind === "between" && v.nightAt?.along ? `<p class="imet">Day 1 ends ${esc(v.nightAt.along)}.</p>` : ""}`}
+           <button type="button" class="pill" data-stay-change="${kind}">${ic("search")}Choose another place</button>` : `<b class="iroute">Choose where to stay near ${esc(where)}</b>${kind === "between" && v.nightAt?.along ? `<p class="imet">Day 1 ends ${esc(v.nightAt.along)}.</p>` : ""}`}
     <div class="ilist" id="ilist-${kind}"${chosen ? " hidden" : ""}><div class="status"><span class="spin"></span><span>Finding places to stay…</span></div></div>
   </div>`;
   }
@@ -683,7 +599,7 @@
     const from = h.from === "stay" ? v.d.finStay?.name || "where you stay" : v.finishAt.name;
     return `<div class="ihome"><p class="ihead">Getting home · ${dateTxt(h.leaves)}</p><b class="iroute">From ${esc(from)}, from about ${timeTxt(h.leaves)}</b>
     <p class="imet">Trains, buses and taxis are under Getting home below.</p>
-    <button type="button" class="pill" data-np-home>${ic("train")}See Getting home</button></div>`;
+    <button type="button" class="pill" data-see-home>${ic("train")}See Getting home</button></div>`;
   }
   var CUR = null;
   var BEDS = null;
@@ -705,7 +621,7 @@
   function render2(d) {
     const s = section();
     bedsHome();
-    if (!isOn() || !d || !d.c) {
+    if (!d || !d.c) {
       s.hidden = true;
       q2("#npStep2").hidden = true;
       return;
@@ -728,15 +644,10 @@
     if (t.nights.some((x) => x.kind === "finish"))
       parts.push(nightHtml(v, "finish", ++n));
     parts.push(homeHtml(v));
-    q2("#itinBody").innerHTML = parts.join("") + `<div class="pills" style="margin-top:14px">${followId == null ? `<button type="button" class="pill hot" data-np-track>${ic("nav")}Track my progress</button>` : ""}<button type="button" class="pill" data-np-bed>${ic("bed")}Find a bed near me</button><button type="button" class="pill" data-np-reset>${ic("reset")}Reset all options</button></div>`;
+    q2("#itinBody").innerHTML = parts.join("") + `<div class="pills" style="margin-top:14px">${followId == null ? `<button type="button" class="pill hot" data-track>${ic("nav")}Track my progress</button>` : ""}<button type="button" class="pill" data-bed-near>${ic("bed")}Find a bed near me</button><button type="button" class="pill" data-reset-all>${ic("reset")}Reset all options</button></div>`;
     bedsLend(q2("#itinBody"));
     s.hidden = false;
     q2("#npStep2").hidden = false;
-    q2("#staySec").hidden = true;
-    q2("#tripSec").hidden = !TRIP.live;
-    const sh = q2("#stayHomeSec");
-    if (sh)
-      sh.hidden = true;
     fill(v);
   }
   async function fill(v) {
@@ -761,6 +672,11 @@
       const at = kind === "between" ? v.nightAt : v.finishAt;
       if (!at)
         continue;
+      const slow = setTimeout(() => {
+        const t = box()?.querySelector(".status span:last-child");
+        if (gen === LISTS.gen && t)
+          t.textContent = "Still looking: the map data service is slow today…";
+      }, 8000);
       try {
         const ref = { ...at }, rows = await staySearch([ref], kind === "between" && !nightStay(v) ? 5000 : 2500, ref);
         let list = rows;
@@ -770,13 +686,15 @@
           return;
         LISTS[kind === "between" ? "night" : "final"] = list;
         box().innerHTML = list.length ? list.slice(0, 8).map((p, i) => stayRow(p, i, {
-          pick: kind === "between" ? "np-night" : "np-final",
+          pick: kind === "between" ? "night" : "final",
           btn: "Stay here",
           dist: (hav(p, ref) / 1.609344).toFixed(1) + " mi from " + at.name
         })).join("") : `<p class="note">No places to stay on the map near ${esc(at.name)}. ${kind === "between" ? "Try a different Day 1 distance under Plan your trip." : "Try Booking.com or Google for the area."}</p>`;
       } catch {
         if (gen === LISTS.gen && box())
-          box().innerHTML = '<p class="note">Places to stay didn’t load: the map data services are busy. <button type="button" class="pill" data-np-retry>Try again</button></p>';
+          box().innerHTML = '<p class="note">Places to stay didn’t load: the map data services are busy. <button type="button" class="pill" data-stay-retry>Try again</button></p>';
+      } finally {
+        clearTimeout(slow);
       }
     }
   }
@@ -805,7 +723,6 @@
     }
     if (d.trip === "to") {
       STAYWAY = k;
-      stayFindUi();
       return stayReplan();
     }
     const base = d.preNight || d;
@@ -829,23 +746,22 @@
   }
   document.addEventListener("click", (e) => {
     const t = e.target;
-    if (!t.closest || !isOn())
+    if (!t.closest)
       return;
     const b = t.closest("[data-stay]");
-    if (b && (b.dataset.stay === "np-night" || b.dataset.stay === "np-final")) {
-      e.stopImmediatePropagation();
-      const list = b.dataset.stay === "np-night" ? LISTS.night : LISTS.final, p = list[+(b.dataset.i || 0)];
+    if (b && (b.dataset.stay === "night" || b.dataset.stay === "final")) {
+      const list = b.dataset.stay === "night" ? LISTS.night : LISTS.final, p = list[+(b.dataset.i || 0)];
       if (p) {
-        if (b.dataset.stay === "np-night")
+        if (b.dataset.stay === "night")
           pickNight(p);
         else
           pickFinal(p);
       }
       return;
     }
-    const c = t.closest("[data-np-change]");
+    const c = t.closest("[data-stay-change]");
     if (c) {
-      const box = q2("#ilist-" + c.dataset.npChange);
+      const box = q2("#ilist-" + c.dataset.stayChange);
       if (box)
         box.hidden = false;
       c.hidden = true;
@@ -853,26 +769,23 @@
         fill(CUR);
       return;
     }
-    if (t.closest("[data-np-retry]") && CUR)
+    if (t.closest("[data-stay-retry]") && CUR)
       return void fill(CUR);
-    if (t.closest("[data-np-home]"))
+    if (t.closest("[data-see-home]"))
       return void q2("#homeSec")?.scrollIntoView({ block: "start", behavior: "smooth" });
-    if (t.closest("[data-np-track]")) {
+    if (t.closest("[data-track]")) {
       if (followId == null)
         follow();
       setGo("going");
       q2("#map")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (t.closest("[data-np-bed]"))
+    if (t.closest("[data-bed-near]"))
       return void bedNear();
-    if (t.closest("[data-np-reset]"))
+    if (t.closest("[data-reset-all]"))
       return void resetOpts();
-    if (t.closest("[data-np-two]")) {
-      setRadio("days", "2");
-      document.querySelector('input[name=days][value="2"]')?.dispatchEvent(new Event("change", { bubbles: true }));
-      plan();
-    }
+    if (t.closest("[data-make-two]"))
+      document.querySelector('input[name=days][value="2"]')?.click();
   }, true);
   function hook() {
     const w = window, { render: oldRender, plan: oldPlan, clearRoute: oldClear } = w;
@@ -899,6 +812,7 @@
   var g = globalThis;
   g.TripModel = exports_trip;
   g.Planner = exports_setup;
+  g.Itinerary = exports_itinerary;
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", hook);
   else
