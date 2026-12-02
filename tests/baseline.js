@@ -29,7 +29,7 @@ const TRIPS = [
     set: () => {
       moreOpen(true);
       $('input[name=trip][value=half]').click();
-      $('input[name=stay][value=yes]').click();
+      $('input[name=days][value="2"]').click();
       setMiles(20);
     }
   },
@@ -40,7 +40,7 @@ const TRIPS = [
       $('input[name=act][value=road]').click();
       moreOpen(true);
       $('input[name=trip][value=full]').click();
-      $('input[name=stay][value=yes]').click();
+      $('input[name=finish][value=stay]').click();
       setMiles(40);
     }
   },
@@ -52,8 +52,7 @@ const TRIPS = [
       $('input[name=trip][value=to]').click();
       setDest({lat: 55.9533, lon: -3.1883, name: 'Edinburgh'});
       $('input[name=toback][value=one]').click();
-      $('input[name=stay][value=yes]').click();
-      $('input[name=stayWhere][value=way]').click();
+      $('input[name=days][value="2"]').click();
     }
   }
 ];

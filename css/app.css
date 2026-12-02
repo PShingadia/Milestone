@@ -245,21 +245,7 @@ h3,
 .leaflet-popup-content {
   margin: 14px 16px;
 }
-.fab {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  border: 0;
-  background: var(--card);
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-  box-shadow:
-    0 2px 8px #0006,
-    0 10px 30px #0008;
-  border: 1px solid var(--line);
-  cursor: pointer;
-}
+
 .offline {
   position: sticky;
   top: 0;
@@ -1054,62 +1040,7 @@ input:focus-visible {
   align-items: center;
   margin-bottom: 8px;
 }
-.switch.mini {
-  gap: 10px;
-}
-.switch.mini > span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  order: 2;
-}
-.switch.mini i {
-  order: 1;
-  width: 46px;
-  height: 28px;
-}
-.switch.mini i::after {
-  width: 22px;
-  height: 22px;
-}
-.switch.mini input:checked + i::after {
-  transform: translateX(18px);
-}
-.seg2.sm {
-  margin: 0;
-}
-.seg2.sm label {
-  position: relative;
-  display: grid;
-}
-.seg2.sm input {
-  position: absolute;
-  opacity: 0;
-}
-.seg2.sm span {
-  display: grid;
-  place-items: center;
-  min-height: 36px;
-  border-radius: 9px;
-  color: var(--mute);
-  font:
-    600 13px Inter,
-    sans-serif;
-  cursor: pointer;
-}
-.seg2.sm input:checked + span {
-  background: var(--soft);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--route);
-}
-.seg2.sm input:focus-visible + span {
-  outline: 3px solid var(--brand);
-}
-.stoprow.off .seg2 {
-  opacity: 0.35;
-  pointer-events: none;
-}
+
 .altpin span {
   display: grid;
   place-items: center;
@@ -1151,9 +1082,7 @@ input:focus-visible {
 .lg.cl {
   background: #7a7f87;
 }
-.endOpt[hidden] {
-  display: none !important;
-}
+
 .seg2.one {
   grid-template-columns: 1fr;
 }
@@ -1832,44 +1761,7 @@ body.sheet-mode .leaflet-bottom {
     sans-serif;
   cursor: pointer;
 }
-.wherebtn {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  text-align: left;
-  padding: 14px 16px;
-  border-radius: 18px;
-  border: 1.5px solid #ff5d8f;
-  background: #ff5d8f14;
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-}
-.wherebtn b {
-  display: block;
-  font:
-    700 17px Inter,
-    sans-serif;
-}
-.wherebtn small {
-  display: block;
-  color: var(--mute);
-  font:
-    13px Inter,
-    sans-serif;
-  margin-top: 2px;
-}
-.wherebtn .wi {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: #ff5d8f;
-  color: #111;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
+
 .poiseg {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1984,51 +1876,7 @@ body.sheet-mode .leaflet-bottom {
     sans-serif;
   cursor: pointer;
 }
-.nearbtns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 10px;
-}
-.nearbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 52px;
-  border-radius: 16px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
-  font:
-    700 15.5px Inter,
-    sans-serif;
-  cursor: pointer;
-}
-.nearbtn .ic {
-  color: #f5a524;
-}
-.nr-item {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-.nr-item:last-child {
-  border-bottom: 0;
-}
-.nr-item b {
-  font:
-    700 17px Inter,
-    sans-serif;
-}
-.nr-item small {
-  display: block;
-  color: var(--mute);
-  font-size: 13px;
-  margin-top: 2px;
-}
-.nr-item .pills {
-  margin-top: 8px;
-}
+
 .wa-row {
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
@@ -2189,12 +2037,7 @@ body.sheet-mode .leaflet-bottom {
 #doneList:not(:empty) {
   margin-top: 14px;
 }
-.dntots {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 10px;
-}
+
 .viewsw {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2361,23 +2204,7 @@ body:not(.v-act) #doneSec {
 .actmom .pill {
   margin-top: 8px;
 }
-.dntot {
-  background: var(--soft);
-  border-radius: 16px;
-  padding: 12px;
-}
-.dntot b {
-  display: block;
-  font:
-    800 26px 'Barlow Condensed',
-    Inter,
-    sans-serif;
-  color: #7ff0cf;
-}
-.dntot small {
-  color: var(--mute);
-  font-size: 12px;
-}
+
 .okp {
   background: #3ddbb01f;
   color: #7ff0cf;
@@ -2625,54 +2452,6 @@ body:not(.v-act) #doneSec {
 .wxd small {
   color: var(--mute);
   font-size: 11px;
-}
-/* search shrinks to a pill once a start is set */
-.spill {
-  display: none;
-}
-.search.mini form {
-  display: none;
-}
-.search.mini .spill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 60vw;
-  min-height: 42px;
-  padding: 0 14px 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
-  font:
-    600 14px Inter,
-    sans-serif;
-  box-shadow: 0 2px 8px #0006;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.search.mini .spill::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ff5d8f;
-  flex: none;
-}
-.search.mini .spill::after {
-  content: '✎';
-  color: var(--mute);
-  margin-left: 2px;
-}
-.search.mini {
-  right: auto;
-}
-.search.mini .fab {
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
 }
 
 /* weather extras: radar play button, wind note, sunset pin */
@@ -3381,9 +3160,6 @@ body.mapmode .mapstop:not([hidden]) {
 }
 
 /* two-day trips: places to stay */
-.opts.two .opt.span2 {
-  grid-column: 1/-1;
-}
 .stayday {
   display: flex;
   align-items: center;
@@ -3499,54 +3275,8 @@ body.mapmode .mapstop:not([hidden]) {
   font-size: 14px;
   padding: 8px 0;
 }
-.tlate {
-  border: 1.5px solid #ff9a1f66;
-  background: #ff9a1f14;
-  border-radius: 14px;
-  padding: 10px 12px;
-  margin: 0 0 12px;
-  font-size: 14px;
-  color: var(--mute);
-}
-.tlate b {
-  color: var(--ink);
-}
-/* Start row in Plan your trip; pink outline while a start still needs choosing */
-.startrow {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.startname {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid #ffffff1f;
-  background: var(--soft);
-  color: var(--ink);
-  font:
-    600 16px Inter,
-    sans-serif;
-  text-align: left;
-  cursor: pointer;
-}
-.startname span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#startBlk.need .startname {
-  border-color: #ff5d8f;
-  box-shadow: 0 0 0 3px #ff5d8f33;
-  color: #ff8fb1;
-}
-.startrow .pill {
-  flex: none;
-}
+
+/* the folded summary while a start still needs choosing */
 .psum.need #planSum {
   color: #ff8fb1;
 }
@@ -3592,37 +3322,7 @@ body.mapmode .mapstop:not([hidden]) {
 .more.open .morebtn .chev {
   transform: none;
 }
-/* Reset all options: a clear secondary button at the foot of More options */
-.resetbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  margin: 18px 0 6px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1.5px solid #ffffff26;
-  background: var(--soft);
-  color: var(--ink);
-  font:
-    600 16px Inter,
-    sans-serif;
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.resetbtn .ic {
-  width: 20px;
-  height: 20px;
-  color: #ff9a1f;
-}
-.resetbtn:hover,
-.resetbtn:active {
-  border-color: #ff9a1f88;
-  background: #ff9a1f14;
-}
+
 /* the start search lives in Plan your trip (it used to float on the map) */
 .search.instart {
   position: relative;
@@ -3696,40 +3396,6 @@ body.mapmode .mapstop:not([hidden]) {
 .stalenote .pill {
   margin: 0;
   flex: none;
-}
-/* Your night away: Day 1, tonight, Day 2 */
-.splan {
-  border: 1px solid var(--line, #ffffff1a);
-  border-radius: 16px;
-  padding: 4px 14px;
-  margin-bottom: 12px;
-}
-.sday {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  padding: 9px 0;
-}
-.sday + .sday {
-  border-top: 1px solid var(--line, #ffffff14);
-}
-.sdl {
-  flex: none;
-  width: 64px;
-  font:
-    700 12px Inter,
-    sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #ffb85c;
-}
-.sday b {
-  display: block;
-  font-size: 15px;
-}
-.sday small {
-  color: var(--mute);
-  font-size: 13px;
 }
 
 /* ---- Plan your trip's step labels and setting-off date (src/setup.ts) ---- */

@@ -183,7 +183,7 @@ function stayClearPins() {
 let STAYWAY = null;
 
 /* ---- timing: Day 1, the night, then Day 2 from the Day 2 setting-off time ---- */
-/* When Day 2 starts: the morning after Day 1, at the Day 2 setting-off time chosen under Overnight (9:00 unless changed). */
+/* When Day 2 starts: the morning after Day 1, at the Day 2 setting-off time chosen under Setting off (9:00 unless changed). */
 function stayDay2(d) {
   const t = new Date(Math.max(Date.now(), +d.leave || 0)),
     [h, m] = String(d.leave2 || '09:00')

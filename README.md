@@ -11,24 +11,36 @@ All scripts share one global scope and load in the order listed at the bottom of
 | File | What it does |
 | --- | --- |
 | `js/errors.js` | Catches errors and keeps a short log (loaded first). |
-| `js/planner.js` | **Built, don't edit**: the trip model from `src/trip.ts`, as the global `TripModel`. |
-| `js/core.js` | Shared helpers, the map, map data and routing requests, and the route planners (round, line, to a station or town). Speeds, trip-shape checks (`tripLoops`, `tripOneWay`) and `estHours` live here. |
-| `js/stops.js` | Opening hours, and the café/pub stops ticked in Plan your trip. |
-| `js/plan.js` | `plan()` (plans a route) and `render()` (draws it and fills every section), saved routes, GPX export, Follow me. The choices themselves are read by `src/setup.ts`. |
-| `js/to.js` | To a place: destination search and different-way-back routing. |
+| `js/core.js` | Shared helpers, the map, map data and routing requests, and the route planners (round, line, to a station or town). Speeds, trip-shape checks (`tripLoops`, `tripOneWay`), `estHours`, and the stop key (P pub, C café, H place to stay: `STOPKEY`). |
+| `js/planner.js` | **Built, don't edit**: everything in `src/` (see below). |
+| `js/stops.js` | Opening hours, and the café/pub stops Ask Claude asks for. |
+| `js/home.js` | Getting home: live trains, buses and taxis; the elevation chart. |
 | `js/check.js` | Before you go (surfaces, safety, weather for your hours, what to take) and the Weather card. |
-| `js/home.js` | Getting home: live trains, buses and taxis. |
+| `js/to.js` | To a place: destination search and different-way-back routing. |
+| `js/weather.js` | Rain radar, wind along the route, sunset on the map. |
+| `js/form.js` | Plan your trip: the choices, their hints, saving and restoring them. (Days, nights and Day 1 are in `src/setup.ts`.) |
+| `js/plan.js` | `plan()` plans a route from the choices; `render()` draws it and fills every section; routing via named places. |
+| `js/go.js` | The bottom button (Plan my route → Review & continue → Let's go → Done it), the Let's go sheet, Stop, New route. |
+| `js/export.js` | GPX (whole route, Day 1 or Day 2), sharing to Komoot and other apps, Follow me. |
+| `js/saved.js` | Clearing the route or start, resetting options, the start prompt, saved routes. |
+| `js/search.js` | Finding your start: My location, the search box and its suggestions. |
+| `js/startup.js` | Wires up the Plan card's buttons, then restores your last choices and draws. |
+| `js/ai.js` | Ask Claude (through the Supabase `coach` function); the trip details it sends are in `src/askClaude.ts`. |
+| `js/activity.js` | Activity screen: log walks and rides, import GPX, send to Momentum. |
+| `js/phone.js` | The draggable bottom sheet on phones, and the full-screen map while you're out (with Stop). |
+| `js/where.js` | Where am I (grid reference, address, what3words). |
 | `js/pubs.js` | Pubs and cafés along the route; add them as stops. |
 | `js/trip.js` | Your progress while tracking (miles done and to go, next stop), and Find a bed near me. |
 | `js/stay.js` | Places to stay (OpenStreetMap, with a Photon backup) for the nights in Your trip, and Day 1 / Day 2 timing taken from it. |
-| `js/weather.js` | Rain radar, wind along the route, sunset on the map. |
-| `js/where.js` | Where am I (grid reference, address, what3words). |
-| `js/activity.js` | Activity screen: log walks and rides, import GPX, send to Momentum. |
-| `js/ai.js` | Ask Claude (through the Supabase `coach` function). |
 | `js/fold.js` | Folding sections and their one-line summaries. |
-| `js/phone.js` | The draggable bottom sheet on phones. |
 | `css/app.css` | All styles. |
-| `sw.js` | Offline support. **Bump `VERSION` when you change any file**, or phones keep the old copy. |
+| `sw.js` | Offline support. **Bump `VERSION` when you change any file**, or phones keep the old copy. Lists every script. |
+| `supabase/functions/coach/index.ts` | Ask Claude's instructions and reply filter (deployed by hand, see below). |
+| `milestone-ai-setup.sql` | One-off Supabase setup for Ask Claude (tables and limits). |
+
+A change usually touches one row of this table. Where something lives, by what you see on screen:
+Plan your trip → `js/form.js` + `src/setup.ts`; Your route and the map → `js/plan.js`; Your trip (days, nights,
+hotels) → `src/itinerary.ts`; Ready to go → `src/ready.ts`; the bottom button and Let's go → `js/go.js`.
 
 ### TypeScript (`src/`)
 
@@ -49,7 +61,7 @@ needs no build. `npm test` fails if the built file is out of date.
   shown first with Apply/Cancel (a new trip, or the trip changed while Claude was answering) or applied at once.
 - `src/browser.ts`: puts them on the page as `TripModel`, `Planner`, `Itinerary`, `Ready` and `AskClaude`.
 
-The rebuild's plan and progress are in `docs/rebuild/`.
+The rebuild's plan and progress are in `docs/rebuild/` (01–07), and the clean-up in `08-cleanup.md`.
 
 ## Outside services (all free, no keys in the app)
 
@@ -78,11 +90,16 @@ They open the real app in a headless browser at phone size, with a stand-in map 
 - **page structure**: every option sits in the right place (a missing closing tag once hid options on Round trips)
 - **options shown for each trip type**
 - **start, new start and reset**, and the **start search**
-- **overnight journey**: add a pub, pick a stay, the pub is kept; the panel keeps your place
-- **re-plan button and reset**, the **late finish offer**, **places to stay when map data is busy**
-- **snapshot of planned trips**: the text of every section for 13 trips, compared with `tests/snapshot.json`
+- **two-day trips**: Day 1 and Day 2 everywhere, nights on the way and at the finish, choosing a hotel, changing
+  Day 1 after choosing one, places to stay when map data is busy or slow
+- **stops**: P/C/H marks, stops listed under their day, a pub kept when a hotel is chosen
+- **Ready to go**, **Stop** (leaving a route without logging it), **Ask Claude** (Apply/Cancel, malformed replies)
+- **snapshot of planned trips**: the text of every section for 16 trips, compared with `tests/snapshot.json`
 
-`npm test -- journey` runs only tests whose name contains "journey". After an intended change to what the app shows, `npm test -- --update` re-records the snapshot: check the diff of `tests/snapshot.json` before committing it. Set `CHROME_PATH` to use an installed Chrome.
+`node tests/baseline.js <dir>` saves timings and screenshots of four trips; run it before and after a change to the
+look (identical screenshots prove a style clean-up changed nothing).
+
+`node tests/run.js "Your trip"` runs only tests whose name contains "Your trip". After an intended change to what the app shows, `node tests/run.js snapshot --update` re-records the snapshot: check the diff of `tests/snapshot.json` before committing it. Set `CHROME_PATH` to use an installed Chrome.
 
 ## Conventions
 

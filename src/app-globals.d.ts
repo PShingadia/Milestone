@@ -15,7 +15,7 @@ declare function wantedStops(): Array<{kind: string; where: string}>;
 declare function leaveDate(): Date;
 /* to.js */
 declare let DEST: {lat: number; lon: number; name: string} | null;
-/* plan.js */
+/* plan.js (PLANNING is declared in core.js, syncUI in form.js) */
 declare let PLANNING: number | false;
 declare function optSig(): string;
 declare function render(d: unknown, fresh?: boolean, keep?: boolean): void;

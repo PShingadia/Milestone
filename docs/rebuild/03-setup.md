@@ -35,4 +35,4 @@ The choices are passed to the current planner in its own terms (`toLegacy`), so 
 `new planner: setup screen` (22 checks): off by default and the old screen unchanged; the new order; what shows for
 9 combinations of trip type, days and finish; the mapping above; planning two days with Day 1 at 6 miles on a chosen
 date and time; choices kept, date not kept; Reset all options; switching off restores the old screen exactly.
-Screenshots in `docs/rebuild/phase3/`.
+(Screenshots were removed in the clean-up; they are in the git history up to commit 9541862.)

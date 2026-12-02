@@ -8,7 +8,7 @@
 
    Every figure comes from the trip model (src/trip.ts) applied to the planned route, so the days always add up and
    agree with Your route. Choosing a place to stay between the days re-plans so Day 1 ends at its door:
-     Half way & back        the turnaround moves to it (the existing overnight planner)
+     Half way & back        the turnaround moves to it (stayReplan in js/stay.js)
      To a place, and back   your destination's stop for the night (existing)
      To a place, one way    the night on the way (existing)
      Round, Full distance   the route is re-routed through it (new, like adding a pub stop)
@@ -202,7 +202,7 @@ export const nightLabel = (v: View): string | null => nightStay(v)?.name || null
 const drawn = () => document.dispatchEvent(new Event('tripdrawn'));
 function nightStayOf(d: RouteData): Place | null {
   if (d.night) return d.night; // Round, Full distance: routed through
-  if (d.stayWay || d.trip === 'half' || (d.trip === 'to' && d.back)) return d.stayAt || null; // the overnight planner
+  if (d.stayWay || d.trip === 'half' || (d.trip === 'to' && d.back)) return d.stayAt || null; // routed by stayReplan (js/stay.js)
   return null;
 }
 

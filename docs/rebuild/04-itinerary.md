@@ -47,4 +47,4 @@ takes that place away (back to a single day, or a different Day 1).
 `new planner: itinerary`: single-day loop; two-day loop before and after choosing a place (re-routed, days add up);
 single day + stay at the finish (route kept, home next morning); two days to Windsor + stay at the finish (two
 nights, home on Friday); two-day Half way & back; out-of-date flag; switching off brings the old sections back; Find
-a bed near me; keeping the route when only days, nights or times change. Screenshots in `docs/rebuild/phase4/`.
+a bed near me; keeping the route when only days, nights or times change. (Screenshots were removed in the clean-up; they are in the git history up to commit 9541862.)

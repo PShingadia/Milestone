@@ -143,7 +143,7 @@ const text = (id: string, t: string) => {
   if (e) e.textContent = t;
 };
 
-/* Shows and words the choices that apply, and the two one-line summaries; called by summary() in plan.js after every
+/* Shows and words the choices that apply, and the two one-line summaries; called by summary() in js/form.js after every
    change. */
 export function ui(): void {
   keep();
@@ -249,7 +249,8 @@ export function shapeSig(): string {
   ]);
 }
 
-/* the route on screen: plan.js's `last` (a top-level let, so not a property of window: reached by name) */
+/* the route on screen: `last`, a top-level let in js/core.js set by plan() in js/plan.js (not a property of
+   window, so reached by name) */
 declare let last: {data: Shown} | null;
 /* the route on screen, as plan() in plan.js stores it (only what's used here) */
 interface Shown {

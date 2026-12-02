@@ -119,8 +119,8 @@ Observation for later: each Overpass search is sent to all 3 mirrors at once (th
 for places to stay is 3 requests. That is deliberate (the mirrors are often busy) and outside this rebuild; noted
 only.
 
-Screenshots of today's screens are in `docs/rebuild/before/` (setup empty and with an overnight, the four trips
-above, and the Activity tab, for the no-change check at the end).
+Screenshots of the screens before the rebuild were kept in `docs/rebuild/before/` until the clean-up (they are in
+the git history up to commit 9541862).
 
 Noticed, not changed (outside the rebuild): the Plan status line ("Start set…") also shows under the Activity tab.
 

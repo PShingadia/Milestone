@@ -1,4 +1,4 @@
-/* Milestone · home.js: Getting home (trains, buses, taxis, or stay the night) and the elevation chart.
+/* Milestone · home.js: Getting home (trains, buses, taxis) and the elevation chart.
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
 /* ---------- getting home ---------- */
