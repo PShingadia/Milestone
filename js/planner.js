@@ -398,11 +398,11 @@
     text("moreSum", [diff[val("diff")] || "", input("country").checked ? "Countryside" : "", dirs[val("dir")] || ""].filter(Boolean).join(" · ") || "Difficulty, countryside and direction");
     const TO = p.trip === "to", from = (input("startIn")?.value || "pinned start").split(",")[0], miles = input("miles")?.value;
     text("planSum", [
-      two ? "Two days" : "Single day",
       start ? "From " + from : "Set your start",
       ACT_LABEL[p.act],
       TO ? "To " + (DEST ? DEST.name : "a place") + (p.back ? " and back" : "") : TRIP_NAME[p.trip],
       TO ? "" : miles ? miles + " mi" : "Distance not set",
+      two ? "Two days" : "Single day",
       staysAtFinish(p) ? "Stay at the finish" : ""
     ].filter(Boolean).join(" · "));
   }

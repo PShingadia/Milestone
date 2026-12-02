@@ -1,6 +1,6 @@
 {
  "round": {
-  "planSum": "Single day · From Farnborough · Hike · Round · 10 mi",
+  "planSum": "From Farnborough · Hike · Round · 10 mi · Single day",
   "resTitle": "Round route",
   "resSub": "Hike · you asked for 10 miles",
   "stats": "9.8miDistance394ftClimbing3h 30mTime",
@@ -15,7 +15,7 @@
   "readyBody": "Single day · no nights away9.8 mi · 394 ft · 3h 30m movingSets off Wed 2 Dec 08:00 · back about 11:30Still to sort✓ Nothing left to sort.Before you go: surface, safety, weather and kit"
  },
  "round + pubs": {
-  "planSum": "Single day · From Farnborough · Hike · Round · 10 mi",
+  "planSum": "From Farnborough · Hike · Round · 10 mi · Single day",
   "resTitle": "Round route",
   "resSub": "Hike · you asked for 10 miles",
   "stats": "9.8miDistance394ftClimbing3h 30mTime",
@@ -30,7 +30,7 @@
   "readyBody": "Single day · no nights away9.8 mi · 394 ft · 3h 30m movingSets off Wed 2 Dec 08:00 · back about 11:30Still to sort✓ Nothing left to sort.Before you go: surface, safety, weather and kit"
  },
  "half": {
-  "planSum": "Single day · From Farnborough · Hike · Half way & back · 20 mi",
+  "planSum": "From Farnborough · Hike · Half way & back · 20 mi · Single day",
   "resTitle": "Half way & back",
   "resSub": "Hike · you asked for 20 miles",
   "stats": "20.0miDistance787ftClimbing7h 5mTime",
@@ -45,7 +45,7 @@
   "readyBody": "Single day · no nights away20.0 mi · 787 ft · 7h 06m movingSets off Wed 2 Dec 08:00 · back about 15:05Still to sort✓ Nothing left to sort.Before you go: surface, safety, weather and kit"
  },
  "half, two days": {
-  "planSum": "Two days · From Farnborough · Hike · Half way & back · 20 mi",
+  "planSum": "From Farnborough · Hike · Half way & back · 20 mi · Two days",
   "resTitle": "Two days: Half way & back",
   "resSub": "Hike · you asked for 20 miles",
   "stats": "20.0miDistance787ftClimbing7h 5mTime",
@@ -60,7 +60,7 @@
   "readyBody": "Two days · 1 night20.0 mi (Day 1 10.0, Day 2 10.0) · 787 ft · 7h 06m movingSets off Wed 2 Dec 08:00 · back about 12:33 on Thu 3 DecNight 1, Wed 2 Dec: not chosen yetStill to sortChoose where to stay on Wed 2 Dec night (between the days).ChooseBefore you go: surface, safety, weather and kit"
  },
  "half, two days, place chosen": {
-  "planSum": "Two days · From Farnborough · Hike · Half way & back · 20 mi",
+  "planSum": "From Farnborough · Hike · Half way & back · 20 mi · Two days",
   "resTitle": "Two days: Half way & back",
   "resSub": "Hike · you asked for 20 miles",
   "stats": "19.7miDistance787ftClimbing7hTime",
@@ -75,7 +75,7 @@
   "readyBody": "Two days · 1 night19.7 mi (Day 1 9.8, Day 2 9.9) · 787 ft · 7h 00m movingSets off Wed 2 Dec 08:00 · back about 12:29 on Thu 3 DecNight 1, Wed 2 Dec: Stay 0Still to sort✓ Nothing left to sort.Places to stay are chosen, not booked: book them before you go.Before you go: surface, safety, weather and kit"
  },
  "full": {
-  "planSum": "Single day · From Farnborough · Hike · Full distance · 20 mi",
+  "planSum": "From Farnborough · Hike · Full distance · 20 mi · Single day",
   "resTitle": "To Wargrave station",
   "resSub": "Hike · you asked for 20 miles · a bit shorter so you finish in Wargrave",
   "stats": "15.4miDistance394ftClimbing5h 20mTime",
@@ -90,7 +90,7 @@
   "readyBody": "Single day · no nights away15.4 mi · 394 ft · 5h 21m movingSets off Wed 2 Dec 08:00 · home from Wed 2 Dec 13:21Still to sort✓ Nothing left to sort.Before you go: surface, safety, weather and kit"
  },
  "full + stay at the finish": {
-  "planSum": "Single day · From Farnborough · Hike · Full distance · 20 mi · Stay at the finish",
+  "planSum": "From Farnborough · Hike · Full distance · 20 mi · Single day · Stay at the finish",
   "resTitle": "To Datchet station",
   "resSub": "Hike · you asked for 20 miles · a bit shorter so you finish in Datchet",
   "stats": "15.2miDistance394ftClimbing5h 20mTime",
@@ -105,7 +105,7 @@
   "readyBody": "Single day · 1 night15.2 mi · 394 ft · 5h 18m movingSets off Wed 2 Dec 08:00 · home from Thu 3 Dec 09:00Night 1, Wed 2 Dec: not chosen yetStill to sortChoose where to stay on Wed 2 Dec night (at the finish).ChooseBefore you go: surface, safety, weather and kit"
  },
  "full + stay at the finish, place chosen": {
-  "planSum": "Single day · From Farnborough · Hike · Full distance · 20 mi · Stay at the finish",
+  "planSum": "From Farnborough · Hike · Full distance · 20 mi · Single day · Stay at the finish",
   "resTitle": "To Datchet station",
   "resSub": "Hike · you asked for 20 miles · a bit shorter so you finish in Datchet",
   "stats": "15.2miDistance394ftClimbing5h 20mTime",
@@ -120,7 +120,7 @@
   "readyBody": "Single day · 1 night15.2 mi · 394 ft · 5h 18m movingSets off Wed 2 Dec 08:00 · home from Thu 3 Dec 09:00Night 1, Wed 2 Dec: Fox InnStill to sort✓ Nothing left to sort.Places to stay are chosen, not booked: book them before you go.Before you go: surface, safety, weather and kit"
  },
  "full, two days": {
-  "planSum": "Two days · From Farnborough · Hike · Full distance · 20 mi",
+  "planSum": "From Farnborough · Hike · Full distance · 20 mi · Two days",
   "resTitle": "Two days: To Datchet station",
   "resSub": "Hike · you asked for 20 miles · a bit shorter so you finish in Datchet",
   "stats": "15.2miDistance394ftClimbing5h 20mTime",
@@ -135,7 +135,7 @@
   "readyBody": "Two days · 1 night15.2 mi (Day 1 7.8, Day 2 7.4) · 394 ft · 5h 18m movingSets off Wed 2 Dec 08:00 · home from Thu 3 Dec 11:34Night 1, Wed 2 Dec: not chosen yetStill to sortChoose where to stay on Wed 2 Dec night (between the days).ChooseBefore you go: surface, safety, weather and kit"
  },
  "full, two days, place chosen": {
-  "planSum": "Two days · From Farnborough · Hike · Full distance · 20 mi",
+  "planSum": "From Farnborough · Hike · Full distance · 20 mi · Two days",
   "resTitle": "Two days: To Datchet station",
   "resSub": "Hike · you asked for 20 miles · via Fox Inn · a bit shorter so you finish in Datchet",
   "stats": "16.1miDistance787ftClimbing5h 50mTime",
@@ -150,7 +150,7 @@
   "readyBody": "Two days · 1 night16.1 mi (Day 1 8.4, Day 2 7.7) · 787 ft · 5h 49m movingSets off Wed 2 Dec 08:00 · home from Thu 3 Dec 11:48Night 1, Wed 2 Dec: Fox InnStill to sort✓ Nothing left to sort.Places to stay are chosen, not booked: book them before you go.Before you go: surface, safety, weather and kit"
  },
  "to Windsor and back": {
-  "planSum": "Single day · From Farnborough · Hike · To Windsor and back",
+  "planSum": "From Farnborough · Hike · To Windsor and back · Single day",
   "resTitle": "To Windsor and back",
   "resSub": "Hike · most direct way · a different way back",
   "stats": "26.8miDistance787ftClimbing9h 25mTime",
@@ -165,7 +165,7 @@
   "readyBody": "Single day · no nights away26.8 mi · 787 ft · 9h 23m movingSets off Wed 2 Dec 08:00 · back about 17:22Still to sortYou finish after dark on at least one day: take lights.Before you go: surface, safety, weather and kit"
  },
  "to Windsor one way": {
-  "planSum": "Single day · From Farnborough · Hike · To Windsor",
+  "planSum": "From Farnborough · Hike · To Windsor · Single day",
   "resTitle": "To Windsor",
   "resSub": "Hike · most direct way",
   "stats": "12.8miDistance394ftClimbing4h 30mTime",
@@ -180,7 +180,7 @@
   "readyBody": "Single day · no nights away12.8 mi · 394 ft · 4h 29m movingSets off Wed 2 Dec 08:00 · home from Wed 2 Dec 12:29Still to sort✓ Nothing left to sort.Before you go: surface, safety, weather and kit"
  },
  "to Windsor, two days": {
-  "planSum": "Two days · From Farnborough · Hike · To Windsor",
+  "planSum": "From Farnborough · Hike · To Windsor · Two days",
   "resTitle": "Two days: To Windsor",
   "resSub": "Hike · most direct way",
   "stats": "12.8miDistance394ftClimbing4h 30mTime",
@@ -195,7 +195,7 @@
   "readyBody": "Two days · 1 night12.8 mi (Day 1 6.6, Day 2 6.2) · 394 ft · 4h 29m movingSets off Wed 2 Dec 08:00 · home from Thu 3 Dec 11:10Night 1, Wed 2 Dec: not chosen yetStill to sortChoose where to stay on Wed 2 Dec night (between the days).ChooseBefore you go: surface, safety, weather and kit"
  },
  "to Windsor, two days, place chosen": {
-  "planSum": "Two days · From Farnborough · Hike · To Windsor",
+  "planSum": "From Farnborough · Hike · To Windsor · Two days",
   "resTitle": "Two days: To Windsor",
   "resSub": "Hike · most direct way",
   "stats": "12.8miDistance394ftClimbing4h 30mTime",
@@ -210,7 +210,7 @@
   "readyBody": "Two days · 1 night12.8 mi (Day 1 6.5, Day 2 6.3) · 394 ft · 4h 30m movingSets off Wed 2 Dec 08:00 · home from Thu 3 Dec 11:13Night 1, Wed 2 Dec: Fox InnStill to sort✓ Nothing left to sort.Places to stay are chosen, not booked: book them before you go.Before you go: surface, safety, weather and kit"
  },
  "find a bed near me": {
-  "planSum": "Two days · From Farnborough · Hike · To Windsor",
+  "planSum": "From Farnborough · Hike · To Windsor · Two days",
   "resTitle": "Two days: To Windsor",
   "resSub": "Hike · most direct way",
   "stats": "12.8miDistance394ftClimbing4h 30mTime",
@@ -225,7 +225,7 @@
   "readyBody": "Two days · 1 night12.8 mi (Day 1 6.5, Day 2 6.3) · 394 ft · 4h 30m movingSets off Wed 2 Dec 08:00 · home from Thu 3 Dec 11:13Night 1, Wed 2 Dec: Fox InnStill to sort✓ Nothing left to sort.Places to stay are chosen, not booked: book them before you go.Before you go: surface, safety, weather and kit"
  },
  "100 mile ride": {
-  "planSum": "Single day · From Farnborough · Road bike · Full distance · 100 mi",
+  "planSum": "From Farnborough · Road bike · Full distance · 100 mi · Single day",
   "resTitle": "To Leamington Spa station",
   "resSub": "Road bike · you asked for 100 miles · a bit shorter so you finish in Leamington Spa",
   "stats": "76.4miDistance394ftClimbing5h 15mTime",

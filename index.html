@@ -79,17 +79,6 @@
     <button class="psum" id="psum" type="button" aria-expanded="false"><span id="planSum"></span><span class="edit">Edit</span></button>
     <div class="pbody">
     <p class="npstep" id="npStep">Step 1 of 3 · Set up</p>
-    <div class="blk" id="daysBlk">
-      <p class="lbl">How long</p>
-      <div class="opts two"><label class="opt row"><input type="radio" name="days" value="1" checked><span><svg class="ic"><use href="#i-clock"/></svg>Single day</span></label><label class="opt row"><input type="radio" name="days" value="2"><span><svg class="ic"><use href="#i-bed"/></svg>Two days</span></label></div>
-      <p class="hint" id="daysHint">One day of walking or riding.</p>
-      <div id="day1Blk" hidden>
-        <p class="lbl" style="margin-top:14px">Where Day 1 ends</p>
-        <div class="opts two" id="day1Pick"><label class="opt row"><input type="radio" name="day1" value="auto" checked><span><svg class="ic"><use href="#i-route"/></svg>About half way</span></label><label class="opt row"><input type="radio" name="day1" value="own"><span><svg class="ic"><use href="#i-flag"/></svg>I’ll set the miles</span></label></div>
-        <div class="stayday" id="day1Own" hidden><span>Day 1 about</span><input type="number" id="day1Mi" min="1" max="150" step="0.5" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
-        <p class="hint" id="day1Hint"></p>
-      </div>
-    </div>
     <div class="blk" id="startBlk">
       <p class="lbl">Start</p>
       <div class="search instart">
@@ -106,18 +95,6 @@
         <label class="opt"><input type="radio" name="act" value="road"><span><svg class="ic"><use href="#i-bike"/></svg>Road bike</span></label>
         <label class="opt"><input type="radio" name="act" value="trail"><span><svg class="ic"><use href="#i-mtb"/></svg>Trail bike</span></label>
       </div>
-    </div>
-    <div class="blk" id="leaveBlk">
-      <div id="stopOpts" hidden>
-      <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-cafe"/></svg>Food &amp; drink stops</p>
-      <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantCafe" role="switch" autocomplete="off"><i></i><span><svg class="ic"><use href="#i-cafe"/></svg>Café</span></label>
-        <div class="seg2 sm"><label><input type="radio" name="cafeWhere" value="half" checked><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="cafeWhere" value="end"><span>At the end</span></label></div></div>
-      <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantPub" role="switch" autocomplete="off"><i></i><span><svg class="ic"><use href="#i-pub"/></svg>Pub</span></label>
-        <div class="seg2 sm"><label><input type="radio" name="pubWhere" value="half"><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="pubWhere" value="end" checked><span>At the end</span></label></div></div>
-      <p class="hint" id="stopHint"></p>
-      </div>
-      <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="date" id="leaveDay" aria-label="Setting off date"><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
-      <p class="hint" id="leaveHint">Used for train times home.</p>
     </div>
     <div class="blk" id="tripBlk">
       <p class="lbl">Trip type</p>
@@ -197,11 +174,34 @@
     </div>
       </div>
     </div>
+    <div class="blk" id="daysBlk">
+      <p class="lbl">How long</p>
+      <div class="opts two"><label class="opt row"><input type="radio" name="days" value="1" checked><span><svg class="ic"><use href="#i-clock"/></svg>Single day</span></label><label class="opt row"><input type="radio" name="days" value="2"><span><svg class="ic"><use href="#i-bed"/></svg>Two days</span></label></div>
+      <p class="hint" id="daysHint">One day of walking or riding.</p>
+      <div id="day1Blk" hidden>
+        <p class="lbl" style="margin-top:14px">Where Day 1 ends</p>
+        <div class="opts two" id="day1Pick"><label class="opt row"><input type="radio" name="day1" value="auto" checked><span><svg class="ic"><use href="#i-route"/></svg>About half way</span></label><label class="opt row"><input type="radio" name="day1" value="own"><span><svg class="ic"><use href="#i-flag"/></svg>I’ll set the miles</span></label></div>
+        <div class="stayday" id="day1Own" hidden><span>Day 1 about</span><input type="number" id="day1Mi" min="1" max="150" step="0.5" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
+        <p class="hint" id="day1Hint"></p>
+      </div>
+    </div>
+    <div class="blk" id="leaveBlk">
+      <div id="stopOpts" hidden>
+      <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-cafe"/></svg>Food &amp; drink stops</p>
+      <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantCafe" role="switch" autocomplete="off"><i></i><span><svg class="ic"><use href="#i-cafe"/></svg>Café</span></label>
+        <div class="seg2 sm"><label><input type="radio" name="cafeWhere" value="half" checked><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="cafeWhere" value="end"><span>At the end</span></label></div></div>
+      <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantPub" role="switch" autocomplete="off"><i></i><span><svg class="ic"><use href="#i-pub"/></svg>Pub</span></label>
+        <div class="seg2 sm"><label><input type="radio" name="pubWhere" value="half"><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="pubWhere" value="end" checked><span>At the end</span></label></div></div>
+      <p class="hint" id="stopHint"></p>
+      </div>
+      <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="date" id="leaveDay" aria-label="Setting off date"><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
+      <div class="leave" id="leave2Row" hidden><label for="leave2In" id="leave2Lbl">Setting off next morning</label><input type="time" id="leave2In" value="09:00" aria-label="Setting off next morning"></div>
+      <p class="hint" id="leaveHint">Used for train times home.</p>
+    </div>
     <div class="blk" id="finishBlk">
       <p class="lbl">At the finish</p>
       <div class="opts two" id="finishPick"><label class="opt row"><input type="radio" name="finish" value="home" checked><span><svg class="ic"><use href="#i-home"/></svg>Home the same day</span></label><label class="opt row"><input type="radio" name="finish" value="stay"><span><svg class="ic"><use href="#i-bed"/></svg>Stay at the finish</span></label></div>
       <p class="hint" id="finishHint"></p>
-      <div class="leave" id="leave2Row" hidden><label for="leave2In" id="leave2Lbl">Setting off next morning</label><input type="time" id="leave2In" value="09:00" aria-label="Setting off next morning"></div>
     </div>
     </div>
   </div></section>

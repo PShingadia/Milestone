@@ -129,8 +129,8 @@ const TESTS = [
       });
       check(
         r.card ===
-          'npStep daysBlk startBlk actBlk leaveBlk tripBlk toBlk retBox distToBlk distBlk moreBlk finishBlk',
-        'Plan your trip, in order: how long, start, activity, setting off, trip type, distance, more options, at the finish',
+          'npStep startBlk actBlk tripBlk toBlk retBox distToBlk distBlk moreBlk daysBlk leaveBlk finishBlk',
+        'Plan your trip, top to bottom: start, activity, trip type, where to, distance, more options, how long, setting off (Day 2 too), at the finish',
         r.card
       );
       check(r.more === 'diffBlk countryBlk dirBlk', 'More options holds difficulty, countryside and direction', r.more);
@@ -204,7 +204,7 @@ const TESTS = [
       check(await page.evaluate(() => $('#startBlk').classList.contains('need')), 'no start: start box highlighted');
       await run(st => pick(st), FARNBOROUGH, 500);
       s = await state(page);
-      check(s.btn === 'Plan my route' && s.sum.startsWith('Single day · From Farnborough'), 'start chosen: ready to plan', s);
+      check(s.btn === 'Plan my route' && s.sum.startsWith('From Farnborough'), 'start chosen: ready to plan', s);
       await run(() => {
         choose({trip: 'full', days: 2, finish: 'stay', act: 'road', miles: 34});
         $('input[name=diff][value=hard]').click();
@@ -330,7 +330,7 @@ const TESTS = [
         $('#leaveIn').dispatchEvent(new Event('change', {bubbles: true}));
       });
       const sum = await page.evaluate(() => $('#planSum').textContent);
-      check(sum === 'Two days · From Farnborough · Hike · To Windsor', 'the folded summary reads in order', sum);
+      check(sum === 'From Farnborough · Hike · To Windsor · Two days', 'the folded summary reads in order', sum);
       await run(() => plan(), null, 5000);
       const d = await page.evaluate(() => ({
         way: last && last.data.stayWay,
@@ -351,7 +351,7 @@ const TESTS = [
         sum: $('#planSum').textContent
       }));
       check(
-        r.c === '1 home auto round' && !r.route && r.sum.startsWith('Single day · From Farnborough'),
+        r.c === '1 home auto round' && !r.route && r.sum.startsWith('From Farnborough') && r.sum.includes('Single day'),
         'Reset all options: single day, home the same day, start kept, route cleared',
         r
       );
