@@ -786,7 +786,9 @@ function btnUi() {
       cls = 'teal';
     } else t = Ready.seen() ? 'Let’s go' : 'Review & continue'; // step 3: Ready to go first
   }
-  nb.hidden = !(hasRoute && !act);
+  const out = hasRoute && !act && GOSTATE === 'going';
+  nb.hidden = !(hasRoute && !act) || out;
+  $('#stopBtn').hidden = !out; // while you're out, Stop ends it without logging
   staleUi(hasRoute && optSig() !== PSIG);
   if (b.dataset.mode !== t) dockShow();
   b.lastChild.textContent = t;
@@ -846,6 +848,24 @@ function setGo(st) {
       } catch (e) {}
     }, 400);
 }
+/* Stop: you're not doing the route after all (or went in by mistake). Ends Follow me and goes back to Let's go,
+   with nothing logged. */
+function notGoing() {
+  if (followId != null) follow(); // follow() toggles it off
+  try {
+    TRIP.live = false;
+    renderTrip();
+  } catch (e) {}
+  GOSTATE = 'ready';
+  try {
+    mapMode(false);
+  } catch (e) {}
+  btnUi();
+  statusMsg('Stopped. Nothing logged.');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#stopBtn, #mapStop')) notGoing();
+});
 /* The Let's go sheet: send to Komoot (or download the GPX), open in Google Maps, follow on this map, or log it as done. */
 function goSheet() {
   if (!last) return;

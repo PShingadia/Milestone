@@ -329,11 +329,13 @@ function mapMode(on) {
     const mi = last.km ? (last.km / KM).toFixed(1) + ' mi · ' : '';
     b.lastChild.textContent = GOSTATE === 'going' ? mi + 'Log it when you’re back' : mi + 'Show plan';
     b.hidden = false;
+    $('#mapStop').hidden = GOSTATE !== 'going';
     try {
       mapTools(false);
     } catch (e) {}
   } else {
     b.hidden = true;
+    $('#mapStop').hidden = true;
     sheetTo('mid');
   }
   setTimeout(() => {

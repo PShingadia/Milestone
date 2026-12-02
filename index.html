@@ -63,6 +63,7 @@
 <main class="mapwrap">
   <div id="map" aria-label="Route map"></div>
   <button type="button" class="mtoggle" id="mToggle" aria-label="Search and map tools" aria-expanded="true" aria-controls="mPanel"><svg class="ic"><use href="#i-tools"/></svg><svg class="ic x"><use href="#i-x"/></svg></button>
+  <button type="button" class="mapstop" id="mapStop" hidden><svg class="ic"><use href="#i-x"/></svg><span>Stop</span></button>
   <button type="button" class="mapback" id="mapBack" hidden><svg class="ic"><use href="#i-chevup"/></svg><span>Show plan</span></button>
   <div class="mpanel" id="mPanel">
   <div class="mrow" id="mRow"></div>
@@ -290,6 +291,7 @@
 
   <div class="dock" id="dock"><div class="status" id="status" role="status"></div>
     <div class="dockrow"><button class="newbtn" id="newBtn" type="button" hidden><svg class="ic"><use href="#i-route"/></svg><span>New route</span></button>
+    <button class="newbtn" id="stopBtn" type="button" hidden><svg class="ic"><use href="#i-x"/></svg><span>Stop</span></button>
     <button class="go" id="goBtn"><svg class="ic"><use href="#i-route"/></svg><span>Plan my route</span></button></div></div>
   <p class="note" style="padding:0 6px">Maps, places and taxis © OpenStreetMap contributors. Routing by BRouter. Search by Photon. Station data from UK Railway Stations (ODbL).</p>
 </aside>

@@ -1102,6 +1102,18 @@ const TESTS = [
       );
       await run(() => $('#saveBtn').click(), null, 500);
       check(await page.evaluate(() => getSaved().length === 1), 'Save in Ready to go saves the trip');
+      // Follow me by mistake: Stop ends it with nothing logged
+      await run(() => {
+        followId = 1; // stands in for a live location watch
+        setGo('going');
+      }, null, 600);
+      const g = await page.evaluate(() => ({stop: !$('#stopBtn').hidden, nw: $('#newBtn').hidden, btn: $('#goBtn').dataset.mode}));
+      check(g.stop && g.nw && /^Done it/.test(g.btn), 'while you’re out, Stop shows in place of New route', g);
+      await run(() => $('#stopBtn').click(), null, 400);
+      const h = await page.evaluate(() => ({
+        btn: $('#goBtn').dataset.mode, stop: $('#stopBtn').hidden, f: followId, logged: JSON.parse(localStorage.getItem('milestone-done') || '[]').length
+      }));
+      check(h.btn === 'Let’s go' && h.stop && h.f == null && !h.logged, 'Stop goes back to Let’s go, following off, nothing logged', h);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
