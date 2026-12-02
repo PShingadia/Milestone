@@ -186,16 +186,8 @@
       </div>
     </div>
     <div class="blk" id="leaveBlk">
-      <div id="stopOpts" hidden>
-      <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-cafe"/></svg>Food &amp; drink stops</p>
-      <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantCafe" role="switch" autocomplete="off"><i></i><span><svg class="ic"><use href="#i-cafe"/></svg>Café</span></label>
-        <div class="seg2 sm"><label><input type="radio" name="cafeWhere" value="half" checked><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="cafeWhere" value="end"><span>At the end</span></label></div></div>
-      <div class="stoprow"><label class="switch mini"><input type="checkbox" id="wantPub" role="switch" autocomplete="off"><i></i><span><svg class="ic"><use href="#i-pub"/></svg>Pub</span></label>
-        <div class="seg2 sm"><label><input type="radio" name="pubWhere" value="half"><span class="hwTxt">Halfway</span></label><label class="endOpt"><input type="radio" name="pubWhere" value="end" checked><span>At the end</span></label></div></div>
-      <p class="hint" id="stopHint"></p>
-      </div>
       <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="date" id="leaveDay" aria-label="Setting off date"><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
-      <div class="leave" id="leave2Row" hidden><label for="leave2In" id="leave2Lbl">Setting off next morning</label><input type="time" id="leave2In" value="09:00" aria-label="Setting off next morning"></div>
+      <div class="leave" id="leave2Row" hidden><label for="leave2In">Setting off next morning</label><input type="time" id="leave2In" value="09:00" aria-label="Setting off next morning"></div>
       <p class="hint" id="leaveHint">Used for train times home.</p>
     </div>
     <div class="blk" id="finishBlk">
@@ -204,6 +196,8 @@
       <p class="hint" id="finishHint"></p>
     </div>
     </div>
+    <!-- Ask Claude's café or pub for the next plan (js/ai.js sets these, plan() uses them once); never shown -->
+    <div id="askStops" hidden><input type="checkbox" id="wantCafe"><input type="checkbox" id="wantPub"><input type="radio" name="cafeWhere" value="half" checked><input type="radio" name="cafeWhere" value="end"><input type="radio" name="pubWhere" value="half"><input type="radio" name="pubWhere" value="end" checked></div>
   </div></section>
   <section id="wxSec" hidden>
   <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-clock"/></svg>Weather · <span id="wxPlace"></span></p><p class="secdesc">Next 12 hours, the next 4 days and the driest time to go</p></div><div id="wxCard"></div></div></section>
@@ -317,7 +311,13 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/check.js"></script>
 <script src="js/to.js"></script>
 <script src="js/weather.js"></script>
+<script src="js/form.js"></script>
 <script src="js/plan.js"></script>
+<script src="js/go.js"></script>
+<script src="js/export.js"></script>
+<script src="js/saved.js"></script>
+<script src="js/search.js"></script>
+<script src="js/startup.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/activity.js"></script>
 <script src="js/phone.js"></script>

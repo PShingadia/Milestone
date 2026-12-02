@@ -167,7 +167,7 @@ const TESTS = [
               finishPick: sh('finishPick'),
               day1Pick: sh('day1Pick'),
               next: sh('leave2Row'),
-              routed: STAYON(),
+              routed: Planner.overnightPlanned(),
               way: STAYWAYON(),
               dist: sh('distBlk'),
               distTo: sh('distToBlk'),
