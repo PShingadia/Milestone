@@ -196,6 +196,20 @@ const TESTS = [
     }
   },
   {
+    name: 'two days says the miles a day',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(() => {
+        choose({trip: 'round', days: 2, miles: 40});
+        syncUI();
+      });
+      const h = await page.evaluate(() => $('#daysHint').textContent);
+      check(/40 mi is about 20 a day/.test(h), 'Two days under a 40 mile Round: about 20 a day', h);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'start, new start and reset',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

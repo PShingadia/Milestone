@@ -154,7 +154,10 @@ export function ui(): void {
     there = p.trip === 'to' && p.back,
     dest = DEST ? DEST.name : 'your destination';
   // How long, and where Day 1 ends (fixed for Half way & back and There and back)
-  text('daysHint', two ? 'Walk or ride over two days, with a night in between.' : 'One day of walking or riding.');
+  // the distance is chosen above, so say what two days makes of it (To a place says so under its distance)
+  const mi = Number(input('miles')?.value) || 0,
+    perDay = two && p.trip !== 'to' && mi ? ` ${mi} mi is about ${Math.round(mi / 2)} a day.` : '';
+  text('daysHint', two ? 'Walk or ride over two days, with a night in between.' + perDay : 'One day of walking or riding.');
   show('day1Blk', two);
   show('day1Pick', !half && !there);
   show('day1Own', !half && !there && val('day1') === 'own');

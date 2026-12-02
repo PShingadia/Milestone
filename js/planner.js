@@ -384,7 +384,8 @@
   function ui() {
     keep();
     const p = prefs(), two = p.days === 2, ends = endsAtStart(p), half = p.trip === "half", there = p.trip === "to" && p.back, dest = DEST ? DEST.name : "your destination";
-    text("daysHint", two ? "Walk or ride over two days, with a night in between." : "One day of walking or riding.");
+    const mi = Number(input("miles")?.value) || 0, perDay = two && p.trip !== "to" && mi ? ` ${mi} mi is about ${Math.round(mi / 2)} a day.` : "";
+    text("daysHint", two ? "Walk or ride over two days, with a night in between." + perDay : "One day of walking or riding.");
     show("day1Blk", two);
     show("day1Pick", !half && !there);
     show("day1Own", !half && !there && val("day1") === "own");
