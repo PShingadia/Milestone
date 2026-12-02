@@ -180,7 +180,7 @@ map.on('click', e => {
       setStart(p, 'Pinned on map');
       const reset = startMoved(prev);
       $('#clrBtn').hidden = false;
-      statusMsg(reset ? START_NEW : START_SET);
+      statusMsg(startSaid(reset));
     })
   );
   L.popup().setLatLng(e.latlng).setContent(el).openOn(map);

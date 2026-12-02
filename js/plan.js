@@ -24,6 +24,8 @@ const diffHints = {
   hard: 'Hilliest route I can find for the distance.'
 };
 /* overnight applies to every trip type except Round */
+/* the start cleared with ×, kept (and saved) so choosing a new start after clearing still counts as a new outing */
+let START_GONE = null;
 const STAYON = () => val('trip') !== 'round' && val('stay') === 'yes';
 /* To a place, one way, overnight: stopping on the way (Day 2 carries on to the destination) rather than at it */
 const STAYWAYON = () => STAYON() && val('trip') === 'to' && val('toback') === 'one' && val('stayWhere') === 'way';
@@ -118,6 +120,12 @@ function syncUI() {
       (val('trip') === 'full' ? ', and train times home.' : '.');
   $('#toBlk').hidden = !TO;
   $('#distBlk').hidden = TO;
+  // To a place: the destination sets the distance; say so where the miles would be, so they don't just vanish
+  $('#distToBlk').hidden = !TO;
+  $('#distToHint').textContent =
+    typeof DEST !== 'undefined' && DEST
+      ? `Set by where you’re going: ${DEST.name}${val('toback') === 'back' ? ' and back' : ''}. To choose your own miles, pick another trip type.`
+      : 'Set by where you’re going. Choose it under More options, or pick another trip type to choose your own miles.';
   $('#diffBlk').hidden = TO;
   $('#dirBlk').hidden = TO;
   if (TO) $('#leaveBlk').hidden = false;
@@ -159,6 +167,7 @@ function save() {
       'milestone',
       JSON.stringify({
         dest: typeof DEST !== 'undefined' ? DEST : null,
+        gone: START_GONE,
         tostyle: val('tostyle'),
         toback: val('toback'),
         stay: val('stay'),
@@ -188,6 +197,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem('milestone') || 'null');
     if (!s) return;
+    if (s.gone) START_GONE = s.gone;
     if (s.country) $('#country').checked = true;
     if (s.dest)
       setTimeout(() => {
@@ -1135,6 +1145,7 @@ function clearRoute() {
 }
 /* Clears the start as well as the route. */
 function clearAll() {
+  if (start) START_GONE = {...start}; // the next start is compared with this one (startMoved)
   start = null;
   $('#startIn').value = '';
   $('#clrBtn').hidden = true;
@@ -1183,6 +1194,8 @@ function resetControls(clearMiles) {
 /* A start somewhere new (over 500 m away) means a new outing: every option back to its default, no distance,
    no destination, and the old route cleared. prev is the start before the change. */
 function startMoved(prev) {
+  prev = prev || START_GONE;
+  START_GONE = null;
   if (!prev || !start || hav(prev, start) < 0.5) return false;
   cancelPlan('');
   resetControls(true);
@@ -1192,8 +1205,15 @@ function startMoved(prev) {
   save();
   return true;
 }
-const START_SET = 'Start set. Choose how far, then plan.',
-  START_NEW = 'New start, so all your options are back to the defaults. Choose how far, then plan.';
+/* what to do next once a start is set: how far, or (To a place) where to, unless it's already chosen */
+function startNext() {
+  const TO = val('trip') === 'to';
+  if (TO && !(typeof DEST !== 'undefined' && DEST)) return ' Choose where to, then plan.';
+  if (!TO && !$('#miles').value) return ' Choose how far, then plan.';
+  return ' Tap Plan my route when you’re ready.';
+}
+const startSaid = reset =>
+  reset ? 'New start, so all your options are back to the defaults.' + startNext() : 'Start set.' + startNext();
 /* Highlights the start search in Plan your trip while no start is chosen. */
 function startUi() {
   const blk = $('#startBlk');
@@ -1311,7 +1331,7 @@ $('#locBtn').addEventListener('click', () => {
       setStart({lat: p.coords.latitude, lon: p.coords.longitude}, 'My location');
       const reset = startMoved(prev);
       map.setView([p.coords.latitude, p.coords.longitude], 13);
-      statusMsg(reset ? START_NEW : START_SET);
+      statusMsg(startSaid(reset));
     },
     e => statusMsg('Couldn’t get your location: ' + e.message, 'err'),
     {enableHighAccuracy: true, timeout: 15000}
@@ -1334,7 +1354,7 @@ $('#searchForm').addEventListener('submit', async e => {
     setStart(g, g.label);
     const reset = startMoved(prev);
     map.setView([g.lat, g.lon], 12);
-    statusMsg(reset ? START_NEW : START_SET);
+    statusMsg(startSaid(reset));
   } catch (err) {
     statusMsg(err.message || 'Couldn’t find that place.', 'err');
   }
@@ -1432,7 +1452,7 @@ async function pick(x) {
     setStart(p, x.label);
     const reset = startMoved(prev);
     map.setView([p.lat, p.lon], 13);
-    statusMsg(reset ? START_NEW : START_SET);
+    statusMsg(startSaid(reset));
   } catch (e) {
     statusMsg('Couldn’t look up that postcode. Try again.', 'err');
   }
@@ -1509,6 +1529,12 @@ $('#startIn').addEventListener('input', () => btnUi());
 $('#gpxBtn').addEventListener('click', gpx);
 $('#saveBtn').addEventListener('click', toggleSave);
 $('#clrBtn').addEventListener('click', clearAll);
+/* To a place hides the miles: this switches back to a Round trip and opens the distance */
+$('#distToBtn').addEventListener('click', () => {
+  setRadio('trip', 'round');
+  syncUI();
+  setTimeout(() => $('#distBlk').scrollIntoView({block: 'center', behavior: 'smooth'}), 50);
+});
 $('#shareBtn').addEventListener('click', shareGpx);
 $('#followBtn').addEventListener('click', follow);
 {

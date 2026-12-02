@@ -213,6 +213,35 @@ const TESTS = [
       check(s.miles === '12' && s.sum.includes('Challenging'), 'a move of a few hundred metres keeps options', s);
       await run(() => $('#locBtn').click(), null, 800);
       check((await state(page)).miles === '', 'My location far away also resets');
+      // clearing the start with × and then choosing somewhere else is still a new start
+      await run(() => {
+        setMiles(12);
+        moreOpen(true);
+        $('input[name=trip][value=to]').click();
+        setDest({lat: 50.5, lon: -3.9, name: 'Dartmoor Zoo'});
+        $('input[name=stay][value=yes]').click();
+      });
+      const toNote = await page.evaluate(() => ({
+        dist: !$('#distBlk').hidden,
+        note: !$('#distToBlk').hidden && $('#distToHint').textContent
+      }));
+      check(
+        !toNote.dist && /Set by where you’re going: Dartmoor Zoo/.test(toNote.note),
+        'To a place: says the destination sets the distance, instead of the miles just vanishing',
+        toNote
+      );
+      await run(() => $('#distToBtn').click());
+      check(
+        await page.evaluate(() => val('trip') === 'round' && !$('#distBlk').hidden),
+        'Set my own distance switches back to a trip with miles'
+      );
+      await run(() => {
+        $('input[name=trip][value=to]').click();
+        $('#clrBtn').click();
+      });
+      await run(() => pick({label: 'Glasgow', lat: 55.8609, lon: -4.2514}), null, 500);
+      const g = await page.evaluate(() => [val('trip'), val('stay'), DEST, $('#miles').value].join(' '));
+      check(g === 'round no  ', 'clearing the start and choosing a new one resets everything too', g);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
