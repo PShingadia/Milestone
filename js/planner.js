@@ -757,6 +757,8 @@
         const mine = kind === "between" ? nightStay(v) : v.d.finStay || null;
         if (mine)
           list = list.filter((p) => !(p.name === mine.name && hav(p, mine) < 0.1));
+        if (kind === "between")
+          list = list.slice(0, 8).map((p) => ({ p, m: alongOf(v, p).m })).sort((x, y) => x.m - y.m).map((x) => x.p);
         LISTS[kind === "between" ? "night" : "final"] = list;
         box().innerHTML = list.length ? list.slice(0, 8).map((p, i) => stayRow(p, i, {
           pick: kind === "between" ? "night" : "final",

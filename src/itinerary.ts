@@ -455,6 +455,13 @@ async function fill(v: View): Promise<void> {
       // the place already chosen isn't offered again
       const mine = kind === 'between' ? nightStay(v) : v.d.finStay || null;
       if (mine) list = list.filter(p => !(p.name === mine.name && hav(p, mine) < 0.1));
+      // between the days: the nearest few, then in the order you reach them along the route
+      if (kind === 'between')
+        list = list
+          .slice(0, 8)
+          .map(p => ({p, m: alongOf(v, p).m}))
+          .sort((x, y) => x.m - y.m)
+          .map(x => x.p);
       LISTS[kind === 'between' ? 'night' : 'final'] = list;
       (box() as HTMLElement).innerHTML = list.length
         ? list
