@@ -11,6 +11,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | File | What it does |
 | --- | --- |
 | `js/errors.js` | Catches errors and keeps a short log (loaded first). |
+| `js/trip-model.js` | **Built, don't edit**: the trip model from `src/trip.ts`, as the global `TripModel`. |
 | `js/core.js` | Shared helpers, the map, map data and routing requests, and the route planners (round, line, to a station or town). Speeds, trip-shape checks (`tripLoops`, `tripOneWay`) and `estHours` live here. |
 | `js/stops.js` | Opening hours, and the café/pub stops ticked in Plan your trip. |
 | `js/plan.js` | The Plan form, `plan()` (plans a route) and `render()` (draws it and fills every section), saved routes, GPX export, Follow me. |
@@ -29,6 +30,20 @@ All scripts share one global scope and load in the order listed at the bottom of
 | `css/app.css` | All styles. |
 | `sw.js` | Offline support. **Bump `VERSION` when you change any file**, or phones keep the old copy. |
 
+### TypeScript (`src/`)
+
+New logic for the Plan rebuild is written in TypeScript in `src/` and built into `js/` with `npm run build` (a strict
+type check with `tsc`, then `bun build` into one plain script). The built file is committed, so the app itself still
+needs no build. `npm test` fails if the built file is out of date.
+
+- `src/trip.ts`: the trip model. A trip is one route over 1 or 2 activity days, an optional night at the finish, then
+  getting home. Splits Day 1 / Day 2 (by time, or as set), dates and times, distances from one source (the route
+  scaled to the router's total, so days always add up), the one rounding rule for miles, and converting older saved
+  options. Pure functions, no page or network. Units: metres, seconds, epoch ms.
+- `src/browser.ts`: puts the model on the page as `TripModel`.
+
+The rebuild's plan and progress are in `docs/rebuild/`.
+
 ## Outside services (all free, no keys in the app)
 
 - **BRouter** for routing (OSRM as a fallback), **Overpass** for map data (pubs, stations, buses, places to stay), **Photon** for search and as a backup when Overpass is busy.
@@ -42,7 +57,8 @@ The Overpass servers turn away too many searches at once, so `overpassRace` and 
 
 ## Tests
 
-Run these after every change, before pushing:
+Run these after every change, before pushing (`npm test` runs all three: the built-file check, the trip model
+tests in `tests/model.test.mjs`, and the app tests):
 
 ```
 npm install                    # once

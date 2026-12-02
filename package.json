@@ -3,9 +3,11 @@
   "private": true,
   "description": "Plan walks and rides from where you are",
   "scripts": {
-    "test": "node tests/run.js",
+    "test": "sh scripts/build.sh --check && TZ=Europe/London node --experimental-strip-types --no-warnings --test tests/model.test.mjs && node tests/run.js",
     "format": "prettier --write \"js/*.js\" \"tests/*.js\" css/app.css sw.js",
-    "baseline": "node tests/baseline.js"
+    "baseline": "node tests/baseline.js",
+    "build": "sh scripts/build.sh",
+    "test:model": "TZ=Europe/London node --experimental-strip-types --no-warnings --test tests/model.test.mjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0"

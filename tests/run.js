@@ -247,6 +247,36 @@ const TESTS = [
     }
   },
   {
+    name: 'trip model: loads in the app and agrees with today’s numbers',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      check(
+        await page.evaluate(() => typeof TripModel === 'object' && typeof TripModel.buildTrip === 'function'),
+        'TripModel is on the page'
+      );
+      await run(s => {
+        pick(s);
+        $('input[name=act][value=road]').click();
+        moreOpen(true);
+        $('input[name=trip][value=full]').click();
+        setMiles(40);
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 4500);
+      const r = await page.evaluate(() => {
+        const pr = TripModel.profileOf(last.coords, last.km * 1000),
+          t = TripModel.buildTrip({...TripModel.DEFAULT_PREFS, act: 'road', trip: 'full'}, pr, {
+            now: Date.now(),
+            ascentM: last.asc
+          });
+        return {model: t.movingS / 3600, app: last.hours, total: t.totalM, km: last.km};
+      });
+      check(Math.abs(r.model - r.app) < 0.01, 'same moving time as the app', r);
+      check(Math.abs(r.total - r.km * 1000) < 1e-6, 'same total distance as the router', r);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'start search',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
