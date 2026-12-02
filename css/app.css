@@ -3837,3 +3837,15 @@ body.v-act #readySec,
 body.v-act #readyStep {
   display: none;
 }
+
+/* Ask Claude: a change shown first, with Apply and Cancel (js/ai.js) */
+.aiok {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1.5px solid #c6f432;
+  border-radius: 14px;
+}
+.aiok ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}

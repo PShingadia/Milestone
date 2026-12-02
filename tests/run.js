@@ -605,11 +605,11 @@ const TESTS = [
     }
   },
   {
-    name: 'Ask Claude: two-day trips',
+    name: 'Ask Claude',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
-      // stand-ins: Claude's reply goes through the real coach function's filter (supabase/functions/coach),
-      // and place names resolve to fixed points
+      // stand-ins: Claude's reply goes through the real coach function's filter (supabase/functions/coach), and
+      // place names resolve to fixed points
       await run(() => {
         const at = {
           glasgow: {lat: 55.8609, lon: -4.2514, label: 'Glasgow'},
@@ -619,55 +619,114 @@ const TESTS = [
         placeSearch = async q => [at[q.split(',')[0].trim().toLowerCase()]];
         AI.client = {
           auth: {getSession: async () => ({data: {session: {user: {email: 'test@example.com'}}}})},
-          functions: {invoke: async () => ({data: {...window.NEXT_REPLY, used: 1}})}
+          functions: {
+            invoke: async (fn, o) => {
+              window.SENT = o.body;
+              return {data: {...window.NEXT_REPLY, used: 1}};
+            }
+          }
         };
       });
       const ask = async (text, reply, wait = 3000) => {
-        const out = coachSplit(reply);
+        const out = reply === null ? {text: 'Sorry.', plan: {days: 'lots', go: 'maybe'}} : coachSplit(reply);
         await page.evaluate(r => (window.NEXT_REPLY = r), out);
         await run(t => aiSend(t), text, wait);
         return out;
       };
+      const plan1 =
+        '{"fresh":true,"start":{"use":"query","query":"Glasgow"},"activity":"hike","trip":"to","destination":{"name":"Edinburgh","query":"Edinburgh"},"days":2,"day1_miles":25,"next_leave":"8:30","date":"2026-12-05","hotel":"made up"}';
       const r1 = await ask(
-        'Walk from Glasgow to Edinburgh over two days, stopping after about 25 miles, off at half eight on day 2',
-        'Planning two days with the night about 25 miles in.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"activity":"hike","trip":"to","destination":{"name":"Edinburgh","query":"Edinburgh"},"stay":true,"stay_where":"way","day1_miles":25,"leave2":"8:30","hotel":"made up"}</plan>',
+        'Walk from Glasgow to Edinburgh over two days on Saturday, stopping after about 25 miles, off at half eight on day 2',
+        'Planning two days with the night about 25 miles in.<plan>' + plan1 + '</plan>',
         7000
       );
-      check(!('hotel' in r1.plan), 'the coach function drops anything it doesn’t know');
+      check(
+        r1.plan.days === 2 && r1.plan.day1_miles === 25 && r1.plan.next_leave === '08:30' && r1.plan.date === '2026-12-05',
+        'the coach function passes the new choices through',
+        r1.plan
+      );
+      check(!('hotel' in r1.plan), 'and drops anything it doesn’t know');
+      const sent = await page.evaluate(() => window.SENT);
+      check(
+        sent.summary.settings.days === 1 && !JSON.stringify(sent).match(/apikey|anthropic|password/i),
+        'Claude is sent the trip and choices, no keys or passwords',
+        Object.keys(sent)
+      );
       const a = await page.evaluate(() => ({
         p: Planner.prefs(),
-        way: STAYWAYON(),
+        date: $('#leaveDay').value,
         planned: !!last,
         found: document.querySelectorAll('[data-stay=night]').length,
         said: $('#aiOut').textContent
       }));
       check(
-        a.way && a.p.days === 2 && Math.round(a.p.day1 / 1609.344) === 25 && a.p.nextLeave === '08:30',
-        'the app sets two days, Day 1 about 25 miles, setting off at 08:30 next morning',
-        a.p
+        a.p.days === 2 && Math.round(a.p.day1 / 1609.344) === 25 && a.p.nextLeave === '08:30' && a.date === '2026-12-05',
+        'with no route yet, it applies straight away: two days, Day 1 about 25 miles, 08:30, Saturday',
+        a
       );
-      check(a.planned && a.found > 0, 'it plans both days and lists places to stay where Day 1 ends', a);
-      check(/Pick where to stay at the end of Day 1 in Your trip/.test(a.said), 'and says where to pick one', a.said);
+      check(a.planned && a.found > 0, 'and plans both days, with places to stay where Day 1 ends', a);
+      check(/Pick where to stay at .+ in Your trip/.test(a.said), 'and says where to pick one', a.said);
       await run(() => document.querySelector('[data-stay=night]').click(), null, 5000);
-      const st = await page.evaluate(() => ({s: aiState(), sum: routeSummary()}));
-      const n = st.s.last_route && st.s.last_route.overnight;
+      const st = await page.evaluate(() => ({s: AskClaude.state(), sum: AskClaude.summary()}));
+      const L = st.s.last_route;
       check(
-        st.s.settings.stay && st.s.settings.stay_where === 'way' && st.s.settings.destination === 'Edinburgh',
-        'Claude is told the overnight settings',
-        st.s.settings
+        st.s.settings.days === 2 && st.s.settings.destination === 'Edinburgh' && L.days.length === 2 && !!L.nights[0].place_to_stay,
+        'Claude is told both days and the night',
+        st.s
       );
-      check(n && n.day1.miles > 0 && n.day2.miles > 0 && n.day2.leave === '08:30' && !!n.place_to_stay, 'and both days', n);
       check(/Night at .+\. Day 1 is [\d.]+ miles, Day 2 is [\d.]+ miles\./.test(st.sum), 'the spoken summary covers both days', st.sum);
-      await ask(
-        'Plan a 6 mile walk from Glasgow',
-        'Planning a 6 mile loop.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"miles":6}</plan>',
-        5000
-      );
-      const f = await page.evaluate(() => ({p: Planner.prefs(), way: STAYWAY}));
+      // a new trip would replace this one: shown first; Cancel changes nothing
+      const t0 = await page.evaluate(() => last.data.t);
+      await ask('Plan a 6 mile walk from Glasgow', 'Planning a 6 mile loop.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"miles":6}</plan>');
       check(
-        f.p.days === 1 && !f.p.finishStay && f.p.day1 === 'auto' && f.p.nextLeave === '09:00' && f.p.trip === 'round' && !f.way,
-        'a new request starts as a single day, home the same day',
+        await page.evaluate(() => !!document.querySelector('[data-ai-apply]') && /A new trip/.test($('.aiok').textContent)),
+        'a new trip on top of a planned one is shown first, with Apply and Cancel'
+      );
+      await run(() => document.querySelector('[data-ai-cancel]').click(), null, 500);
+      check(
+        await page.evaluate(t0 => last.data.t === t0 && Planner.prefs().days === 2 && /Nothing changed/.test($('#aiOut').textContent), t0),
+        'Cancel leaves the trip exactly as it was'
+      );
+      await ask('Plan a 6 mile walk from Glasgow', 'Planning a 6 mile loop.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"miles":6}</plan>');
+      await run(() => document.querySelector('[data-ai-apply]').click(), null, 5000);
+      const f = await page.evaluate(() => ({p: Planner.prefs(), way: STAYWAY, trip: last && last.data.trip}));
+      check(
+        f.trip === 'round' && f.p.days === 1 && !f.p.finishStay && f.p.day1 === 'auto' && f.p.nextLeave === '09:00' && f.p.trip === 'round' && !f.way,
+        'Apply plans it: a single day, home the same day',
         f
+      );
+      // a small change applies at once
+      await ask('Make it two days', 'Two days it is.<plan>{"days":2}</plan>', 5000);
+      check(
+        await page.evaluate(() => Planner.prefs().days === 2 && !document.querySelector('[data-ai-apply]')),
+        'a small change (two days) applies straight away'
+      );
+      // the trip changes while Claude is thinking: the answer is shown first
+      await page.evaluate(() => {
+        window.NEXT_REPLY = {text: 'Adding a pub.', plan: {pub: {on: true, where: 'end'}, go: true}, used: 1};
+        const inv = AI.client.functions.invoke;
+        AI.client.functions.invoke = async (fn, o) => {
+          setMiles(9);
+          syncUI();
+          return inv(fn, o);
+        };
+      });
+      await run(() => aiSend('Add a pub at the end'), null, 2000);
+      check(
+        await page.evaluate(() => !!document.querySelector('[data-ai-apply]')),
+        'if the trip changed while Claude was answering, the change is shown first'
+      );
+      await run(() => document.querySelector('[data-ai-cancel]').click(), null, 300);
+      // a reply that isn't a proper change does nothing
+      const before = await page.evaluate(() => JSON.stringify(Planner.prefs()));
+      await page.evaluate(() => {
+        AI.client.functions.invoke = async () => ({data: {text: 'Hmm.', plan: 'not a change', used: 1}});
+      });
+      await run(() => aiSend('Do something odd'), null, 1500);
+      check(await page.evaluate(b => JSON.stringify(Planner.prefs()) === b, before), 'a malformed change does nothing');
+      check(
+        await page.evaluate(() => AskClaude.clean({days: 7, date: 'tomorrow', next_leave: '25:00', help: 'jump'}) !== null && !('days' in AskClaude.clean({days: 7}))),
+        'out-of-range values are dropped'
       );
       check(!errors.length, 'no errors', errors);
       await ctx.close();

@@ -81,6 +81,18 @@
     show: () => show2
   });
 
+  // src/askClaude.ts
+  var exports_askClaude = {};
+  __export(exports_askClaude, {
+    choicesFrom: () => choicesFrom,
+    clean: () => clean,
+    describe: () => describe,
+    needsOk: () => needsOk,
+    revision: () => revision,
+    state: () => state,
+    summary: () => summary
+  });
+
   // src/trip.ts
   var DEFAULT_PREFS = {
     act: "hike",
@@ -904,12 +916,213 @@
   else
     watch();
 
+  // src/askClaude.ts
+  var q4 = (sel) => document.querySelector(sel);
+  var input2 = (id) => q4("#" + id);
+  var DIR = { any: "any", 0: "N", 90: "E", 180: "S", 270: "W" };
+  var revision = () => ({ planned: last && last.data.t || 0, options: optSig() });
+  function state() {
+    const p = prefs(), TO = p.trip === "to";
+    const settings = {
+      act: p.act,
+      trip: p.trip,
+      days: p.days,
+      finish_stay: staysAtFinish(p),
+      day1_miles: p.days === 2 && p.day1 !== "auto" ? +(p.day1 / M_PER_MILE).toFixed(1) : null,
+      next_leave: p.nextLeave,
+      date: input2("leaveDay")?.value || "today",
+      leave: input2("leaveIn")?.value || "now",
+      miles: +(input2("miles")?.value || 0) || null,
+      finish: val("ret"),
+      difficulty: val("diff"),
+      direction: DIR[val("dir")],
+      countryside: !!input2("country")?.checked,
+      cafe: input2("wantCafe")?.checked ? { on: true, where: val("cafeWhere") } : { on: false },
+      pub: input2("wantPub")?.checked ? { on: true, where: val("pubWhere") } : { on: false },
+      destination: TO && DEST ? DEST.name : null,
+      back: TO ? p.back : null,
+      style: TO ? val("tostyle") : null
+    };
+    let route = null;
+    if (last && last.data) {
+      const d = last.data, v = view(d), t = v.trip, [m1, m2] = splitMiles(t.days[0].toM, t.totalM);
+      route = {
+        title: q4("#resTitle")?.textContent || "",
+        miles: +miles(t.totalM),
+        climb_ft: last.asc == null ? null : Math.round(last.asc * 3.281),
+        hours: +(t.movingS / 3600).toFixed(1),
+        finish: d.place ? d.place.name : null,
+        via: (d.vias || []).map((x) => x.name),
+        stops: (d.stopRes || []).filter((o) => o.pick).map((o) => ({ kind: o.kind, name: o.pick.name })),
+        days: t.days.map((x, i) => ({
+          day: x.n,
+          miles: t.days.length === 2 ? +(i ? m2 : m1) : +miles(t.totalM),
+          hours: +(x.movingS / 3600).toFixed(1),
+          sets_off: new Date(x.departs).toString().slice(0, 21),
+          too_long: x.tooLong
+        })),
+        nights: t.nights.map((n) => ({
+          kind: n.kind,
+          place_to_stay: (n.kind === "between" ? nightLabel(v) : d.finStay?.name) || null,
+          near: n.kind === "between" ? v.nightAt?.name || null : v.finishAt.name
+        })),
+        home: t.home.needed ? { from: t.home.from, leaves: new Date(t.home.leaves).toString().slice(0, 21) } : "no transport needed"
+      };
+    }
+    return {
+      settings,
+      start: start ? { label: input2("startIn")?.value || "set on map", lat: +start.lat.toFixed(4), lon: +start.lon.toFixed(4) } : null,
+      via: AIVIA.map((v) => v.name),
+      last_route: route,
+      location_available: !!navigator.geolocation
+    };
+  }
+  var HHMM = /^([01]?\d|2[0-3]):[0-5]\d$/;
+  var isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+  var str = (s, n) => typeof s === "string" ? s.trim().slice(0, n) : "";
+  var oneOf = (v, a) => a.includes(v) ? v : undefined;
+  var num = (v, lo, hi) => {
+    const n = Number(v);
+    return v != null && Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 10) / 10)) : undefined;
+  };
+  function clean(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+      return null;
+    const x = raw, help = oneOf(x.help, ["rejoin", "back", "finish"]);
+    if (help)
+      return { help, go: false };
+    const c = { go: x.go !== false };
+    if (x.fresh === true)
+      c.fresh = true;
+    const st = x.start;
+    if (st && st.use === "here")
+      c.start = { use: "here" };
+    else if (st && st.use === "query" && str(st.query, 120))
+      c.start = { use: "query", query: str(st.query, 120) };
+    c.activity = oneOf(x.activity, ["hike", "road", "trail"]);
+    c.miles = num(x.miles, 1, 150);
+    c.trip = oneOf(x.trip, ["round", "half", "full", "to"]);
+    const dn = x.destination;
+    if (dn && str(dn.query, 120))
+      c.destination = { name: str(dn.name, 80) || str(dn.query, 80), query: str(dn.query, 120) };
+    if (typeof x.back === "boolean")
+      c.back = x.back;
+    c.style = oneOf(x.style, ["direct", "scenic"]);
+    c.finish = oneOf(x.finish, ["train", "town"]);
+    c.difficulty = oneOf(x.difficulty, ["any", "easy", "mod", "hard"]);
+    if (typeof x.countryside === "boolean")
+      c.countryside = x.countryside;
+    c.direction = oneOf(x.direction, ["any", "N", "E", "S", "W"]);
+    for (const k of ["cafe", "pub"]) {
+      const v = x[k];
+      if (v && typeof v.on === "boolean")
+        c[k] = v.on ? { on: true, where: v.where === "end" ? "end" : "half" } : { on: false };
+    }
+    if (Array.isArray(x.via))
+      c.via = x.via.slice(0, 2).map((v) => ({ name: str(v?.name, 80), query: str(v?.query, 120) })).filter((v) => v.name).map((v) => ({ name: v.name, query: v.query || v.name }));
+    if (typeof x.leave === "string" && HHMM.test(x.leave))
+      c.leave = x.leave.padStart(5, "0");
+    if (x.days === 1 || x.days === 2)
+      c.days = x.days;
+    if (typeof x.finish_stay === "boolean")
+      c.finish_stay = x.finish_stay;
+    if (x.day1_miles === null)
+      c.day1_miles = null;
+    else
+      c.day1_miles = num(x.day1_miles, 1, 120);
+    if (typeof x.next_leave === "string" && HHMM.test(x.next_leave))
+      c.next_leave = x.next_leave.padStart(5, "0");
+    if (isDate(x.date))
+      c.date = x.date;
+    if (typeof x.stay === "boolean")
+      c.stay = x.stay;
+    c.stay_where = oneOf(x.stay_where, ["there", "way"]);
+    if (typeof x.leave2 === "string" && HHMM.test(x.leave2))
+      c.leave2 = x.leave2.padStart(5, "0");
+    for (const k of Object.keys(c))
+      if (c[k] === undefined)
+        delete c[k];
+    return c;
+  }
+  function choicesFrom(c, trip, back) {
+    const out = c.fresh ? { days: 1, finishStay: false, day1Mi: null, nextLeave: "09:00" } : {};
+    if (c.stay !== undefined || c.stay_where) {
+      const l = fromLegacy({ trip, toback: back ? "back" : "one", stay: c.stay !== false, stayWhere: c.stay_where || "there" });
+      out.days = l.days;
+      out.finishStay = l.finishStay;
+    }
+    if (c.days)
+      out.days = c.days;
+    if (c.finish_stay !== undefined)
+      out.finishStay = c.finish_stay;
+    if (c.day1_miles !== undefined) {
+      out.day1Mi = c.day1_miles;
+      if (c.day1_miles)
+        out.days = 2;
+    }
+    if (c.next_leave || c.leave2)
+      out.nextLeave = c.next_leave || c.leave2;
+    return out;
+  }
+  function needsOk(c, asked) {
+    if (c.help || c.go === false)
+      return false;
+    const now = revision(), hasRoute = now.planned > 0;
+    if (hasRoute && (now.planned !== asked.planned || now.options !== asked.options))
+      return true;
+    if (!hasRoute)
+      return false;
+    return !!(c.fresh || c.start || c.trip && c.trip !== val("trip") || c.destination || c.activity && c.activity !== val("act"));
+  }
+  function describe(c) {
+    const t = [], trip = { round: "a round route", half: "half way & back", full: "full distance, one way", to: "to a place" };
+    if (c.fresh)
+      t.push("A new trip (your current route is replaced)");
+    if (c.start)
+      t.push("Start: " + (c.start.use === "here" ? "where you are now" : c.start.query));
+    if (c.activity)
+      t.push("Activity: " + { hike: "hike", road: "road bike", trail: "trail bike" }[c.activity]);
+    if (c.trip)
+      t.push("Trip: " + trip[c.trip]);
+    if (c.destination)
+      t.push("To: " + c.destination.name + (c.back ? " and back" : ""));
+    if (c.miles)
+      t.push("Distance: " + c.miles + " miles");
+    if (c.days)
+      t.push(c.days === 2 ? "Two days" : "A single day");
+    if (c.finish_stay !== undefined)
+      t.push(c.finish_stay ? "Stay at the finish" : "Home the same day");
+    if (c.day1_miles)
+      t.push("Day 1 about " + c.day1_miles + " miles");
+    if (c.date)
+      t.push("Setting off " + new Date(c.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }));
+    if (c.leave)
+      t.push("Leaving at " + c.leave);
+    if (c.next_leave)
+      t.push("Next morning at " + c.next_leave);
+    if (c.via && c.via.length)
+      t.push("Via " + c.via.map((v) => v.name).join(" and "));
+    return t.length ? t : ["A change to your trip"];
+  }
+  function summary() {
+    if (!last || !last.data)
+      return "";
+    const d = last.data, v = view(d), t = v.trip, ft = last.asc == null ? null : Math.round(last.asc * 3.281), stops = (d.stopRes || []).filter((o) => o.pick).map((o) => (o.kind === "pub" ? "Pub: " : "Café: ") + o.pick.name);
+    let s = `${q4("#resTitle")?.textContent || "Your route"}: ${miles(t.totalM)} miles` + (ft != null ? `, ${ft.toLocaleString("en-GB")} ft of climbing` : "") + `, about ${hm(t.movingS)}.` + ((d.vias || []).length ? " Via " + (d.vias || []).map((x) => x.name).join(" and ") + "." : "") + (stops.length ? " " + stops.join(". ") + "." : "");
+    if (t.days.length === 2) {
+      const [m1, m2] = splitMiles(t.days[0].toM, t.totalM), at = nightLabel(v);
+      s += (at ? ` Night at ${at}.` : ` Pick where to stay at ${v.nightAt?.name || "the end of Day 1"} in Your trip.`) + ` Day 1 is ${m1} miles, Day 2 is ${m2} miles.`;
+    }
+    return s;
+  }
+
   // src/browser.ts
   var g = globalThis;
   g.TripModel = exports_trip;
   g.Planner = exports_setup;
   g.Itinerary = exports_itinerary;
   g.Ready = exports_ready;
+  g.AskClaude = exports_askClaude;
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", hook);
   else

@@ -44,7 +44,10 @@ needs no build. `npm test` fails if the built file is out of date.
   destination is, and keeping the route when only the days, nights or times change.
 - `src/itinerary.ts`: Your trip (step 2): Day 1, the night, Day 2, a night at the finish, getting home; choosing
   places to stay.
-- `src/browser.ts`: puts them on the page as `TripModel` and `Planner`.
+- `src/ready.ts`: Ready to go (step 3): the overview of the whole trip, what's still to sort, then Let's go.
+- `src/askClaude.ts`: Ask Claude: what Claude is told about the trip, checking its reply, and whether a change is
+  shown first with Apply/Cancel (a new trip, or the trip changed while Claude was answering) or applied at once.
+- `src/browser.ts`: puts them on the page as `TripModel`, `Planner`, `Itinerary`, `Ready` and `AskClaude`.
 
 The rebuild's plan and progress are in `docs/rebuild/`.
 

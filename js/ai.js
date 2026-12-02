@@ -87,72 +87,6 @@ function aiOut(html, cls) {
   o.innerHTML = html;
 }
 /* What Claude is told about the current plan and options. */
-function aiState() {
-  const S = {
-    act: val('act'),
-    trip: val('trip'),
-    finish: val('ret'),
-    difficulty: val('diff'),
-    direction: {any: 'any', 0: 'N', 90: 'E', 180: 'S', 270: 'W'}[val('dir')],
-    countryside: $('#country').checked,
-    cafe: $('#wantCafe').checked ? {on: true, where: val('cafeWhere')} : {on: false},
-    pub: $('#wantPub').checked ? {on: true, where: val('pubWhere')} : {on: false},
-    miles: +$('#miles').value || null,
-    leave: $('#leaveIn').value || 'now',
-    destination: val('trip') === 'to' && DEST ? DEST.name : null,
-    back: val('trip') === 'to' ? val('toback') === 'back' : null,
-    style: val('trip') === 'to' ? val('tostyle') : null,
-    // two days, and the nights (until Ask Claude learns the new choices, in the coach function's older terms)
-    ...(() => {
-      const p = Planner.prefs(),
-        oneWay = p.trip === 'to' && !p.back;
-      return {
-        stay: TripModel.nights(p) > 0,
-        stay_where: oneWay && p.days === 2 ? 'way' : oneWay && p.finishStay ? 'there' : null,
-        day1_miles: p.days === 2 && p.day1 !== 'auto' ? +(p.day1 / TripModel.M_PER_MILE).toFixed(1) : null,
-        stop_for_night: STAYWAYON() && STAYWAY ? STAYWAY.name : null,
-        leave2: p.nextLeave
-      };
-    })()
-  };
-  const L =
-    last && last.data
-      ? {
-          title: $('#resTitle').textContent,
-          miles: +(last.km / KM).toFixed(1),
-          climb_ft: last.asc == null ? null : Math.round(last.asc * 3.281),
-          hours: last.hours ? +last.hours.toFixed(1) : null,
-          finish: last.data.place ? last.data.place.name : null,
-          via: (last.data.vias || []).map(v => v.name),
-          stops: (last.data.stopRes || []).filter(o => o.pick).map(o => ({kind: o.kind, name: o.pick.name})),
-          overnight: aiNight(last.data)
-        }
-      : null;
-  return {
-    settings: S,
-    start: start
-      ? {label: $('#startIn').value || 'set on map', lat: +start.lat.toFixed(4), lon: +start.lon.toFixed(4)}
-      : null,
-    via: AIVIA.map(v => v.name),
-    last_route: L,
-    location_available: !!navigator.geolocation
-  };
-}
-/* The two days of an overnight route, for Claude: where the night is and how Day 1 and Day 2 split. */
-function aiNight(d) {
-  if (!d || !d.stay) return null;
-  const night = stayNight(d),
-    f = stayDay1Frac(d),
-    h = last.hours ? stayHours(d, last.hours) : null,
-    mi = x => +((last.km * x) / KM).toFixed(1);
-  return {
-    night_at: night ? night.name || 'turnaround point' : null,
-    place_to_stay: d.stayAt ? d.stayAt.name : null,
-    day1: {miles: mi(f), hours: h ? +h.h1.toFixed(1) : null},
-    day2: {miles: mi(1 - f), hours: h ? +h.h2.toFixed(1) : null, leave: d.leave2 || '09:00'}
-  };
-}
-
 /* Your current position (one GPS fix). */
 function hereNow() {
   return new Promise((ok, bad) => {
@@ -180,8 +114,6 @@ async function aiApply(p) {
     $('#wantCafe').checked = false;
     $('#wantPub').checked = false;
     $('#leaveIn').value = '';
-    // a new trip is a single day, home the same day, unless Claude says otherwise
-    Planner.setChoices({days: 1, finishStay: false, day1Mi: null, nextLeave: '09:00'});
     STAYWAY = null;
     AIVIA = [];
     aiViaChanged();
@@ -213,18 +145,9 @@ async function aiApply(p) {
   }
   if (p.style) setRadio('tostyle', p.style);
   if (typeof p.back === 'boolean') setRadio('toback', p.back ? 'back' : 'one');
-  // the coach function's overnight terms, as the new choices (the same meaning as converting an older saved trip)
-  if (typeof p.stay === 'boolean' || p.stay_where) {
-    const c = TripModel.fromLegacy({
-      trip: val('trip'),
-      toback: val('toback'),
-      stay: p.stay !== false || !!p.stay_where,
-      stayWhere: p.stay_where || (val('trip') === 'to' && val('toback') === 'one' ? 'there' : '')
-    });
-    Planner.setChoices({days: c.days, finishStay: c.finishStay});
-  }
-  if (p.day1_miles) Planner.setChoices({days: 2, day1Mi: p.day1_miles});
-  if (p.leave2) Planner.setChoices({nextLeave: p.leave2});
+  // the days, nights and times (a new trip: a single day, home the same day, unless Claude says otherwise)
+  Planner.setChoices(AskClaude.choicesFrom(p, val('trip'), val('toback') === 'back'));
+  if (p.date) $('#leaveDay').value = p.date;
   if (p.destination && p.destination.query) {
     statusMsg('Finding ' + p.destination.query.split(',')[0] + '…', 'busy');
     try {
@@ -347,34 +270,34 @@ async function aiHelp(kind) {
   );
 }
 /* A short spoken/written summary of the planned route. */
-function routeSummary() {
-  if (!last || !last.data) return '';
-  const d = last.data,
-    mi = (last.km / KM).toFixed(1),
-    ft = last.asc == null ? null : Math.round(last.asc * 3.281);
-  const t = last.hours ? fmtTime(last.hours) : '';
-  const stops = (d.stopRes || []).filter(o => o.pick).map(o => (o.kind === 'pub' ? 'Pub: ' : 'Café: ') + o.pick.name);
-  return (
-    `${$('#resTitle').textContent}: ${mi} miles` +
-    (ft != null ? `, ${ft.toLocaleString()} ft of climbing` : '') +
-    (t ? `, about ${t}` : '') +
-    '.' +
-    ((d.vias || []).length ? ' Via ' + d.vias.map(v => v.name).join(' and ') + '.' : '') +
-    (stops.length ? ' ' + stops.join('. ') + '.' : '') +
-    aiNightSay(d)
-  );
+/* Applies a checked change and plans it; returns what to say afterwards (the trip in a few sentences, or why it
+   couldn't be planned). */
+async function aiDo(change, turn) {
+  await aiApply(change);
+  if (change.go === false) return [];
+  await plan();
+  if (turn !== AI.turn) return [];
+  const sum = AskClaude.summary(),
+    st = $('#status').textContent,
+    t = last && sum ? sum : st;
+  if (t) $('#aiOut').insertAdjacentHTML('beforeend', `<p class="aires${last && sum ? '' : ' err'}">${esc(t)}</p>`);
+  return t ? [t] : [];
 }
-/* "Night at X. Day 1 is 14.2 miles, Day 2 is 11.8 miles." (or, before a place is picked, where to choose one) */
-function aiNightSay(d) {
-  const n = aiNight(d);
-  if (!n) return '';
-  return (
-    (n.place_to_stay
-      ? ` Night at ${n.place_to_stay}.`
-      : ` Pick where to stay at ${n.night_at || 'the end of Day 1'} in Your trip.`) +
-    (n.day2.miles > 0.1 ? ` Day 1 is ${n.day1.miles} miles, Day 2 is ${n.day2.miles} miles.` : '')
-  );
-}
+/* Apply / Cancel on a change shown first. Cancel leaves the trip exactly as it was. */
+document.addEventListener('click', async e => {
+  const yes = e.target.closest('[data-ai-apply]'),
+    no = e.target.closest('[data-ai-cancel]');
+  if (!yes && !no) return;
+  const c = AI.proposed;
+  AI.proposed = null;
+  e.target.closest('.aiok').remove();
+  if (no || !c) {
+    $('#aiOut').insertAdjacentHTML('beforeend', '<p class="aires">Nothing changed.</p>');
+    return;
+  }
+  const said = await aiDo(c, ++AI.turn);
+  if (AI.speak) voiceSay(said.join(' '));
+});
 /* Sends your request to Claude (through the Supabase function) and acts on the reply. */
 async function aiSend(text, spoken) {
   text = (text || '').trim();
@@ -399,13 +322,16 @@ async function aiSend(text, spoken) {
   $('#aiIn').value = '';
   if (spoken || AI.speak) unlockVoice();
   aiOut('<p class="aiq">“' + esc(text) + '”</p><p><span class="spin"></span> Thinking…</p>');
+  // the trip as it was when asked, to tell if it changes before the answer arrives
+  const asked = AskClaude.revision();
+  AI.proposed = null;
   try {
     const c = await aiClient();
     const r = await c.functions.invoke('coach', {
       body: {
         mode: 'route',
         text,
-        summary: aiState(),
+        summary: AskClaude.state(),
         messages: AI.hist.slice(-12),
         limit: AI.limit,
         today: new Date().toLocaleString('en-GB', {
@@ -435,7 +361,7 @@ async function aiSend(text, spoken) {
       {role: 'user', text},
       {
         role: 'assistant',
-        text: data.text + (data.plan ? '\n[settings applied: ' + JSON.stringify(data.plan) + ']' : '')
+        text: data.text + (data.plan ? '\n[proposed change: ' + JSON.stringify(data.plan) + ']' : '')
       }
     );
     aiSave();
@@ -443,29 +369,23 @@ async function aiSend(text, spoken) {
     const say = [data.text];
     AI.busy = false;
     $('#aiSend').disabled = false;
-    const myTurn = ++AI.turn;
-    if (data.plan && data.plan.help) {
-      const h = await aiHelp(data.plan.help).catch(e => e.message);
+    const myTurn = ++AI.turn,
+      change = AskClaude.clean(data.plan);
+    if (change && change.help) {
+      const h = await aiHelp(change.help).catch(e => e.message);
       $('#aiOut').insertAdjacentHTML('beforeend', '<p class="aires">' + esc(h) + '</p>');
       say.push(h);
-    } else if (data.plan) {
-      await aiApply(data.plan);
-      if (data.plan.go !== false) {
-        await plan();
-        if (myTurn !== AI.turn) return;
-        const sum = routeSummary();
-        if (last && sum) {
-          $('#aiOut').insertAdjacentHTML('beforeend', '<p class="aires">' + esc(sum) + '</p>');
-          say.push(sum);
-        } else {
-          const st = $('#status').textContent;
-          if (st) {
-            $('#aiOut').insertAdjacentHTML('beforeend', '<p class="aires err">' + esc(st) + '</p>');
-            say.push(st);
-          }
-        }
-      }
-    }
+    } else if (change && AskClaude.needsOk(change, asked)) {
+      // a different trip, or the trip changed while Claude was thinking: show it first, apply only on Apply
+      AI.proposed = change;
+      $('#aiOut').insertAdjacentHTML(
+        'beforeend',
+        `<div class="aiok"><p><b>Change your trip?</b></p><ul>${AskClaude.describe(change)
+          .map(x => '<li>' + esc(x) + '</li>')
+          .join('')}</ul><div class="pills"><button type="button" class="pill hot" data-ai-apply>Apply</button><button type="button" class="pill" data-ai-cancel>Cancel</button></div></div>`
+      );
+      say.push('Tap Apply to make the change, or Cancel to keep your trip.');
+    } else if (change) say.push(...(await aiDo(change, myTurn)));
     if (spoken || AI.speak) voiceSay(say.join(' '));
   } catch (e) {
     aiOut('<p class="aiq">“' + esc(text) + '”</p>' + aiFmt(e.message || 'Something went wrong.'), 'err');

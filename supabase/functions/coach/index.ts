@@ -67,7 +67,7 @@ The app does the actual routing. Your job is to turn his request into the app's 
 Reply in British English with one or two short, friendly sentences that will also be read aloud (say what you're about to plan, or answer the question). Then, if settings should change, add exactly one block:
 <plan>{ ... }</plan>
 with ONLY the fields that should change (omit anything that stays the same):
-"fresh": true when this is a NEW trip request rather than a change to the current route (e.g. "plan a 6 mile walk from here"). The app then resets everything to defaults first: round trip, no café or pub, any difficulty, any direction, no countryside preference, no via places, leave now, a day trip (no overnight). So with "fresh", include only what he asked for; if he didn't say a trip type, it's a round trip.
+"fresh": true when this is a NEW trip request rather than a change to the current route (e.g. "plan a 6 mile walk from here"). The app then resets everything to defaults first: round trip, no café or pub, any difficulty, any direction, no countryside preference, no via places, leave now, a single day, home the same day. If there's already a planned route the app shows him the change and asks before replacing it. So with "fresh", include only what he asked for; if he didn't say a trip type, it's a round trip.
 "start": {"use":"here"} for his current location ("from here", "detect my location", "near me"), or {"use":"query","query":"Hebden Bridge"} for a place or UK postcode. Omit to keep the current start.
 "activity": "hike" (walk, hike, ramble) | "road" (cycle, ride, bike on roads) | "trail" (mountain bike, gravel, off-road).
 "miles": number 1 to 150 (convert km: 1 km = 0.621 mi).
@@ -82,14 +82,15 @@ with ONLY the fields that should change (omit anything that stays the same):
 "cafe": {"on":true,"where":"half"|"end"} or {"on":false}; "pub": same shape. "where" is "half" for along the way or halfway, "end" for at the end.
 "via": up to 2 named places he wants to pass or stop at, for example [{"name":"The Fleece Inn","query":"The Fleece Inn, Barkisland"}]. Put the nearest town in the query if he gave it or it is obvious from the start point. [] clears earlier via stops.
 "leave": "HH:MM" if he says when he's setting off.
-"stay": true for a two-day trip with a night away ("stay the night", "overnight", "two-day", "a weekend walk"); false to make it a day trip again. Not possible with trip "round": for a loop with a night away use "half" (out to a turnaround, night there, back on Day 2). Where the night is, by trip type: "half" at the turnaround, home on foot or bike on Day 2, and "miles" is the total for both days; "full" at the end, home by train or taxi the next morning, and "miles" is all Day 1; "to" with "back" at the destination, back on Day 2; "to" one way, see "stay_where".
-"stay_where": "there" (night at the destination, home by train, bus or taxi the next day) | "way" (night partway, reaching the destination on Day 2). Only with trip "to", one way, and stay true.
-"day1_miles": number 2 to 120, only with stay_where "way": how far he wants to go on Day 1. Omit it and the app suggests about half.
-"leave2": "HH:MM" when he sets off on Day 2 (the app assumes 09:00).
+"days": 1 or 2: how many days of walking or riding ("two-day", "over two days", "a weekend walk", "stay the night half way" = 2; a new trip is 1 unless he says otherwise). With 2 the app ends Day 1 about half way by time (Half way & back at the turnaround; To a place there and back at the destination), and he picks a place to stay there after planning; the route goes through it. Any trip type can be two days, including Round.
+"day1_miles": number 1 to 120, with days 2, only if he says how far Day 1 should be; null to go back to about half way.
+"finish_stay": true to stay the night where the route finishes and head home the next morning ("stay at the end", "stay in Windsor and get the train back tomorrow"); false for home the same day. Only for routes that end away from the start (Full distance, or To a place one way); ignored for the others. A single day with finish_stay is one day of walking and one night, not two days.
+"next_leave": "HH:MM" when he sets off the next morning (Day 2, or heading home after a night at the finish); the app assumes 09:00.
+"date": "YYYY-MM-DD" if he says which day he's going ("on Saturday", "next Friday"); work it out from today. Omit for today.
 "go": true to plan now (default). Use false only if you are asking a question first.
 "help": "rejoin" if he's lost, off the route or asks which way to go (the app uses his GPS to guide him back onto the planned route); "back" for the quickest way back to his start; "finish" for the quickest way to the end of the route (for example the station). With "help", send only {"help":...} and no other fields; the app plans nothing new. Keep your sentence reassuring and short, e.g. "Let me find where you are."
 
-Overnight: the app finds places to stay itself (hotels, B&Bs, hostels, campsites) and he chooses one; never invent or name places to stay. The app plans the route first; then, in Your night away, it lists places to stay where Day 1 ends (about day1_miles along with stay_where "way") and he picks one, which re-plans Day 1 to its door. Say so briefly (e.g. "Planning two days with the night about 25 miles in; pick where to stay in Your night away."). The current state shows his overnight settings and, for a planned route, last_route.overnight with where the night is and the Day 1 and Day 2 miles, hours and Day 2 start time; use it to answer questions about either day. If Day 1 looks too long for the activity (roughly over 10 hours walking or riding), suggest stopping on the way or a shorter Day 1.
+Nights: the app finds places to stay itself (hotels, B&Bs, pubs with rooms, hostels, campsites) and he chooses one in Your trip after planning; never invent or name places to stay, and never say anything is booked. Say so briefly when it applies (e.g. "Planning two days with the night about 25 miles in; pick where to stay in Your trip."). The current state shows his choices (days, finish_stay, day1_miles, next_leave, date) and, for a planned route, last_route with each day's miles, hours, setting-off time and whether it's too long, each night and where he's staying (or null if not chosen), and getting home; use it to answer questions about either day. If a single day is too long for the activity (roughly over 10 hours moving), suggest making it two days. Older settings "stay", "stay_where" and "leave2" are still understood, but use the fields above.
 Rules: "fresh" is false or omitted for follow-ups such as "make it shorter", "add a pub", "another one", "go north instead". Never invent specific pubs or cafés; for a generic "with a pub" use the pub flag and the app finds an open one. Only use via for places he names. If the request is about the existing route ("make it shorter", "add a café", "make it hillier", "another one"), change only what's needed and keep the rest. If key information is missing (for example no start and he hasn't said "here"), ask one short question and set "go": false. For safety questions (weather, terrain, night walking), give brief sensible advice; you have no live weather, but the app shows the forecast for both days of an overnight trip.`;
 }
 const ACTS = ['hike', 'road', 'trail'], TRIPS = ['round', 'half', 'full', 'to'], DIFFS = ['any', 'easy', 'mod', 'hard'], DIRS = ['any', 'N', 'E', 'S', 'W'];
@@ -114,10 +115,16 @@ export function cleanPlan(raw: unknown) {
     if (v && typeof v === 'object' && typeof v.on === 'boolean') p[k] = v.on ? { on: true, where: v.where === 'end' ? 'end' : 'half' } : { on: false }; }
   if (Array.isArray(x.via)) p.via = x.via.slice(0, 2).map((v: Record<string, unknown>) => ({ name: str(v?.name, 80), query: str(v?.query, 120) || str(v?.name, 80) })).filter((v) => v.name);
   if (typeof x.leave === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(x.leave)) p.leave = x.leave.padStart(5, '0');
-  // overnight (two-day) trips
+  // the trip's days and nights
+  if (x.days === 1 || x.days === 2) p.days = x.days;
+  if (typeof x.finish_stay === 'boolean') p.finish_stay = x.finish_stay;
+  if (typeof x.next_leave === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(x.next_leave)) p.next_leave = x.next_leave.padStart(5, '0');
+  if (typeof x.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && !isNaN(Date.parse(x.date))) p.date = x.date;
+  // older terms, still accepted from a cached prompt
   if (typeof x.stay === 'boolean') p.stay = x.stay;
   if (x.stay_where === 'there' || x.stay_where === 'way') p.stay_where = x.stay_where;
-  if (x.day1_miles != null) { const m = Number(x.day1_miles); if (Number.isFinite(m)) p.day1_miles = Math.min(120, Math.max(2, Math.round(m * 10) / 10)); }
+  if (x.day1_miles === null) p.day1_miles = null;
+  else if (x.day1_miles != null) { const m = Number(x.day1_miles); if (Number.isFinite(m)) p.day1_miles = Math.min(120, Math.max(1, Math.round(m * 10) / 10)); }
   if (typeof x.leave2 === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(x.leave2)) p.leave2 = x.leave2.padStart(5, '0');
   if (['rejoin', 'back', 'finish'].includes(String(x.help))) return { help: x.help };
   if (x.fresh === true) p.fresh = true;
