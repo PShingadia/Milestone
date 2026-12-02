@@ -448,6 +448,37 @@ const TESTS = [
     }
   },
   {
+    name: 'a hotel, then a different Day 1',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'round', days: 2, miles: 30});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 5000);
+      await run(() => document.querySelector('[data-stay=night]').click(), null, 6000);
+      const a = await page.evaluate(() => ({night: last.data.night && last.data.night.name, km: last.data.km}));
+      check(!!a.night, 'Round, two days: the route goes through the chosen hotel', a);
+      await run(() => {
+        setRadio('day1', 'own');
+        $('#day1Mi').value = '10';
+        $('#day1Mi').dispatchEvent(new Event('change', {bubbles: true}));
+      }, null, 4000);
+      const c = await page.evaluate(() => ({
+        night: last.data.night,
+        vias: (last.data.vias || []).filter(v => v.night).length,
+        btn: $('#goBtn').textContent.trim(),
+        list: document.querySelectorAll('[data-stay=night]').length,
+        along: (($('#itinBody').textContent.match(/Day 1 ends about ([\d.]+) mi/) || [])[1])
+      }));
+      check(!c.night && !c.vias, 'a different Day 1 takes the hotel away (the route no longer goes through it)', c);
+      check(!/Re-plan/.test(c.btn), 'without needing a re-plan', c.btn);
+      check(c.list > 0 && Math.abs(+c.along - 10) < 1.5, 'and offers hotels near the new end of Day 1', c);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 're-plan button',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

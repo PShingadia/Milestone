@@ -438,10 +438,16 @@
     if (!d || PLANNING || d.shape !== shapeSig() || optSig() === d.sig)
       return false;
     const p = prefs(), throughNight = !!(d.night || d.stayAt), sameDay1 = !!d.np && d.np.days === 2 && JSON.stringify(d.np.day1) === JSON.stringify(p.day1);
-    if (throughNight && !(p.days === 2 && sameDay1))
-      return false;
+    let base = d;
+    if (throughNight && !(p.days === 2 && sameDay1)) {
+      const pre = d.night ? d.preNight : undefined, names = (v) => (v || []).filter((x) => !x.night).map((x) => x.name).join("|");
+      if (!pre || names(pre.vias) !== names(d.vias))
+        return false;
+      base = { ...pre, night: null, preNight: undefined };
+      statusMsg("Day 1 changed, so choose where to stay again near the new end of Day 1.");
+    }
     const nd = {
-      ...d,
+      ...base,
       np: p,
       stay: nights(p) > 0,
       stayWay: STAYWAYON(),

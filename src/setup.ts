@@ -254,22 +254,35 @@ interface Shown {
   np?: {days: number; day1: unknown} | null;
   night?: unknown;
   stayAt?: unknown;
+  preNight?: Shown;
+  vias?: Array<{name: string; night?: boolean}>;
   km: number;
   [k: string]: unknown;
 }
 
 /* Redraws the route on screen with the new days, nights and times, if nothing that shapes the route has changed.
-   Not when the route goes through a chosen place to stay that the change takes away (back to a single day, or a
-   different Day 1): that needs a new plan, and the Re-plan button says so. */
+   A change that takes away a chosen place to stay (back to a single day, or a different Day 1):
+   - Round and Full distance: the route goes back to how it was before the place was chosen (it was only detoured
+     through it), and you choose again near the new end of Day 1;
+   - Half way & back, To a place and back: the place is where the route turns, so that needs a new plan, and the
+     Re-plan button says so. */
 export function keepRoute(): boolean {
   const d = last && last.data;
   if (!d || PLANNING || d.shape !== shapeSig() || optSig() === d.sig) return false;
   const p = prefs(),
     throughNight = !!(d.night || d.stayAt),
     sameDay1 = !!d.np && d.np.days === 2 && JSON.stringify(d.np.day1) === JSON.stringify(p.day1);
-  if (throughNight && !(p.days === 2 && sameDay1)) return false;
+  let base: Shown = d;
+  if (throughNight && !(p.days === 2 && sameDay1)) {
+    // only a detour through the place can be undone, and only if no stops were added after it
+    const pre = d.night ? d.preNight : undefined,
+      names = (v?: Shown['vias']) => (v || []).filter(x => !x.night).map(x => x.name).join('|');
+    if (!pre || names(pre.vias) !== names(d.vias)) return false;
+    base = {...pre, night: null, preNight: undefined};
+    statusMsg('Day 1 changed, so choose where to stay again near the new end of Day 1.');
+  }
   const nd: Shown = {
-    ...d,
+    ...base,
     np: p,
     stay: nights(p) > 0,
     stayWay: STAYWAYON(),
