@@ -40,6 +40,8 @@ interface RouteData {
   dest?: Place;
   place?: Place | null;
   label?: string;
+  /* the start, with its name for headings (the place searched for, or the town it's in) */
+  start?: {lat: number; lon: number; name?: string};
   stay?: boolean;
   stayWay?: boolean;
   stayAt?: Place | null;
@@ -136,7 +138,9 @@ export function view(d: RouteData): View {
     w = walked(d),
     pr = profileOf(w.coords, w.totalM),
     trip = buildTrip(p, pr, {now: Date.now(), ascentM: w.ascM, splitM: p.days === 2 ? fixedSplit(d, pr, w.coords) : undefined}),
-    startName = (d.label || 'your start').split(',')[0],
+    // the start's name: the town it's in for My location or a pin on the map
+    label = (d.label || '').split(',')[0],
+    startName = (/my location|pinned/i.test(label) || !label ? d.start?.name : label) || label || 'your start',
     end = w.coords[w.coords.length - 1],
     finishName =
       d.trip === 'to' && !d.back && d.dest

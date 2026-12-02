@@ -614,6 +614,26 @@ const TESTS = [
     }
   },
   {
+    name: 'new planner: My location is named by its town',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(() => {
+        $('#npOn').click();
+        $('#locBtn').click();
+      }, null, 1500);
+      await run(() => setMiles(8), null, 300);
+      check(
+        (await page.evaluate(() => $('#wxPlace').textContent)) === 'near Farnborough',
+        'the weather says where: near Farnborough, not “where you start”'
+      );
+      await run(() => plan(), null, 5000);
+      const r = await page.evaluate(() => $('#itinBody .iroute').textContent);
+      check(r === 'Farnborough → back to Farnborough', 'the itinerary names it too', r);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'start search',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

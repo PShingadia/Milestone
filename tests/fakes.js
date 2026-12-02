@@ -202,6 +202,8 @@ async function useFakes(page, now, opts = {}) {
       });
     }
     if (u.includes('photon')) return r.fulfill({json: photonSearch});
+    // naming the town at a point (a start from My location)
+    if (u.includes('nominatim') && u.includes('/reverse')) return r.fulfill({json: {address: {town: 'Farnborough'}}});
     return r.fulfill({json: {}});
   });
 }

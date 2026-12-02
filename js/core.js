@@ -142,10 +142,42 @@ const pin = (c, inner = '') =>
     iconAnchor: [15, 30],
     popupAnchor: [0, -28]
   });
-/* Sets the start point: moves the pink S marker, fills the search box and refreshes the weather card. */
+/* The town or village at a point (OpenStreetMap), for a start that has no name of its own: My location, or a pin
+   dropped on the map. One lookup per ~100 m, remembered; '' if it can't be found. */
+const PLACE_NAMES = {};
+async function placeName(p) {
+  const k = p.lat.toFixed(3) + ',' + p.lon.toFixed(3);
+  if (k in PLACE_NAMES) return PLACE_NAMES[k];
+  try {
+    const j = await getJSON(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}`,
+      {},
+      8000
+    );
+    const a = (j && j.address) || {};
+    return (PLACE_NAMES[k] = a.village || a.town || a.city || a.hamlet || a.suburb || '');
+  } catch (e) {
+    return '';
+  }
+}
+/* Sets the start point: moves the pink S marker, fills the search box and refreshes the weather card.
+   start.name is what the start is called in headings: the place searched for, or else the town it's in. */
 function setStart(p, label) {
   start = {lat: p.lat, lon: p.lon};
   if (label) $('#startIn').value = label;
+  const typed = ($('#startIn').value || '').split(',')[0];
+  if (typed && !/my location|pinned/i.test(typed)) start.name = typed;
+  else {
+    const me = start;
+    placeName(p).then(n => {
+      if (!n || start !== me) return; // a newer start has been chosen meanwhile
+      me.name = n;
+      try {
+        renderWeatherCard();
+        summary();
+      } catch (e) {}
+    });
+  }
   if (startMarker) startMarker.setLatLng([p.lat, p.lon]);
   else startMarker = L.marker([p.lat, p.lon], {icon: pin('#ff5d8f', 'S'), title: 'Start'}).addTo(map);
   if (!last) map.setView([p.lat, p.lon], 12);

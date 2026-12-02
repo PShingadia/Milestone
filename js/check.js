@@ -483,7 +483,11 @@ async function renderWeatherCard() {
   const box = $('#wxCard'),
     gen = (renderWeatherCard.g = (renderWeatherCard.g || 0) + 1),
     place = ($('#startIn').value || 'your start').split(',')[0];
-  $('#wxPlace').textContent = /my location|pinned/i.test(place) ? 'Where you start' : place;
+  $('#wxPlace').textContent = !/my location|pinned/i.test(place)
+    ? place
+    : start.name
+      ? 'near ' + start.name
+      : 'where you start';
   if (!box.innerHTML)
     box.innerHTML = '<div class="status"><span class="spin"></span><span>Getting the forecast…</span></div>';
   let j;

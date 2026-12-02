@@ -610,7 +610,7 @@
     return;
   }
   function view(d) {
-    const p = { ...d.np || prefs(), leave: d.leave ?? null, act: d.act, trip: d.trip, back: !!d.back }, w = walked(d), pr = profileOf(w.coords, w.totalM), trip = buildTrip(p, pr, { now: Date.now(), ascentM: w.ascM, splitM: p.days === 2 ? fixedSplit(d, pr, w.coords) : undefined }), startName = (d.label || "your start").split(",")[0], end = w.coords[w.coords.length - 1], finishName = d.trip === "to" && !d.back && d.dest ? d.dest.name : d.trip === "full" ? d.place && d.place.name || "the finish" : startName;
+    const p = { ...d.np || prefs(), leave: d.leave ?? null, act: d.act, trip: d.trip, back: !!d.back }, w = walked(d), pr = profileOf(w.coords, w.totalM), trip = buildTrip(p, pr, { now: Date.now(), ascentM: w.ascM, splitM: p.days === 2 ? fixedSplit(d, pr, w.coords) : undefined }), label = (d.label || "").split(",")[0], startName = (/my location|pinned/i.test(label) || !label ? d.start?.name : label) || label || "your start", end = w.coords[w.coords.length - 1], finishName = d.trip === "to" && !d.back && d.dest ? d.dest.name : d.trip === "full" ? d.place && d.place.name || "the finish" : startName;
     let nightAt = null;
     if (p.days === 2) {
       const named = nightStayOf(d) || (d.trip === "to" && d.back ? d.dest || null : null), at = pt(pr, w.coords, trip.days[0].toM);
