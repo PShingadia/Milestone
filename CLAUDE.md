@@ -1,0 +1,38 @@
+# Milestone: briefing for Claude
+
+Milestone is Pravin's personal walk-and-ride planner: a web app (PWA) on his iPhone, served from this repository
+(GitHub `PShingadia/Milestone`). Its sister app is Momentum (`PShingadia/Momentum`), his fitness and food tracker.
+Both are worked on in one chat, "App Development", for refinements and fixes.
+
+## Working with Pravin
+- Plain English, short answers; he reads on his phone. Lead with the answer. Screenshots are how he reports issues.
+- Don't start building a larger change until he says "Go" (or clearly agrees). For anything bigger than a tweak,
+  explain the idea first; offer a design mock-up (Design canvas) when it's about how a screen looks.
+- Keep the code clean, small and documented so it's easy to audit and change. Remove old code rather than hide it.
+- Before any big change, make a backup: note the current commit as the restore point and offer a zip of it.
+- After a change: run the tests, bump the version (below), commit, push to `main`, and tell him to close and reopen
+  the app to get it.
+
+## How it's built
+- No build step for the app itself: plain scripts in `js/` share one global scope, loaded in the order at the bottom
+  of `index.html`. The README has a table of every file and what it does, and where to look by what's on screen.
+- New logic is TypeScript in `src/`, bundled into `js/planner.js` by `npm run build` (never edit that file by hand).
+- `sw.js`: **bump `VERSION` (`milestone-vNN`) on every change**, or phones keep the old copy. It lists every script.
+- The design and history of the big rebuild (Dec 2026) is in `docs/rebuild/` (01–09).
+
+## Tests
+`CHROME_PATH=/usr/bin/google-chrome NODE_PATH=$(npm root -g) npm test` runs the type check and built-file check,
+the trip-model tests and about 180 browser tests (stand-in map and services, so offline and repeatable), including
+a snapshot of 16 planned trips. `node tests/run.js "<name>"` runs one test; after an intended change to what the app
+shows, `node tests/run.js snapshot --update` re-records the snapshot (check the diff).
+
+## The shared coach function (Ask Claude and Momentum's coach)
+`supabase/functions/coach/index.ts` here is the **only copy** of the Supabase Edge Function `coach`, which serves
+both Milestone's Ask Claude (mode `route`) and Momentum's AI coach (other modes). Edit it here, even for Momentum
+changes. It can't be deployed from here: send Pravin the file and he pastes it into Supabase › Edge Functions ›
+coach › Code › Deploy.
+
+## Git
+- Commit as `-c user.name=Claude -c user.email=noreply@anthropic.com`; push with `git -c push.negotiate=true push`.
+- Tags and new branches are refused (403): use commit hashes as restore points.
+- Restore points: `526b104` (before the Activity work), `82b6f7b` (v62, the finished app on 2 Dec 2026).
