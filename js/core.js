@@ -142,6 +142,13 @@ const pin = (c, inner = '') =>
     iconAnchor: [15, 30],
     popupAnchor: [0, -28]
   });
+/* Stops on the map, the Stops list and Your trip share one key: P pub (purple), C café (blue), H a place to stay
+   (gold); anything else is a lime star. Change the colours here (and .sk in app.css). */
+const STOPKEY = {pub: ['P', '#c08cff', 'Pub'], cafe: ['C', '#4cc3ff', 'Café'], stay: ['H', '#ffd166', 'Place to stay']};
+const stopKind = v => (v.night || v.stay === true ? 'stay' : STOPKEY[v.type] ? v.type : '');
+const stopPin = k => (STOPKEY[k] ? pin(STOPKEY[k][1], STOPKEY[k][0]) : pin('#c6f432', '★'));
+/* the small round badge for lists */
+const stopDot = k => `<span class="sk ${k}">${STOPKEY[k] ? STOPKEY[k][0] : '★'}</span>`;
 /* The town or village at a point (OpenStreetMap), for a start that has no name of its own: My location, or a pin
    dropped on the map. One lookup per ~100 m, remembered; '' if it can't be found. */
 const PLACE_NAMES = {};

@@ -77,6 +77,11 @@ declare function follow(): void;
 declare function setGo(s: string): void;
 declare function resetOpts(): void;
 declare function bedNear(): void;
+declare const L: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+declare const map: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+declare function stopPin(k: string): unknown;
+declare function stopKind(v: Place): string;
+declare function stopDot(k: string): string;
 declare function hav(a: {lat: number; lon: number}, b: {lat: number; lon: number}): number;
 
 const q = (sel: string) => document.querySelector(sel) as HTMLElement | null;
@@ -256,7 +261,49 @@ function dayHtml(v: View, i: number): string {
     <b class="iroute">${esc(from)} → ${esc(to)}</b>
     <p class="imet">${mi} mi · ${feet(day.ascentM)} · ${hm(day.movingS)} moving</p>
     <p class="itime">Sets off ${timeTxt(day.departs)} · arrives about ${timeTxt(day.arrives)}${nextDay ? ' the next day' : ''}</p>
-    <p class="iwx" id="iwx${i}">Weather: checking…</p>${tooLongHtml(v, i)}</div>`;
+    ${stopsHtml(v, i)}<p class="iwx" id="iwx${i}">Weather: checking…</p>${tooLongHtml(v, i)}</div>`;
+}
+
+/* The pubs and cafés you've added that fall on this day, in order, with how far into the day each is. */
+function stopsHtml(v: View, i: number): string {
+  const co = walked(v.d).coords,
+    day = v.trip.days[i],
+    fromM = i ? v.trip.days[0].toM : 0;
+  const on = (v.d.vias || [])
+    .filter(s => !s.night)
+    .map(s => {
+      let best = 0,
+        bd = Infinity;
+      co.forEach((c, k) => {
+        const g = hav({lat: c[0], lon: c[1]}, s);
+        if (g < bd) {
+          bd = g;
+          best = k;
+        }
+      });
+      return {s, m: v.pr.at[best]};
+    })
+    .filter(x => x.m >= fromM && x.m <= day.toM)
+    .sort((a, b) => a.m - b.m);
+  if (!on.length) return '';
+  return `<p class="istops">${on
+    .map(x => `${stopDot(stopKind(x.s))}${esc(x.s.name)} · ${miles(x.m - fromM)} mi in`)
+    .join('<br>')}</p>`;
+}
+
+/* Gold H pins on the map for the places chosen to stay (one routed through is already pinned by plan.js). */
+let HOTELS: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
+function hotelPins(d: RouteData | null): void {
+  if (!HOTELS) HOTELS = L.layerGroup().addTo(map);
+  HOTELS.clearLayers();
+  if (!d || !d.c) return;
+  const vias = d.vias || [];
+  [nightStayOf(d), d.finStay || null].forEach(p => {
+    if (!p || vias.some(x => hav(x, p) < 0.05)) return;
+    L.marker([p.lat, p.lon], {icon: stopPin('stay'), title: p.name, zIndexOffset: 400})
+      .addTo(HOTELS)
+      .bindPopup(`<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">Your place to stay</div></div>`);
+  });
 }
 
 function nightHtml(v: View, kind: 'between' | 'finish', n: number): string {
@@ -313,6 +360,7 @@ function bedsLend(to: HTMLElement): void {
 export function render(d: RouteData): void {
   const s = section();
   bedsHome();
+  hotelPins(d);
   if (!d || !d.c) {
     s.hidden = true;
     (q('#npStep2') as HTMLElement).hidden = true;

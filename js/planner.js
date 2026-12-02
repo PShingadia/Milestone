@@ -601,7 +601,38 @@
     <b class="iroute">${esc(from)} → ${esc(to)}</b>
     <p class="imet">${mi} mi · ${feet(day.ascentM)} · ${hm(day.movingS)} moving</p>
     <p class="itime">Sets off ${timeTxt(day.departs)} · arrives about ${timeTxt(day.arrives)}${nextDay ? " the next day" : ""}</p>
-    <p class="iwx" id="iwx${i}">Weather: checking…</p>${tooLongHtml(v, i)}</div>`;
+    ${stopsHtml(v, i)}<p class="iwx" id="iwx${i}">Weather: checking…</p>${tooLongHtml(v, i)}</div>`;
+  }
+  function stopsHtml(v, i) {
+    const co = walked(v.d).coords, day = v.trip.days[i], fromM = i ? v.trip.days[0].toM : 0;
+    const on = (v.d.vias || []).filter((s) => !s.night).map((s) => {
+      let best = 0, bd = Infinity;
+      co.forEach((c, k) => {
+        const g = hav({ lat: c[0], lon: c[1] }, s);
+        if (g < bd) {
+          bd = g;
+          best = k;
+        }
+      });
+      return { s, m: v.pr.at[best] };
+    }).filter((x) => x.m >= fromM && x.m <= day.toM).sort((a, b) => a.m - b.m);
+    if (!on.length)
+      return "";
+    return `<p class="istops">${on.map((x) => `${stopDot(stopKind(x.s))}${esc(x.s.name)} · ${miles(x.m - fromM)} mi in`).join("<br>")}</p>`;
+  }
+  var HOTELS = null;
+  function hotelPins(d) {
+    if (!HOTELS)
+      HOTELS = L.layerGroup().addTo(map);
+    HOTELS.clearLayers();
+    if (!d || !d.c)
+      return;
+    const vias = d.vias || [];
+    [nightStayOf(d), d.finStay || null].forEach((p) => {
+      if (!p || vias.some((x) => hav(x, p) < 0.05))
+        return;
+      L.marker([p.lat, p.lon], { icon: stopPin("stay"), title: p.name, zIndexOffset: 400 }).addTo(HOTELS).bindPopup(`<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">Your place to stay</div></div>`);
+    });
   }
   function nightHtml(v, kind, n) {
     const night = v.trip.nights.find((x) => x.kind === kind);
@@ -644,6 +675,7 @@
   function render2(d) {
     const s = section();
     bedsHome();
+    hotelPins(d);
     if (!d || !d.c) {
       s.hidden = true;
       q2("#npStep2").hidden = true;

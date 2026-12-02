@@ -531,9 +531,11 @@ function render(d, fresh, keep) {
         `<div class="poipop"><b>${trip === 'half' ? 'Turn round here' : place ? esc(place.name) + (place.type === 'station' ? ' station' : '') : 'Finish'}</b><div class="ppsub">${trip === 'half' ? 'Halfway point · head back the same way' : 'End of your route'}</div></div>`
       );
   (d.vias || []).forEach(v =>
-    L.marker([v.lat, v.lon], {icon: pin('#c6f432', '★'), title: v.name})
+    L.marker([v.lat, v.lon], {icon: stopPin(stopKind(v)), title: v.name})
       .addTo(routeLayer)
-      .bindPopup(`<div class="poipop"><b>★ ${esc(v.name)}</b><div class="ppsub">A stop on your route</div></div>`)
+      .bindPopup(
+        `<div class="poipop"><b>${esc(v.name)}</b><div class="ppsub">${STOPKEY[stopKind(v)] ? STOPKEY[stopKind(v)][2] : 'A stop'} on your route</div></div>`
+      )
   );
   const s0 = {lat: c[0][0], lon: c[0][1]},
     dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${s0.lat.toFixed(6)},${s0.lon.toFixed(6)}`;

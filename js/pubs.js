@@ -597,7 +597,7 @@ function poiAddedUi() {
     mi = v => ((at(v) * d.km) / KM).toFixed(1);
   added.sort((a, b) => at(a) - at(b));
   box.hidden = false;
-  box.innerHTML = `<div class="poiadded"><p class="lbl" style="margin:0 0 4px">Your stops · ${added.length}</p>${added.map(v => `<div class="stoprow"><span class="sdot ${v.type || ''}">★</span><div class="sinfo"><b>${esc(v.name)}</b><small>${mi(v)} mi in${tripLoops(d) && at(v) > 0.55 ? ' · on the way back' : ''}</small>${kvRows(poiRows(v))}</div><button type="button" class="srm" data-poirm="${esc(v.name)}" aria-label="Remove ${esc(v.name)}">✕</button></div>`).join('')}${added.length > 1 ? `<button type="button" class="cta ghost" data-poiclear>${ic('route')}Remove all stops</button>` : ''}</div>`;
+  box.innerHTML = `<div class="poiadded"><p class="lbl" style="margin:0 0 4px">Your stops · ${added.length}</p>${added.map(v => `<div class="stoprow">${stopDot(stopKind(v))}<div class="sinfo"><b>${esc(v.name)}</b><small>${mi(v)} mi in${tripLoops(d) && at(v) > 0.55 ? ' · on the way back' : ''}</small>${kvRows(poiRows(v))}</div><button type="button" class="srm" data-poirm="${esc(v.name)}" aria-label="Remove ${esc(v.name)}">✕</button></div>`).join('')}${added.length > 1 ? `<button type="button" class="cta ghost" data-poiclear>${ic('route')}Remove all stops</button>` : ''}</div>`;
   poiSectionUi();
 }
 function poiClear() {

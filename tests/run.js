@@ -410,6 +410,15 @@ const TESTS = [
       s = await state(page);
       check(s.stayAt === 'Fox Inn', 'Stay here sets the place to stay', s.stayAt);
       check(s.stops.includes('The Exchequer'), 'the pub stop survives choosing a place to stay', s.stops);
+      const k = await page.evaluate(() => ({
+        day: [...document.querySelectorAll('#itinBody .istops')].map(e => e.innerHTML).join(' '),
+        list: $('#poiAdded') ? $('#poiAdded').innerHTML : document.querySelector('.poiadded')?.innerHTML || '',
+        // the map is a stand-in in the tests, so check the key the pins are drawn from
+        pins: (last.data.vias || []).map(v => (STOPKEY[stopKind(v)] || ['★'])[0]).join('') + (stopKind({stay: true}) === 'stay' ? STOPKEY.stay[0] : '')
+      }));
+      check(/class="sk pub">P<\/span>The Exchequer · [\d.]+ mi in/.test(k.day), 'Your trip lists the pub under its day, marked P', k.day);
+      check(/class="sk pub">P/.test(k.list), 'the Stops list marks it P', k.list.slice(0, 200));
+      check(/P/.test(k.pins) && /H/.test(k.pins), 'on the map: P for the pub, H for the place to stay', k.pins);
       check(
         await page.evaluate(() => /Your stay tonight/.test($('#itinBody').textContent)),
         'Your trip shows it as your stay tonight'

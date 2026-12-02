@@ -298,7 +298,7 @@ function renderStops(d) {
     };
     if (s.pick)
       L.marker([s.pick.lat, s.pick.lon], {
-        icon: pin('#3ddbb0', s.kind === 'pub' ? 'P' : 'C'),
+        icon: stopPin(s.kind === 'pub' ? 'pub' : 'cafe'),
         title: s.pick.name,
         zIndexOffset: 500
       })

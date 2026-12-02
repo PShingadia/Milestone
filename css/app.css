@@ -3879,3 +3879,39 @@ body.v-act #readyStep {
   margin: 4px 0 8px;
   padding-left: 18px;
 }
+
+/* stop key badges (P pub, C café, H place to stay): colours match STOPKEY in core.js */
+.sk {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: -4px;
+  background: #c6f432;
+  color: #111;
+  font: 800 11px Inter, sans-serif;
+}
+.sk.pub {
+  background: #c08cff;
+}
+.sk.cafe {
+  background: #4cc3ff;
+}
+.sk.stay {
+  background: #ffd166;
+}
+.stoprow .sk {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  font-size: 14px;
+  vertical-align: 0;
+}
+.istops {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.9;
+}
