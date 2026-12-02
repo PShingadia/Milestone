@@ -82,6 +82,12 @@
     show: () => show2
   });
 
+  // src/glance.ts
+  var exports_glance = {};
+  __export(exports_glance, {
+    html: () => html
+  });
+
   // src/askClaude.ts
   var exports_askClaude = {};
   __export(exports_askClaude, {
@@ -906,10 +912,108 @@
     };
   }
 
+  // src/glance.ts
+  var DOT = { start: ["S", "start"], night: ["H", "stay"], turn: ["↺", "turn"], end: ["F", "end"] };
+  var KIND = { pub: "Pub", cafe: "Café" };
+  var tenths = (m) => Math.round(m / 160.9344);
+  var dur = (s) => {
+    const m = Math.max(1, Math.round(s / 60));
+    return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`;
+  };
+  var hhmm = (t) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  var dayTxt = (t) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).toUpperCase();
+  function along(v, coords, p) {
+    let best = 0, bd = Infinity;
+    coords.forEach((c, k) => {
+      const g = hav({ lat: c[0], lon: c[1] }, p);
+      if (g < bd) {
+        bd = g;
+        best = k;
+      }
+    });
+    return v.pr.at[best];
+  }
+  var walkedCoords = (d) => d.trip === "half" ? d.c.concat(d.c.slice(0, -1).reverse()) : d.c;
+  function points(v) {
+    const { d, trip: t } = v, co = walkedCoords(d), T = timeline(v.pr, v.p.act), sAt = (m) => T[indexAt(v.pr, m)], two = t.days.length === 2, split = t.days[0].toM;
+    const when = (m) => two && m > split + 1 ? t.days[1].departs + (sAt(m) - sAt(split)) * 1000 : t.days[0].departs + sAt(m) * 1000;
+    const pts = [{ k: "start", name: v.startName, m: 0, sub: `Sets off ${hhmm(t.days[0].departs)}` }];
+    const stops = (d.vias || []).filter((s) => !s.night);
+    for (const s of d.stopRes || [])
+      if (s.pick && (s.via || s.where === "end") && !stops.some((x) => x.name === s.pick.name))
+        stops.push({ ...s.pick, type: s.kind });
+    for (const s of stops) {
+      const m = along(v, co, s), type = s.type === "pub" || s.type === "cafe" ? s.type : undefined, o = s.hours ? ohState(s.hours, new Date(when(m))) : { st: "unknown" };
+      const open = o.st === "open" ? `open ${o.txt === "Open 24 hours" ? "all day" : o.txt}` : o.st === "closed" ? `closed when you get there${o.txt && o.txt.startsWith("opens") ? ` (${o.txt})` : ""}` : "opening hours not listed";
+      pts.push({ k: "stop", name: s.name, m, type, sub: `${type ? KIND[type] : "Stop"} · ${open}`, stop: s.poi ? s : undefined });
+    }
+    if (two) {
+      const at = v.nightAt, chosen = nightName(v);
+      pts.push({
+        k: "night",
+        name: chosen || (at ? at.name : "The end of Day 1"),
+        m: split,
+        sub: chosen ? "Your stay · chosen, not booked" : "Choose where to stay in Your trip"
+      });
+    } else if (d.trip === "half")
+      pts.push({ k: "turn", name: "Turn round", m: t.totalM / 2, sub: "Head back the same way" });
+    else if (d.trip === "to" && d.back && d.dest)
+      pts.push({ k: "turn", name: d.dest.name, m: along(v, co, d.dest), sub: "Your destination · head back" });
+    const loop = d.trip === "round" || d.trip === "half" || d.trip === "to" && d.back;
+    pts.push({
+      k: "end",
+      name: loop ? `Back at ${v.startName}` : v.finishAt.name,
+      m: t.totalM,
+      sub: t.nights.some((n) => n.kind === "finish") ? d.finStay ? `Night at ${d.finStay.name} · chosen, not booked` : "Stay the night: choose where in Your trip" : t.home.needed ? "Trains, buses and taxis home under Getting home" : "Finish"
+    });
+    pts.sort((a, b) => a.m - b.m || order(a) - order(b));
+    const scale = t.days.map((dd) => {
+      const raw = sAt(dd.toM) - sAt(dd.fromM);
+      return raw > 0 ? dd.movingS / raw : 1;
+    });
+    return { pts, when, secs: (a, b) => (sAt(b) - sAt(a)) * scale[two && b > split + 1 ? 1 : 0] };
+  }
+  var order = (p) => ({ start: 0, stop: 1, turn: 2, night: 3, end: 4 })[p.k];
+  function nightName(v) {
+    const d = v.d;
+    if (d.night)
+      return d.night.name;
+    if (d.stayWay || d.trip === "half" || d.trip === "to" && d.back)
+      return d.stayAt ? d.stayAt.name : null;
+    return null;
+  }
+  function dot(p) {
+    const [l, c] = p.k === "stop" ? p.type === "pub" ? ["P", "pub"] : p.type === "cafe" ? ["C", "cafe"] : ["★", ""] : DOT[p.k];
+    return `<span class="gldot ${c}" aria-hidden="true">${l}</span>`;
+  }
+  function row(p, opt, sub = p.sub) {
+    const links = opt.removable && p.stop ? `<p class="gllinks">${poiRows(p.stop).map((r) => r[1]).filter(Boolean).join(" · ")}</p>` : "";
+    const right = opt.removable && p.stop ? `<button type="button" class="srm" data-poirm="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">✕</button>` : `<span class="glmi">${miles(p.m)}<small> mi</small></span>`;
+    return `<div class="glrow ${p.k}">${dot(p)}<div class="glinfo"><b>${esc(p.name)}</b><small>${esc(sub)}${opt.removable && p.stop ? ` · ${miles(p.m)} mi in` : ""}</small>${links}</div>${right}</div>`;
+  }
+  var ARROW = '<svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><line x1="16" y1="3" x2="16" y2="28" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></line><path d="M10.5 23 L16 29.5 L21.5 23" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+  var leg = (mi, s) => `<div class="glleg">${ARROW}<span>${mi} mi · ${dur(s)}</span></div>`;
+  function html(d, opt = {}) {
+    const v = view(d), t = v.trip, { pts, secs } = points(v), two = t.days.length === 2, ni = pts.findIndex((p) => p.k === "night");
+    let out = "";
+    const dm = splitMiles(t.days[0].toM, t.totalM), day = (i) => `<p class="glday"><span>DAY ${i + 1} · ${dayTxt(t.days[i].departs)}</span><span>${dm[i]} MI</span></p>`;
+    if (two)
+      out += day(0);
+    pts.forEach((p, i) => {
+      if (i)
+        out += leg(((tenths(p.m) - tenths(pts[i - 1].m)) / 10).toFixed(1), secs(pts[i - 1].m, p.m));
+      out += row(p, opt);
+      if (i === ni) {
+        out += `<p class="glnight">Night 1 · ${esc(p.name)}</p>` + day(1);
+        out += row(p, opt, `Sets off ${hhmm(t.days[1].departs)}`);
+      }
+    });
+    return `<div class="glance">${out}</div>`;
+  }
+
   // src/ready.ts
   var q3 = (sel) => document.querySelector(sel);
   var dateTxt2 = (t) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-  var timeTxt2 = (t) => new Date(t).toTimeString().slice(0, 5);
   var SEEN = 0;
   var seen = () => !!(last && last.data && last.data.t === SEEN);
   function markSeen() {
@@ -952,15 +1056,8 @@
     sec.hidden = step.hidden = !d;
     if (!d)
       return;
-    const v = view(d), t = v.trip, lastDay = t.days[t.days.length - 1], [m1, m2, tot] = splitMiles(t.days[0].toM, t.totalM), asc = t.ascentM == null ? "climbing unknown" : Math.round(t.ascentM * 3.281).toLocaleString("en-GB") + " ft", nN = t.nights.length;
-    const glance = [
-      `<b class="iroute">${t.days.length === 2 ? "Two days" : "Single day"} · ${nN ? nN + (nN === 1 ? " night" : " nights") : "no nights away"}</b>`,
-      `<p class="imet">${t.days.length === 2 ? `${tot} mi (Day 1 ${m1}, Day 2 ${m2})` : miles(t.totalM) + " mi"} · ${asc} · ${hm(t.movingS)} moving</p>`,
-      `<p class="imet">Sets off ${dateTxt2(t.days[0].departs)} ${timeTxt2(t.days[0].departs)} · ${t.home.needed ? `home from ${dateTxt2(t.home.leaves)} ${timeTxt2(t.home.leaves)}` : `back about ${timeTxt2(lastDay.arrives)}${t.days.length === 2 ? " on " + dateTxt2(lastDay.arrives) : ""}`}</p>`
-    ].concat(t.nights.map((n, i) => {
-      const at = n.kind === "between" ? nightLabel(v) : v.d.finStay?.name;
-      return `<p class="imet">Night ${i + 1}, ${dateTxt2(n.date)}: ${at ? esc(at) : "not chosen yet"}</p>`;
-    })).join("");
+    const v = view(d), t = v.trip, lastDay = t.days[t.days.length - 1], tot = splitMiles(t.days[0].toM, t.totalM)[2], asc = t.ascentM == null ? "climbing unknown" : Math.round(t.ascentM * 3.281).toLocaleString("en-GB") + " ft", nN = t.nights.length;
+    const kind = { round: "Round route", half: "Half way & back", full: "Full distance", to: "To " + (d.dest?.name || "a place") }[d.trip], when = t.days.length === 2 ? `${dateTxt2(t.days[0].departs)} – ${dateTxt2(lastDay.departs)}` : dateTxt2(t.days[0].departs), glance = `<b class="iroute">${t.days.length === 2 ? "Two days" : "Single day"} · ${esc(kind)}${d.trip === "to" && d.back ? " and back" : ""}</b>` + `<p class="imet">${when} · ${tot} mi · ${asc} · ${hm(t.movingS)} moving${nN ? ` · ${nN} ${nN === 1 ? "night" : "nights"}` : ""}</p>` + html(d);
     const list = todos(v), booked = t.nights.some((n) => n.kind === "between" ? nightLabel(v) : v.d.finStay);
     const sort = list.length ? list.map((x) => `<div class="rtodo"><span>${esc(x.text)}</span>${x.go ? `<button type="button" class="pill" data-ready-go="${x.go.to}">${x.go.label}</button>` : ""}</div>`).join("") : '<p class="rdone">✓ Nothing left to sort.</p>';
     q3("#readyBody").innerHTML = `<div class="rglance">${glance}</div>` + `<p class="lbl" style="margin-top:14px">Still to sort</p>${sort}` + (booked ? '<p class="note">Places to stay are chosen, not booked: book them before you go.</p>' : "") + `<button type="button" class="pill" data-ready-go="#checkSec" style="margin-top:12px">${ic("up")}Before you go: surface, safety, weather and kit</button>`;
@@ -1193,6 +1290,7 @@
   g.Itinerary = exports_itinerary;
   g.Ready = exports_ready;
   g.AskClaude = exports_askClaude;
+  g.Glance = exports_glance;
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", hook);
   else

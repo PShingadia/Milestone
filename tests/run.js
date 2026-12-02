@@ -431,7 +431,11 @@ const TESTS = [
         pins: (last.data.vias || []).map(v => (STOPKEY[stopKind(v)] || ['★'])[0]).join('') + (stopKind({stay: true}) === 'stay' ? STOPKEY.stay[0] : '')
       }));
       check(/class="sk pub">P<\/span>The Exchequer · [\d.]+ mi in/.test(k.day), 'Your trip lists the pub under its day, marked P', k.day);
-      check(/class="sk pub">P/.test(k.list), 'the Stops list marks it P', k.list.slice(0, 200));
+      check(
+        /class="gldot pub" aria-hidden="true">P<\/span><div class="glinfo"><b>The Exchequer<\/b>/.test(k.list) && /data-poirm="The Exchequer"/.test(k.list) && /class="glleg"/.test(k.list),
+        'the Stops section shows your stops in the route, start to finish: P with arrows, and ✕ to remove',
+        k.list.slice(0, 300)
+      );
       check(/P/.test(k.pins) && /H/.test(k.pins), 'on the map: P for the pub, H for the place to stay', k.pins);
       check(
         await page.evaluate(() => /Your stay tonight/.test($('#itinBody').textContent)),
@@ -488,6 +492,45 @@ const TESTS = [
       check(!c.night && !c.vias, 'a different Day 1 takes the hotel away (the route no longer goes through it)', c);
       check(!/Re-plan/.test(c.btn), 'without needing a re-plan', c.btn);
       check(c.list > 0 && Math.abs(+c.along - 10) < 1.5, 'and offers hotels near the new end of Day 1', c);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'Trip at a glance',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'round', miles: 10});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 5000);
+      // a pub and a café you've added, with OpenStreetMap opening hours
+      await run(() => {
+        const d = last.data;
+        poiApply({
+          ...d,
+          preStops: {c: d.c, km: d.km, asc: d.asc, vias: d.vias || []},
+          vias: (d.vias || []).concat([
+            {name: 'The Exchequer', lat: d.c[60][0], lon: d.c[60][1], poi: true, type: 'pub', hours: 'Mo-Su 08:00-23:00'},
+            {name: 'Early Bird', lat: d.c[20][0], lon: d.c[20][1], poi: true, type: 'cafe', hours: 'Mo-Su 06:00-07:00'}
+          ])
+        });
+      }, null, 1500);
+      const g = await page.evaluate(() => {
+        const box = document.createElement('div');
+        box.innerHTML = Glance.html(last.data);
+        return {
+          text: box.textContent,
+          legs: [...box.querySelectorAll('.glleg span')].map(e => +e.textContent.split(' ')[0]),
+          rows: [...box.querySelectorAll('.glrow')].map(e => e.className.split(' ')[1]).join(','),
+          total: +TripModel.miles(last.data.km * 1000)
+        };
+      });
+      check(g.rows === 'start,stop,stop,end', 'start, the café, the pub, then the finish, in route order', g.rows);
+      check(/Early BirdCafé · closed when you get there/.test(g.text) && /The ExchequerPub · open until 23:00/.test(g.text), 'pubs and cafés say if they’re open when you get there', g.text);
+      check(Math.abs(g.legs.reduce((a, x) => a + x, 0) - g.total) <= 0.2, 'the arrows’ miles add up to the whole route', {legs: g.legs, total: g.total});
+      check(/Back at Farnborough/.test(g.text) && !/arrive/i.test(g.text), 'it ends back at the start, with no arrival times', g.text);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
@@ -1132,13 +1175,13 @@ const TESTS = [
       }));
       check(r.btn === 'Review & continue', 'after planning, the button says Review & continue', r.btn);
       check(
-        /^Two days · 2 nights \/ [\d.]+ mi \(Day 1 [\d.]+, Day 2 [\d.]+\)/.test(r.body) &&
-          /Sets off Wed 2 Dec 08:00 · home from Fri 4 Dec 09:00/.test(r.body),
-        'the trip at a glance: days, nights, miles per day, setting off and getting home',
+        /^Two days · To Windsor \/ Wed 2 Dec – Thu 3 Dec · [\d.]+ mi · .* · 2 nights \/ DAY 1 · WED 2 DEC \/ [\d.]+ MI \/ S \/ Farnborough \/ Sets off 08:00/.test(r.body) &&
+          /DAY 2 · THU 3 DEC/.test(r.body) && /F \/ Windsor \/ Stay the night: choose where in Your trip/.test(r.body),
+        'the trip at a glance: a timeline of Day 1, the night, Day 2 and the finish, with the night at the finish',
         r.body
       );
       check(
-        /Night 1, Wed 2 Dec: not chosen yet/.test(r.body) && /Choose where to stay on Wed 2 Dec night \(between the days\)/.test(r.body) &&
+        /Choose where to stay in Your trip/.test(r.body) && /Choose where to stay on Wed 2 Dec night \(between the days\)/.test(r.body) &&
           /Thu 3 Dec night \(at the finish\)/.test(r.body),
         'still to sort: both places to stay',
         r.body

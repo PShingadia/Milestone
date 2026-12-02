@@ -58,9 +58,12 @@ needs no build. `npm test` fails if the built file is out of date.
 - `src/itinerary.ts`: Your trip (step 2): Day 1, the night, Day 2, a night at the finish, getting home; choosing
   places to stay.
 - `src/ready.ts`: Ready to go (step 3): the overview of the whole trip, what's still to sort, then Let's go.
+- `src/glance.ts`: Trip at a glance: the route as a timeline (S start, P pub, C café, H the night, F finish) with a
+  solid arrow, miles and time between each, and whether pubs and cafés are open when you get there. Ready to go shows
+  it; the Stops section shows the same timeline with an ✕ on each stop you added.
 - `src/askClaude.ts`: Ask Claude: what Claude is told about the trip, checking its reply, and whether a change is
   shown first with Apply/Cancel (a new trip, or the trip changed while Claude was answering) or applied at once.
-- `src/browser.ts`: puts them on the page as `TripModel`, `Planner`, `Itinerary`, `Ready` and `AskClaude`.
+- `src/browser.ts`: puts them on the page as `TripModel`, `Planner`, `Itinerary`, `Ready`, `AskClaude` and `Glance`.
 
 The rebuild's plan and progress are in `docs/rebuild/` (01–07), the clean-up in `08-cleanup.md` and the Activity
 work in `09-activity.md`.

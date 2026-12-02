@@ -9,8 +9,9 @@
    After planning, the bottom button says "Review & continue": it brings you here, then becomes "Let's go". Seeing
    this card (scrolling to it) counts too. The figures come from Your trip (src/itinerary.ts), so they always agree. */
 
-import {hm, splitMiles, miles} from './trip';
+import {hm, splitMiles} from './trip';
 import {view, nightLabel} from './itinerary';
+import {html as Glance} from './glance';
 
 declare let last: {data: Parameters<typeof view>[0]; km: number} | null;
 declare let PSIG: string;
@@ -18,7 +19,6 @@ declare function btnUi(): void;
 
 const q = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 const dateTxt = (t: number) => new Date(t).toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
-const timeTxt = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
 /* ---------------------------------------------------------------- reviewed? */
 
@@ -81,26 +81,19 @@ export function render(): void {
   const v = view(d),
     t = v.trip,
     lastDay = t.days[t.days.length - 1],
-    [m1, m2, tot] = splitMiles(t.days[0].toM, t.totalM),
+    tot = splitMiles(t.days[0].toM, t.totalM)[2],
     asc = t.ascentM == null ? 'climbing unknown' : Math.round(t.ascentM * 3.281).toLocaleString('en-GB') + ' ft',
     nN = t.nights.length;
-  const glance = [
-    `<b class="iroute">${t.days.length === 2 ? 'Two days' : 'Single day'} · ${nN ? nN + (nN === 1 ? ' night' : ' nights') : 'no nights away'}</b>`,
-    `<p class="imet">${t.days.length === 2 ? `${tot} mi (Day 1 ${m1}, Day 2 ${m2})` : miles(t.totalM) + ' mi'} · ${asc} · ${hm(t.movingS)} moving</p>`,
-    `<p class="imet">Sets off ${dateTxt(t.days[0].departs)} ${timeTxt(t.days[0].departs)} · ${
-      t.home.needed
-        ? `home from ${dateTxt(t.home.leaves)} ${timeTxt(t.home.leaves)}`
-        : `back about ${timeTxt(lastDay.arrives)}${t.days.length === 2 ? ' on ' + dateTxt(lastDay.arrives) : ''}`
-    }</p>`
-  ]
-    .concat(
-      // each night, by where you stay
-      t.nights.map((n, i) => {
-        const at = n.kind === 'between' ? nightLabel(v) : v.d.finStay?.name;
-        return `<p class="imet">Night ${i + 1}, ${dateTxt(n.date)}: ${at ? esc(at) : 'not chosen yet'}</p>`;
-      })
-    )
-    .join('');
+  // the heading and totals, then the route as a timeline (src/glance.ts)
+  const kind = {round: 'Round route', half: 'Half way & back', full: 'Full distance', to: 'To ' + (d.dest?.name || 'a place')}[d.trip],
+    when =
+      t.days.length === 2
+        ? `${dateTxt(t.days[0].departs)} – ${dateTxt(lastDay.departs)}`
+        : dateTxt(t.days[0].departs),
+    glance =
+      `<b class="iroute">${t.days.length === 2 ? 'Two days' : 'Single day'} · ${esc(kind)}${d.trip === 'to' && d.back ? ' and back' : ''}</b>` +
+      `<p class="imet">${when} · ${tot} mi · ${asc} · ${hm(t.movingS)} moving${nN ? ` · ${nN} ${nN === 1 ? 'night' : 'nights'}` : ''}</p>` +
+      Glance(d);
   const list = todos(v),
     booked = t.nights.some(n => (n.kind === 'between' ? nightLabel(v) : v.d.finStay));
   const sort = list.length

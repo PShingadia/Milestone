@@ -469,6 +469,7 @@ async function poiAdd(k) {
     phone: p.phone || '',
     web: p.web || '',
     addr: p.addr || '',
+    hours: p.hours || '', // OpenStreetMap opening hours, so Trip at a glance can say if it's open when you get there
     on
   };
   /* right on the route: no detour needed, just mark it as a stop */
@@ -592,12 +593,9 @@ function poiAddedUi() {
     poiSectionUi();
     return;
   }
-  const len = d.c.length - 1,
-    at = v => nearestOn(d.c, v).i / len,
-    mi = v => ((at(v) * d.km) / KM).toFixed(1);
-  added.sort((a, b) => at(a) - at(b));
   box.hidden = false;
-  box.innerHTML = `<div class="poiadded"><p class="lbl" style="margin:0 0 4px">Your stops · ${added.length}</p>${added.map(v => `<div class="stoprow">${stopDot(stopKind(v))}<div class="sinfo"><b>${esc(v.name)}</b><small>${mi(v)} mi in${tripLoops(d) && at(v) > 0.55 ? ' · on the way back' : ''}</small>${kvRows(poiRows(v))}</div><button type="button" class="srm" data-poirm="${esc(v.name)}" aria-label="Remove ${esc(v.name)}">✕</button></div>`).join('')}${added.length > 1 ? `<button type="button" class="cta ghost" data-poiclear>${ic('route')}Remove all stops</button>` : ''}</div>`;
+  // your stops in the route, start to finish, as in Ready to go (src/glance.ts), each with an ✕ to remove it
+  box.innerHTML = `<div class="poiadded"><p class="lbl" style="margin:0 0 8px">Your stops · ${added.length}</p>${Glance.html(d, {removable: true})}${added.length > 1 ? `<button type="button" class="cta ghost" data-poiclear>${ic('route')}Remove all stops</button>` : ''}</div>`;
   poiSectionUi();
 }
 function poiClear() {

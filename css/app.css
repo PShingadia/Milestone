@@ -3020,7 +3020,8 @@ body.mapmode .mapstop:not([hidden]) {
   color: var(--mute);
   font-size: 13px;
 }
-.stoprow .srm {
+.stoprow .srm,
+.glrow .srm {
   flex: none;
   width: 36px;
   height: 36px;
@@ -3031,7 +3032,8 @@ body.mapmode .mapstop:not([hidden]) {
   font-size: 15px;
   cursor: pointer;
 }
-.stoprow .srm:active {
+.stoprow .srm:active,
+.glrow .srm:active {
   transform: scale(0.92);
   background: #ff5a5a33;
 }
@@ -3677,4 +3679,111 @@ body.v-act #readyStep {
 }
 .dnpill {
   margin-top: 6px;
+}
+
+/* Trip at a glance (src/glance.ts): the route as a timeline, in Ready to go and the Stops section. Dot colours match
+   the map's stop key (STOPKEY in core.js). */
+.glance {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+.glrow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.gldot {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #c6f432;
+  color: #111;
+  font: 800 14px Inter, sans-serif;
+}
+.gldot.start {
+  background: #ff5d8f;
+}
+.gldot.pub {
+  background: #c08cff;
+}
+.gldot.cafe {
+  background: #4cc3ff;
+}
+.gldot.stay {
+  background: #ffd166;
+}
+.gldot.turn {
+  background: #3ddbb0;
+}
+.gldot.end {
+  background: #ff9a1f;
+}
+.glinfo {
+  flex: 1;
+  min-width: 0;
+}
+.glinfo b {
+  display: block;
+  font-size: 16px;
+}
+.glinfo small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.gllinks {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.glmi {
+  flex: none;
+  font-weight: 700;
+  font-size: 15px;
+}
+.glmi small {
+  font-size: 11px;
+  color: var(--mute);
+}
+.glleg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 34px;
+  color: #7b838d;
+}
+.glleg svg {
+  flex: none;
+}
+.glleg span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.glday {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: var(--brand);
+}
+.glnight {
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffd1661a;
+  color: #ffd166;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gllinks a {
+  color: #6cc4ff;
+  font-weight: 600;
+  text-decoration: none;
 }
