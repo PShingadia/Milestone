@@ -90,7 +90,7 @@ function doneCalc() {
   if (DONE.kcalAuto) $('#dnKcal').value = b.kcal;
   const h = DONE.kcalAuto
     ? `Calculated from ${mi} mi, ${ft.toLocaleString()} ft of climbing and ${kg} kg. Or type your watch’s number.`
-    : `Using your number. <button type="button" class="linkbtn" id="dnUseCalc">Use calculated ${b.kcal} kcal</button>`;
+    : `Using your number. <button type="button" class="pill dnpill" id="dnUseCalc">Use calculated ${b.kcal} kcal</button>`;
   if (hint.innerHTML !== h) hint.innerHTML = h;
   return {mi, mins, ft, kg, ...b};
 }
@@ -181,7 +181,7 @@ async function openDone(src, again) {
             ? `<label class="dnl">Use</label><div class="dnseg"><label><input type="radio" name="dnUse" value="rec"${src.use === 'rec' ? ' checked' : ''}><span>What I recorded · ${src.rec.mi} mi${src.rec.h ? ', ' + hm(src.rec.h * 60) + ' moving' : ''}</span></label><label><input type="radio" name="dnUse" value="plan"${src.use === 'plan' ? ' checked' : ''}><span>The plan</span></label></div>
                <p class="note" style="margin:6px 0 0">Recorded on this phone while Follow me was on. If it was off for part of the way, use the plan.</p>`
             : ''
-        }<p style="margin:0 0 4px"><button type="button" class="linkbtn" id="dnImp" style="padding:4px 0">Recorded it in Komoot or on a watch? Import that GPX instead</button></p>`
+        }<p class="note" style="margin:12px 0 6px">Recorded it in Komoot or on a watch?</p><button type="button" class="pill" id="dnImp">${ic('dl')}Import that GPX instead</button>`
   }
   ${g ? `<label class="dnl">Activity</label><select id="dnAct">${['hike', 'road', 'trail'].map(k => `<option value="${k}"${k === src.act ? ' selected' : ''}>${{hike: 'Walk / hike', road: 'Road ride', trail: 'Mountain bike / trail ride'}[k]}</option>`).join('')}</select>` : ''}
   <label class="dnl">When</label><input type="date" id="dnDate" value="${src.date || todayISO()}" max="${todayISO()}">
@@ -627,10 +627,11 @@ const PERLY = {week: 'weekly', month: 'monthly', year: 'yearly'};
 /* Progress towards the goal for the period on screen (or the offer to set one). */
 function goalHtml(per, mi, pl) {
   const g = +getGoals()[per] || 0;
-  if (!g) return `<p class="actgoal"><button type="button" class="linkbtn" data-goal>Set a ${PERLY[per]} goal</button></p>`;
+  if (!g)
+    return `<div class="actgoal"><button type="button" class="pill" data-goal>${ic('flag')}Set a ${PERLY[per]} goal</button></div>`;
   const left = g - mi;
   return `<div class="actgoal"><div class="agbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g}" aria-valuenow="${mi.toFixed(1)}"><i style="width:${Math.min(100, Math.round((mi / g) * 100))}%"></i></div>
-    <p>${mi.toFixed(1)} of ${g} mi ${pl.toLowerCase()} · ${left > 0.05 ? `<b>${left.toFixed(1)} mi to go</b>` : '<b>✓ Goal reached</b>'} <button type="button" class="linkbtn" data-goal>Change</button></p></div>`;
+    <p>${mi.toFixed(1)} of ${g} mi ${pl.toLowerCase()} · ${left > 0.05 ? `<b>${left.toFixed(1)} mi to go</b>` : '<b>✓ Goal reached</b>'}</p><button type="button" class="pill" data-goal>${ic('flag')}Change goal</button></div>`;
 }
 document.addEventListener('click', e => {
   const set = e.target.closest('[data-goal]'),
