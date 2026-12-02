@@ -129,7 +129,7 @@ Noticed, not changed (outside the rebuild): the Plan status line ("Start set…"
 Each phase ends with tests, screenshots and a check-in with Pravin before the next.
 
 1. **Audit and baseline** (this document, `tests/baseline.js`). No app change.
-2. **Trip model** (`src/trip.ts`, compiled to `js/trip-model.js`): activity days, nights, getting home; the split;
+2. **Trip model** (`src/trip.ts`, compiled to `js/planner.js`): activity days, nights, getting home; the split;
    dates and times; distances from one source; converting old saved options and routes. Tests for every
    combination before any screen changes.
 3. **Setup screen**, behind a **Try the new planner** switch (off by default): Single day / Two days first, start

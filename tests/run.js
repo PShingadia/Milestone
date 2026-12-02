@@ -277,6 +277,132 @@ const TESTS = [
     }
   },
   {
+    name: 'new planner: setup screen',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      // what the current planner shows, to compare after switching the new one on and off again
+      const visible = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('#planCard [id]')]
+            .filter(e => !e.closest('[hidden]') && e.offsetParent !== null)
+            .map(e => e.id)
+            // these depend on whether a start is set, not on the layout
+            .filter(id => id !== 'clrBtn' && id !== 'startHint')
+            .join(',')
+        );
+      await run(() => moreOpen(true));
+      const before = await visible();
+      check(await page.evaluate(() => !$('#npOn').checked && !document.body.classList.contains('np')), 'off by default');
+      check(!(await shown(page, 'daysBlk')) && !(await shown(page, 'finishBlk')), 'the current planner looks as it did');
+      await run(() => $('#npOn').click());
+      const order = await page.evaluate(() =>
+        [...$('#planCard .pbody').children].filter(e => e.id && !e.hidden).map(e => e.id)
+      );
+      check(
+        order.join(',') === 'npStep,daysBlk,startBlk,actBlk,leaveBlk,tripBlk,distBlk,moreBlk,finishBlk',
+        'new order: how long, start, activity, setting off, trip type, distance, more options, at the finish',
+        order
+      );
+      check(
+        await page.evaluate(() =>
+          ['diffBlk', 'countryBlk', 'dirBlk'].every(id => $('#' + id).parentNode.id === 'moreBody')
+        ),
+        'More options holds difficulty, countryside and direction'
+      );
+      check(!(await shown(page, 'stayBlk')), 'the old overnight block is gone');
+      // what shows for each trip type
+      const look = (trip, back, days, finish) =>
+        page.evaluate(
+          ([trip, back, days, finish]) => {
+            $(`input[name=trip][value=${trip}]`).click();
+            if (trip === 'to') {
+              setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
+              $(`input[name=toback][value=${back ? 'back' : 'one'}]`).click();
+            }
+            $(`input[name=days][value="${days}"]`).click();
+            $(`input[name=finish][value=${finish}]`).click();
+            const sh = id => !$('#' + id).closest('[hidden]');
+            return {
+              finishPick: sh('finishPick'),
+              day1Pick: sh('day1Pick'),
+              day1Blk: sh('day1Blk'),
+              next: sh('leave2Row'),
+              stay: val('stay'),
+              where: val('stayWhere')
+            };
+          },
+          [trip, back, days, finish]
+        );
+      await run(s => pick(s), FARNBOROUGH);
+      const cases = [
+        // trip, back, days, finish → finish choice, Day 1 choice, next-morning time, old stay, old where
+        ['round', false, 1, 'home', false, false, false, 'no', 'there'],
+        ['round', false, 2, 'stay', false, true, true, 'no', 'there'],
+        ['half', false, 2, 'home', false, false, true, 'yes', 'there'],
+        ['full', false, 1, 'stay', true, false, true, 'yes', 'there'],
+        ['full', false, 2, 'home', true, true, true, 'no', 'there'],
+        ['to', true, 2, 'home', false, false, true, 'yes', 'there'],
+        ['to', false, 1, 'stay', true, false, true, 'yes', 'there'],
+        ['to', false, 2, 'home', true, true, true, 'yes', 'way'],
+        ['to', false, 1, 'home', true, false, false, 'no', 'there']
+      ];
+      for (const [trip, back, days, finish, fp, d1, next, stay, where] of cases) {
+        const r = await look(trip, back, days, finish),
+          id = `${trip}${back ? ' and back' : ''}, ${days} day(s), ${finish}`;
+        check(
+          r.finishPick === fp && r.day1Pick === d1 && r.next === next && r.stay === stay && r.where === where,
+          id,
+          r
+        );
+      }
+      // plan end to end: two days to Windsor, night on the way, Day 1 as set, a date
+      await run(() => {
+        $('input[name=trip][value=to]').click();
+        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
+        $('input[name=toback][value=one]').click();
+        $('input[name=days][value="2"]').click();
+        $('input[name=finish][value=home]').click();
+        $('input[name=day1][value=own]').click();
+        $('#day1Mi').value = '6';
+        $('#day1Mi').dispatchEvent(new Event('input', {bubbles: true}));
+        $('#leaveDay').value = '2026-12-05';
+        $('#leaveIn').value = '09:30';
+        $('#leaveIn').dispatchEvent(new Event('change', {bubbles: true}));
+      });
+      const sum = await page.evaluate(() => $('#planSum').textContent);
+      check(
+        sum === 'Two days · From Farnborough · Hike · To Windsor',
+        'the folded summary reads in the new order',
+        sum
+      );
+      await run(() => plan(), null, 5000);
+      const d = await page.evaluate(() => ({
+        way: last && last.data.stayWay,
+        day1: last && last.data.day1Km / KM,
+        leave: last && new Date(last.data.leave).toString()
+      }));
+      check(d.way && Math.abs(d.day1 - 6) < 0.3, 'plans two days with the night 6 miles in', d);
+      check(/Sat Dec 05 2026 09:30/.test(d.leave), 'sets off on the chosen date and time', d.leave);
+      // kept for next time (the test browser clears storage on every load, so read what was saved), except the date
+      const k = await page.evaluate(() => JSON.parse(localStorage.getItem('milestone-np') || '{}'));
+      check(k.on && k.days === '2' && k.day1 === 'own' && k.day1Mi === '6', 'the new planner and its choices are kept', k);
+      check(!('date' in k) && !JSON.stringify(k).includes('2026-12-05'), 'the date is not kept');
+      // reset puts the new choices back too
+      await run(() => resetOpts());
+      check(
+        await page.evaluate(() => val('days') === '1' && val('finish') === 'home' && val('day1') === 'auto'),
+        'Reset all options: single day, home the same day'
+      );
+      // off again: the current planner exactly as it was
+      await run(() => $('#npOn').click());
+      await run(() => moreOpen(true));
+      const after = await visible();
+      check(after === before, 'switched off, the current planner is exactly as it was', {before, after});
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'start search',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

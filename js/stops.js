@@ -161,7 +161,15 @@ async function findStops(p, kind, rad, eta, pool) {
     .sort((a, b) => a.score - b.score);
 }
 function leaveDate() {
-  const v = $('#leaveIn').value;
+  const v = $('#leaveIn').value,
+    // the new planner can also set a date (Planner in js/planner.js)
+    day = typeof Planner !== 'undefined' ? Planner.leaveDay() : '';
+  if (day) {
+    const [y, mo, dd] = day.split('-').map(Number),
+      [h, m] = (v || '09:00').split(':').map(Number),
+      d = new Date(y, mo - 1, dd, h, m, 0, 0);
+    return d < new Date() ? new Date() : d;
+  }
   if (!v) return new Date();
   const [h, m] = v.split(':').map(Number),
     d = new Date();

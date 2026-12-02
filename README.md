@@ -11,7 +11,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | File | What it does |
 | --- | --- |
 | `js/errors.js` | Catches errors and keeps a short log (loaded first). |
-| `js/trip-model.js` | **Built, don't edit**: the trip model from `src/trip.ts`, as the global `TripModel`. |
+| `js/planner.js` | **Built, don't edit**: the trip model from `src/trip.ts`, as the global `TripModel`. |
 | `js/core.js` | Shared helpers, the map, map data and routing requests, and the route planners (round, line, to a station or town). Speeds, trip-shape checks (`tripLoops`, `tripOneWay`) and `estHours` live here. |
 | `js/stops.js` | Opening hours, and the café/pub stops ticked in Plan your trip. |
 | `js/plan.js` | The Plan form, `plan()` (plans a route) and `render()` (draws it and fills every section), saved routes, GPX export, Follow me. |

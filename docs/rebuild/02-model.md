@@ -1,6 +1,6 @@
 # Plan rebuild · Phase 2: trip model
 
-The logic behind the new planner, in `src/trip.ts` (built into `js/trip-model.js` as `TripModel`). No screen
+The logic behind the new planner, in `src/trip.ts` (built into `js/planner.js` as `TripModel`). No screen
 changes in this phase: the model is loaded by the app but not used by the screens yet.
 
 ## What it decides

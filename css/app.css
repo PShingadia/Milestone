@@ -3700,3 +3700,37 @@ body.mapmode .mapback:not([hidden]) {
   color: var(--mute);
   font-size: 13px;
 }
+
+/* ---- the new planner (src/setup.ts), behind "Try the new planner" ---- */
+.npstep {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ff9a1f;
+}
+.npstep[hidden] {
+  display: none;
+}
+.np #leaveRow {
+  flex-wrap: wrap;
+}
+.np #leaveRow label {
+  flex: 1 0 100%;
+}
+.np #leaveDay {
+  flex: 1;
+}
+/* the switch sits under Plan your trip, outside the card */
+.npswitch {
+  margin: 12px 4px 0;
+  padding: 12px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+}
+.np #finishBlk {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
