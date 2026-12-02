@@ -3581,3 +3581,84 @@ body.v-act #readyStep {
   font-size: 14px;
   line-height: 1.9;
 }
+
+/* Activity: progress towards a goal, and the weekly goal on the chart */
+.actgoal {
+  margin: 10px 0 0;
+}
+.actgoal p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+.actgoal p b {
+  color: var(--ink);
+}
+.agbar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.agbar i {
+  display: block;
+  height: 100%;
+  background: #3ddbb0;
+  border-radius: 99px;
+}
+.actgoalform {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.actgoalform input {
+  width: 90px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  padding: 0 10px;
+  font: 700 16px Inter, sans-serif;
+}
+.actchart {
+  position: relative;
+}
+.agline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed #ffd166;
+  pointer-events: none;
+}
+/* Done it: which day, recorded or planned */
+.dnseg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dnseg label {
+  flex: 1 1 auto;
+}
+.dnseg input {
+  position: absolute;
+  opacity: 0;
+}
+.dnseg span {
+  display: block;
+  text-align: center;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dnseg input:checked + span {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: #ff9a1f1a;
+}
+.dnseg input:focus-visible + span {
+  outline: 3px solid var(--brand);
+}

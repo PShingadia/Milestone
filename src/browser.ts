@@ -1,6 +1,6 @@
 /* Browser entry: puts the trip model (TripModel), Plan your trip (Planner), Your trip (Itinerary), Ready to go (Ready)
    and Ask Claude's logic (AskClaude) on the page as globals, for the plain scripts in js/.
-   Built into js/trip-model.js by `npm run build`; don't edit that file by hand. */
+   Built into js/planner.js by `npm run build`; don't edit that file by hand. */
 import * as TripModel from './trip';
 import * as Planner from './setup';
 import * as Itinerary from './itinerary';

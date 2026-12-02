@@ -8,6 +8,7 @@ function clearRoute() {
   } catch (e) {}
   NEWMODE = 0;
   GOSTATE = 'ready';
+  outEnd();
   AIVIA = [];
   aiViaChanged();
   if (helpLayer) helpLayer.clearLayers();
@@ -144,6 +145,11 @@ function routeName(d) {
             : 'One way')
   );
 }
+/* A route to keep (saved routes, the route you're out on, Do it again): at most 1,500 points, with its name. */
+function routeCopy(d) {
+  const step = Math.max(1, Math.ceil(d.c.length / 1500));
+  return {...d, c: d.c.filter((_, k) => k % step === 0 || k === d.c.length - 1), name: routeName(d)};
+}
 function setSaved() {
   const on = !!(last && getSaved().some(x => x.t === last.data.t)),
     b = $('#saveBtn');
@@ -156,10 +162,7 @@ function toggleSave() {
     d = last.data,
     i = a.findIndex(x => x.t === d.t);
   if (i >= 0) a.splice(i, 1);
-  else {
-    const step = Math.max(1, Math.ceil(d.c.length / 1500));
-    a.unshift({...d, c: d.c.filter((_, k) => k % step === 0 || k === d.c.length - 1), name: routeName(d)});
-  }
+  else a.unshift(routeCopy(d));
   if (putSaved(a)) {
     setSaved();
     renderSaved();

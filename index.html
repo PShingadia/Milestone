@@ -263,7 +263,8 @@
   <div id="actStats"></div>
   <button class="donebtn imp" id="gpxImpBtn" type="button" style="margin-top:16px">⤒ Import a finished walk or ride</button>
   <p class="note" style="margin:8px 2px 0">Use a GPX file from Komoot (Profile › Completed › Download GPX file), Strava or your watch. Milestone reads the distance, climbing, time and date.</p>
-  <input type="file" id="gpxFile" hidden><p class="actsub" id="actTripsLbl" hidden>Your trips</p><div id="doneList"></div></div></section>
+  <input type="file" id="gpxFile" hidden><p class="actsub" id="actTripsLbl" hidden>Your trips</p><div id="doneList"></div>
+  <p class="note" style="margin:16px 2px 0" id="actBackup">New phone, or cleared Safari? <button type="button" class="linkbtn" id="restoreBtn">Restore from Momentum</button></p></div></section>
 
   <section id="aiSec">
   <div class="card aicard"><div class="sechead"><p class="seclbl"><span class="aibadge">AI</span>Ask Claude</p><p class="secdesc">Plan, change or rescue a route just by asking</p></div>
@@ -305,6 +306,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/errors.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="js/core.js"></script>
+<script src="js/record.js"></script>
 <script src="js/planner.js"></script>
 <script src="js/stops.js"></script>
 <script src="js/home.js"></script>

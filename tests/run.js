@@ -1173,6 +1173,171 @@ const TESTS = [
     }
   },
   {
+    name: 'Activity: recording, two days, restore, do it again, goal',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      // a stand-in Momentum account: signed in or not, its documents, and what's written to it
+      await run(() => {
+        window.SIGNED = false;
+        window.ROWS = [];
+        window.UPS = [];
+        const q = {in: async () => ({data: window.ROWS, error: null})};
+        AI.client = {
+          auth: {getSession: async () => ({data: {session: window.SIGNED ? {user: {id: 'u1', email: 'test@example.com'}} : null}})},
+          from: () => ({
+            select: () => q,
+            upsert: async rows => {
+              window.UPS.push(...rows);
+              return {error: null};
+            },
+            delete: () => ({match: async () => ({})})
+          })
+        };
+        // positions as Follow me gives them: n points due north, 50 m and a minute apart
+        window.walk = (n, from) => {
+          const t0 = Date.now();
+          for (let i = 0; i < n; i++)
+            recPoint({coords: {latitude: from.lat + i * 0.00045, longitude: from.lon, altitude: 100 + i, accuracy: 8}, timestamp: t0 + i * 60e3});
+        };
+        window.fill = async () => {
+          $('#dnKg').value = '70';
+          doneCalc();
+          $('#doneForm').requestSubmit();
+          await new Promise(r => setTimeout(r, 300));
+        };
+      });
+      // 1. a single day, recorded while out
+      await run(s => {
+        pick(s);
+        choose({trip: 'round', miles: 5});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 5000);
+      await run(() => {
+        setGo('going');
+        walk(60, {lat: 51.29, lon: -0.75});
+        outSave(true);
+      });
+      const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('milestone-out') || 'null'));
+      check(kept && kept.route && kept.pts.length === 60, 'while out, the route and what you’ve recorded are kept on the phone', kept && kept.pts.length);
+      // the app reloaded mid-walk: everything comes back, still out
+      const t0 = await page.evaluate(() => last.data.t);
+      await run(() => {
+        const keep = localStorage.getItem('milestone-out');
+        clearRoute();
+        localStorage.setItem('milestone-out', keep);
+        outRestore();
+      }, null, 1500);
+      const back = await page.evaluate(() => ({t: last && last.data.t, go: GOSTATE, pts: OUT.pts.length, btn: $('#goBtn').dataset.mode}));
+      check(back.t === t0 && back.go === 'going' && back.pts === 60 && /^Done it/.test(back.btn), 'reopening the app brings the route back, still out, with the recording', back);
+      await run(() => openDone(), null, 800);
+      const sheet = await page.evaluate(() => ({use: !!document.querySelector('input[name=dnUse][value=rec]:checked'), txt: $('#doneForm').textContent, day: !!document.querySelector('input[name=dnDay]')}));
+      check(sheet.use && /What I recorded · 1\.\d mi, 59 min moving/.test(sheet.txt) && !sheet.day, 'Done it uses what you recorded (about 1.6 mi), and a single day has no day choice', sheet.txt.slice(0, 160));
+      await run(() => fill(), null, 800);
+      let log = await page.evaluate(() => getDone());
+      check(log.length === 1 && log[0].src === 'rec' && log[0].track && log[0].track.length > 10 && log[0].mi > 1.7 && log[0].mi < 1.9, 'the entry has the recorded miles and track', log[0] && {mi: log[0].mi, src: log[0].src, mins: log[0].mins});
+      check(await page.evaluate(() => GOSTATE === 'logged' && !localStorage.getItem('milestone-out')), 'then you’re back: nothing left kept as “out”');
+      // 2. Stop throws a recording away
+      await run(() => {
+        GOSTATE = 'ready';
+        setGo('going');
+        walk(5, {lat: 51.3, lon: -0.75});
+        outSave(true);
+        notGoing();
+      });
+      check(await page.evaluate(() => !localStorage.getItem('milestone-out') && !OUT.pts.length && getDone().length === 1), 'Stop: the recording is thrown away, nothing logged');
+      // 3. two days, logged a day at a time
+      await run(() => {
+        choose({trip: 'round', days: 2, miles: 30});
+        syncUI();
+      });
+      await run(() => plan(), null, 6000);
+      await run(() => setGo('going'));
+      await run(() => openDone(), null, 800);
+      let d = await page.evaluate(() => ({
+        days: [...document.querySelectorAll('input[name=dnDay]')].map(i => i.value).join(','),
+        on: document.querySelector('input[name=dnDay]:checked').value,
+        mi: DONE.src.mi,
+        plan: Itinerary.daysOf(last.data)
+      }));
+      check(d.days === '1,2,0' && d.on === '1' && d.mi === d.plan[0].mi, 'a two-day trip: Day 1, Day 2 or both; Day 1 first, with its own miles', d);
+      await run(() => fill(), null, 800);
+      d = await page.evaluate(() => ({go: GOSTATE, btn: $('#goBtn').dataset.mode, e: getDone()[0]}));
+      check(d.go === 'going' && d.btn === 'Done it: log Day 2' && /· Day 1$/.test(d.e.name) && d.e.day === 1, 'after Day 1 you’re still out: Done it: log Day 2', d);
+      await run(() => openDone(), null, 800);
+      check(await page.evaluate(() => document.querySelector('input[name=dnDay]:checked').value === '2'), 'and Done it now offers Day 2');
+      await run(() => fill(), null, 800);
+      d = await page.evaluate(() => ({go: GOSTATE, n: getDone().length, names: getDone().slice(0, 2).map(r => r.name)}));
+      check(d.go === 'logged' && d.n === 3 && /Day 2$/.test(d.names[0]), 'Day 2 logged: back, with one entry per day', d);
+      // 4. both days at once, afterwards
+      await run(() => plan(), null, 6000);
+      await run(() => setGo('going'));
+      await run(() => openDone(), null, 800);
+      await run(() => {
+        const r = document.querySelector('input[name=dnDay][value="0"]');
+        r.checked = true;
+        r.dispatchEvent(new Event('change', {bubbles: true}));
+      }, null, 600);
+      await run(() => {
+        $('#dnH').value = '10';
+        $('#dnM').value = '0';
+      });
+      await run(() => fill(), null, 800);
+      d = await page.evaluate(() => getDone().filter(r => r.day).slice(0, 2));
+      const b1 = d.find(r => r.day === 1),
+        b2 = d.find(r => r.day === 2);
+      check(
+        b1 && b2 && b1.day === 1 && b2.day === 2 && b1.mins + b2.mins === 600 && b1.mins > 0 && b2.mins > 0 && b2.date >= b1.date,
+        'both days at once: two entries, the time split between them (Day 2 never dated in the future)',
+        d.map(r => ({day: r.day, date: r.date, mins: r.mins}))
+      );
+      // 5. do it again
+      await run(() => {
+        setView('act');
+        renderDone();
+      });
+      const tLog = await page.evaluate(() => last.data.t);
+      await run(() => {
+        clearRoute();
+        document.querySelector('[data-dnagain]').click();
+      }, null, 1500);
+      d = await page.evaluate(() => ({t: last && last.data.t, act: document.body.classList.contains('v-act')}));
+      check(d.t === tLog && !d.act, 'Do it again opens the same route in Plan', d);
+      // 6. a goal
+      await run(() => setView('act'));
+      await run(() => document.querySelector('[data-goal]').click());
+      await run(() => {
+        $('#goalIn').value = '100';
+        document.querySelector('[data-goalsave]').click();
+      });
+      d = await page.evaluate(() => ({t: $('#actStats').textContent, bar: !!document.querySelector('.agbar i'), line: !!document.querySelector('.agline')}));
+      check(d.bar && d.line && /of 100 mi this week · [\d.]+ mi to go/.test(d.t), 'a weekly goal: progress, miles to go, and a line on the chart', d.t.slice(0, 200));
+      // 7. backup and restore
+      await run(() => {
+        SIGNED = true;
+        putDone(getDone());
+      }, null, 3500);
+      d = await page.evaluate(() => UPS.find(r => r.col === 'milestone' && r.id === 'activity'));
+      check(d && d.data.entries.length === 5 && !d.data.entries.some(e => e.track), 'signed in, the log is backed up to your account (without tracks)', d && d.data.entries.length);
+      await run(() => {
+        const old = getDone();
+        ROWS = [
+          {col: 'milestone', id: 'activity', data: {entries: old}},
+          {col: 'exercise', id: 'ms-old1', data: {source: 'milestone', date: '2026-11-01', type: 'Walk', durationMin: 90, intensity: 'moderate', caloriesBurned: 400, notes: 'Milestone: Round route · 4.2 mi · 300 ft', distanceMi: 4.2, climbFt: 300, loggedAt: '2026-11-01T12:00:00Z'}},
+          {col: 'exercise', id: 'other', data: {date: '2026-11-02', type: 'Gym'}}
+        ];
+        localStorage.removeItem('milestone-done');
+        renderDone();
+      });
+      await run(() => $('#restoreBtn').click(), null, 1500);
+      d = await page.evaluate(() => ({n: getDone().length, old: getDone().find(r => r.id === 'ms-old1'), gym: getDone().some(r => r.id === 'other'), said: $('#status').textContent}));
+      check(d.n === 6 && d.old && d.old.name === 'Round route' && d.old.mi === 4.2 && !d.gym, 'Restore brings back the backed-up log and Milestone’s sessions in Momentum (not other exercise)', d);
+      await run(() => $('#restoreBtn').click(), null, 1500);
+      check(await page.evaluate(() => getDone().length === 6 && /Nothing to restore/.test($('#status').textContent)), 'restoring again adds nothing twice');
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'snapshot of planned trips',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

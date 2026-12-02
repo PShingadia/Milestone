@@ -170,6 +170,23 @@ const viewOf = (d: RouteData): View => {
   return v;
 };
 
+/* Each day of the trip, for logging it (Done it in js/activity.js): miles, feet of climbing (0 if unknown), moving
+   hours and the local date it starts. One entry for a single day. */
+export function daysOf(d: RouteData): Array<{n: number; mi: number; ft: number; h: number; date: string}> {
+  const t = viewOf(d).trip,
+    mi = t.days.length === 2 ? splitMiles(t.days[0].toM, t.totalM) : [miles(t.totalM)];
+  return t.days.map((day, i) => {
+    const s = new Date(day.departs);
+    return {
+      n: day.n,
+      mi: +mi[i],
+      ft: day.ascentM == null ? 0 : Math.round(day.ascentM * 3.281),
+      h: day.movingS / 3600,
+      date: `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-${String(s.getDate()).padStart(2, '0')}`
+    };
+  });
+}
+
 /* How much of the route is Day 1 (0–1; 1 for a single day): for the timing in stay.js. */
 export const day1Share = (d: RouteData): number => {
   const t = viewOf(d).trip;

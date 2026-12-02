@@ -103,6 +103,7 @@ function follow() {
       try {
         tripLive(ll);
       } catch (e) {}
+      recPoint(p); // while you're out: what you actually walk or ride
     },
     e => {
       statusMsg('Couldn’t get your location: ' + e.message, 'err');

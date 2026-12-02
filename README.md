@@ -12,6 +12,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | --- | --- |
 | `js/errors.js` | Catches errors and keeps a short log (loaded first). |
 | `js/core.js` | Shared helpers, the map, map data and routing requests, and the route planners (round, line, to a station or town). Speeds, trip-shape checks (`tripLoops`, `tripOneWay`), `estHours`, and the stop key (P pub, C café, H place to stay: `STOPKEY`). |
+| `js/record.js` | Being out on a route: keeps the route, that you're out and what you've recorded (while Follow me is on) on the phone, so a reload mid-walk loses nothing. Loaded early. |
 | `js/planner.js` | **Built, don't edit**: everything in `src/` (see below). |
 | `js/stops.js` | Opening hours, and the café/pub stops Ask Claude asks for. |
 | `js/home.js` | Getting home: live trains, buses and taxis; the elevation chart. |
@@ -26,7 +27,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | `js/search.js` | Finding your start: My location, the search box and its suggestions. |
 | `js/startup.js` | Wires up the Plan card's buttons, then restores your last choices and draws. |
 | `js/ai.js` | Ask Claude (through the Supabase `coach` function); the trip details it sends are in `src/askClaude.ts`. |
-| `js/activity.js` | Activity screen: log walks and rides, import GPX, send to Momentum. |
+| `js/activity.js` | Activity screen: Done it (recorded or planned figures; two-day trips a day at a time), GPX import, history, goals, Do it again, sending to Momentum, backup and Restore from Momentum. |
 | `js/phone.js` | The draggable bottom sheet on phones, and the full-screen map while you're out (with Stop). |
 | `js/where.js` | Where am I (grid reference, address, what3words). |
 | `js/pubs.js` | Pubs and cafés along the route; add them as stops. |
@@ -61,7 +62,8 @@ needs no build. `npm test` fails if the built file is out of date.
   shown first with Apply/Cancel (a new trip, or the trip changed while Claude was answering) or applied at once.
 - `src/browser.ts`: puts them on the page as `TripModel`, `Planner`, `Itinerary`, `Ready` and `AskClaude`.
 
-The rebuild's plan and progress are in `docs/rebuild/` (01–07), and the clean-up in `08-cleanup.md`.
+The rebuild's plan and progress are in `docs/rebuild/` (01–07), the clean-up in `08-cleanup.md` and the Activity
+work in `09-activity.md`.
 
 ## Outside services (all free, no keys in the app)
 
@@ -94,6 +96,8 @@ They open the real app in a headless browser at phone size, with a stand-in map 
   Day 1 after choosing one, places to stay when map data is busy or slow
 - **stops**: P/C/H marks, stops listed under their day, a pub kept when a hotel is chosen
 - **Ready to go**, **Stop** (leaving a route without logging it), **Ask Claude** (Apply/Cancel, malformed replies)
+- **Activity**: recording while out and surviving a reload, Done it from the recording, two-day trips a day at a time
+  or both, Stop discarding the recording, Do it again, a goal, backup and Restore from Momentum
 - **snapshot of planned trips**: the text of every section for 16 trips, compared with `tests/snapshot.json`
 
 `node tests/baseline.js <dir>` saves timings and screenshots of four trips; run it before and after a change to the

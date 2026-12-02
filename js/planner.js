@@ -66,6 +66,7 @@
   var exports_itinerary = {};
   __export(exports_itinerary, {
     day1Share: () => day1Share,
+    daysOf: () => daysOf,
     hook: () => hook,
     nightLabel: () => nightLabel,
     nightOf: () => nightOf,
@@ -547,6 +548,19 @@
       VIEWS.set(d, v = view(d));
     return v;
   };
+  function daysOf(d) {
+    const t = viewOf(d).trip, mi = t.days.length === 2 ? splitMiles(t.days[0].toM, t.totalM) : [miles(t.totalM)];
+    return t.days.map((day, i) => {
+      const s = new Date(day.departs);
+      return {
+        n: day.n,
+        mi: +mi[i],
+        ft: day.ascentM == null ? 0 : Math.round(day.ascentM * 3.281),
+        h: day.movingS / 3600,
+        date: `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, "0")}-${String(s.getDate()).padStart(2, "0")}`
+      };
+    });
+  }
   var day1Share = (d) => {
     const t = viewOf(d).trip;
     return t.days.length === 2 ? t.days[0].toM / t.totalM : 1;

@@ -518,6 +518,7 @@ function resetExtras() {
     checkHighlight(false);
   } catch (e) {}
   GOSTATE = 'ready';
+  outEnd(); // a different route: you're no longer out on the old one
   setRadio('poi', 'off');
   PX.lastMode = null;
   PX.open = false;

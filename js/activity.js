@@ -16,7 +16,10 @@ const putDone = a => {
   try {
     localStorage.setItem(DONEKEY, JSON.stringify(a));
   } catch (e) {}
+  backupSoon();
 };
+/* an entry's id: the time plus a random part, so two saved together (both days of a trip) never share one */
+const newDoneId = () => 'ms-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const DONE = {kcalAuto: true, kg: null, plan: null, session: null, src: null};
 const ACTWORD = {hike: 'Walk', road: 'Cycle Ride', trail: 'Trail Ride'};
 function routeTotals() {
@@ -105,15 +108,49 @@ function doneTypeOptions(date) {
 }
 const hm = m =>
   m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + Math.round(m % 60) + 'm' : '') : Math.round(m) + ' min';
-/* The Done it sheet: log a finished walk or ride (from the plan or an imported GPX). */
-async function openDone(src) {
+/* Done it for the route on screen: which day (two-day trips) and whether to use what you recorded while out or the
+   planned figures. The first day not yet logged, and the recording when there is one, come first. */
+function doneFromRoute() {
+  const days = Itinerary.daysOf(last.data),
+    left = days.filter(d => !OUT.logged.includes(d.n)),
+    rec = outRecording();
+  return doneFigures({
+    kind: 'route',
+    name: $('#resTitle').textContent,
+    act: last.act,
+    days,
+    day: days.length === 2 ? (left[0] || days[1]).n : 0,
+    rec,
+    use: rec ? 'rec' : 'plan'
+  });
+}
+/* The miles, climbing, time and date shown for the day and source chosen. day 0: the whole trip (single day, or
+   both days of two). */
+function doneFigures(src) {
+  const t = routeTotals(),
+    d = src.day ? src.days[src.day - 1] : null,
+    plan = d ? {mi: d.mi, ft: d.ft, h: d.h, date: d.date} : {mi: t.mi, ft: t.ft, h: t.h, date: src.days[0].date};
+  const r = src.use === 'rec' && src.rec ? src.rec : null;
+  Object.assign(src, {
+    mi: r ? r.mi : plan.mi,
+    // a recording without heights (some phones) keeps the planned climbing, scaled to the distance done
+    ft: r ? r.ft || Math.round(plan.ft * (r.mi / (plan.mi || r.mi))) : plan.ft,
+    h: r && r.h ? r.h : plan.h,
+    date: r && r.date ? r.date : plan.date <= todayISO() ? plan.date : todayISO(),
+    track: r ? r.track : null
+  });
+  return src;
+}
+/* The Done it sheet: log a finished walk or ride (from the route you were out on, or an imported GPX). again: the
+   sheet is being redrawn for another day or source, so your Momentum details are already known. */
+async function openDone(src, again) {
   if (!src || !src.kind) {
     if (!last || !last.data) return;
-    const t = routeTotals();
-    src = {kind: 'route', name: $('#resTitle').textContent, act: last.act, mi: t.mi, ft: t.ft, h: t.h};
+    src = doneFromRoute();
   }
   DONE.src = src;
-  const g = src.kind === 'gpx';
+  const g = src.kind === 'gpx',
+    two = src.kind === 'route' && src.days.length === 2;
   let ov = $('#doneOv');
   if (!ov) {
     ov = document.createElement('div');
@@ -123,20 +160,34 @@ async function openDone(src) {
   }
   DONE.kcalAuto = true;
   DONE.kg = +localStorage.getItem(WKEY) || DONE.kg || null;
-  const hh = src.h == null ? '' : Math.floor(src.h),
-    mm = src.h == null ? '' : Math.round((src.h % 1) * 60) % 60;
+  // the time in whole minutes (a plan's estimate to the nearest 5), rounded before splitting into hours and minutes
+  // so 59 minutes doesn't become 0 h 60 min
+  const tm = src.h == null ? null : g || src.use === 'rec' ? Math.round(src.h * 60) : Math.round(src.h * 12) * 5,
+    hh = tm == null ? '' : Math.floor(tm / 60),
+    mm = tm == null ? '' : tm % 60;
   ov.innerHTML = `<form class="card dnsheet" id="doneForm"><div class="dnhead"><h3>${g ? 'Imported' : 'Well done!'}</h3><button type="button" class="dnx" data-dnclose aria-label="Close">×</button></div>
   <p class="note" style="margin:0 0 4px">${esc(src.name)} · ${src.mi} mi · ${src.ft.toLocaleString()} ft${g ? ' · from your GPX file' : ''}</p>
   ${
     g
       ? `<p class="note" style="margin:0 0 8px">${src.h == null ? 'This file has no times in it (it may be a planned route rather than a recording), so enter the time you took.' : src.totalMins && src.totalMins - src.h * 60 >= 5 ? `Moving time ${hm(src.h * 60)} (${hm(src.totalMins)} including stops). Calories use the moving time.` : `Time taken ${hm(src.h * 60)}.`}</p>`
-      : `<p style="margin:0 0 4px"><button type="button" class="linkbtn" id="dnImp" style="padding:4px 0">Recorded it in Komoot or on a watch? Import that GPX instead</button></p>`
+      : `${
+          two
+            ? `<label class="dnl">Which day</label><div class="dnseg">${src.days
+                .map(d => `<label><input type="radio" name="dnDay" value="${d.n}"${src.day === d.n ? ' checked' : ''}><span>Day ${d.n} · ${d.mi} mi${OUT.logged.includes(d.n) ? ' ✓' : ''}</span></label>`)
+                .join('')}${src.rec ? '' : `<label><input type="radio" name="dnDay" value="0"${src.day === 0 ? ' checked' : ''}><span>Both days</span></label>`}</div>`
+            : ''
+        }${
+          src.rec
+            ? `<label class="dnl">Use</label><div class="dnseg"><label><input type="radio" name="dnUse" value="rec"${src.use === 'rec' ? ' checked' : ''}><span>What I recorded · ${src.rec.mi} mi${src.rec.h ? ', ' + hm(src.rec.h * 60) + ' moving' : ''}</span></label><label><input type="radio" name="dnUse" value="plan"${src.use === 'plan' ? ' checked' : ''}><span>The plan</span></label></div>
+               <p class="note" style="margin:6px 0 0">Recorded on this phone while Follow me was on. If it was off for part of the way, use the plan.</p>`
+            : ''
+        }<p style="margin:0 0 4px"><button type="button" class="linkbtn" id="dnImp" style="padding:4px 0">Recorded it in Komoot or on a watch? Import that GPX instead</button></p>`
   }
   ${g ? `<label class="dnl">Activity</label><select id="dnAct">${['hike', 'road', 'trail'].map(k => `<option value="${k}"${k === src.act ? ' selected' : ''}>${{hike: 'Walk / hike', road: 'Road ride', trail: 'Mountain bike / trail ride'}[k]}</option>`).join('')}</select>` : ''}
   <label class="dnl">When</label><input type="date" id="dnDate" value="${src.date || todayISO()}" max="${todayISO()}">
-  <label class="dnl">Distance</label><div class="dnrow"><label class="dnchk"><input type="radio" name="dnDist" id="dnWhole" checked> The whole ${g ? 'recording' : 'route'} (${src.mi} mi)</label></div>
+  <label class="dnl">Distance</label><div class="dnrow"><label class="dnchk"><input type="radio" name="dnDist" id="dnWhole" checked> The whole ${g || src.use === 'rec' ? 'recording' : src.day ? 'day' : 'route'} (${src.mi} mi)</label></div>
   <div class="dnrow"><label class="dnchk"><input type="radio" name="dnDist" id="dnPart"> Part of it:</label><input type="number" id="dnMiles" step="0.1" min="0.1" inputmode="decimal" placeholder="miles" style="max-width:110px"></div>
-  <label class="dnl">Time taken${g && src.h != null ? ' (moving)' : ''}</label><div class="dnrow"><input type="number" id="dnH" min="0" max="24" inputmode="numeric" value="${hh}" style="max-width:80px"> h <input type="number" id="dnM" min="0" max="59" inputmode="numeric" value="${g ? mm : (Math.round(mm / 5) * 5) % 60}" style="max-width:80px"> min</div>
+  <label class="dnl">Time taken${g && src.h != null ? ' (moving)' : ''}</label><div class="dnrow"><input type="number" id="dnH" min="0" max="24" inputmode="numeric" value="${hh}" style="max-width:80px"> h <input type="number" id="dnM" min="0" max="59" inputmode="numeric" value="${mm}" style="max-width:80px"> min</div>
   <label class="dnl">Your weight (kg)</label><input type="number" id="dnKg" step="0.1" min="30" max="250" inputmode="decimal" value="${DONE.kg || ''}" placeholder="e.g. 71">
   <label class="dnl">Calories burned</label><input type="number" id="dnKcal" min="0" inputmode="numeric"><p class="note" id="dnHint" style="margin:6px 0 0"></p>
   <div id="dnAsRow" hidden><label class="dnl">In Momentum this counts as</label><select id="dnAs"></select></div>
@@ -146,7 +197,7 @@ async function openDone(src) {
   doneTypeOptions($('#dnDate').value);
   doneCalc();
   $('#dnMom').textContent = 'Checking your Momentum account…';
-  await momentumInfo();
+  if (!again) await momentumInfo();
   if (DONE.kg && !$('#dnKg').value) $('#dnKg').value = DONE.kg;
   doneTypeOptions($('#dnDate').value);
   doneCalc();
@@ -174,6 +225,26 @@ function parseGpx(text) {
     }))
     .filter(q => isFinite(q.lat) && isFinite(q.lon));
   if (p.length < 2) throw new Error('No track found in that file.');
+  const st = trackStats(p),
+    typ = (tag(x, 'type') || '').toLowerCase(),
+    nm = tag(x.getElementsByTagName('trk')[0] || x, 'name') || tag(x, 'name');
+  const act = /mtb|mountain|gravel|trail/.test(typ)
+    ? 'trail'
+    : /bik|cycl|ride|road/.test(typ)
+      ? 'road'
+      : /hik|walk|run|foot/.test(typ)
+        ? 'hike'
+        : st.mph >= 10.5
+          ? 'road'
+          : st.mph >= 5.5
+            ? 'trail'
+            : 'hike';
+  return {kind: 'gpx', name: nm || (act === 'hike' ? 'Imported walk' : 'Imported ride'), act, ...st};
+}
+/* Distance, moving time, climbing, date and a light copy of the track, from points {lat, lon, ele, t} (a GPX file
+   or a recording made while you were out). Moving: steps of at most 10 minutes at 1 km/h or more. Climbing: rises
+   of more than 3 m, so GPS noise on the flat doesn't add up. */
+function trackStats(p) {
   let km = 0,
     mov = 0,
     gain = 0,
@@ -203,21 +274,7 @@ function parseGpx(text) {
     t1 = [...p].reverse().find(q => q.t)?.t,
     timed = t0 && t1 && t1 > t0;
   const mi = km / KM,
-    movH = timed ? (mov > 0 ? mov : (t1 - t0) / 1000) / 3600 : null,
-    mph = movH ? mi / movH : 0;
-  const typ = (tag(x, 'type') || '').toLowerCase(),
-    nm = tag(x.getElementsByTagName('trk')[0] || x, 'name') || tag(x, 'name');
-  let act = /mtb|mountain|gravel|trail/.test(typ)
-    ? 'trail'
-    : /bik|cycl|ride|road/.test(typ)
-      ? 'road'
-      : /hik|walk|run|foot/.test(typ)
-        ? 'hike'
-        : mph >= 10.5
-          ? 'road'
-          : mph >= 5.5
-            ? 'trail'
-            : 'hike';
+    movH = timed ? (mov > 0 ? mov : (t1 - t0) / 1000) / 3600 : null;
   const d0 = t0 ? new Date(t0) : null,
     date = d0
       ? d0.getFullYear() +
@@ -229,12 +286,10 @@ function parseGpx(text) {
   const step = Math.ceil(p.length / 300),
     track = p.filter((q, i) => i % step === 0 || i === p.length - 1).map(q => [+q.lat.toFixed(5), +q.lon.toFixed(5)]);
   return {
-    kind: 'gpx',
-    name: nm || (act === 'hike' ? 'Imported walk' : 'Imported ride'),
-    act,
     mi: +mi.toFixed(1),
     ft: Math.round(gain * 3.281),
     h: movH,
+    mph: movH ? mi / movH : 0,
     totalMins: timed ? Math.round((t1 - t0) / 60000) : null,
     date: date && date <= todayISO() ? date : null,
     start: t0 || null,
@@ -291,6 +346,17 @@ document.addEventListener('change', e => {
     doneTypeOptions($('#dnDate').value);
     doneCalc();
   } else if (e.target.name === 'dnDist') doneCalc();
+  else if (e.target.name === 'dnDay' || e.target.name === 'dnUse') {
+    // another day, or recorded vs planned: redraw the sheet with those figures (your weight and calories carry over)
+    const S = DONE.src;
+    if (e.target.name === 'dnDay') S.day = +e.target.value;
+    else S.use = e.target.value;
+    const kg = $('#dnKg').value;
+    openDone(doneFigures(S), true).then(() => {
+      if (kg) $('#dnKg').value = kg;
+      doneCalc();
+    });
+  }
 });
 document.addEventListener('click', e => {
   if (e.target.closest('#dnUseCalc')) {
@@ -306,6 +372,116 @@ document.addEventListener('click', e => {
     $('#doneOv').hidden = true;
   }
 });
+/* ---- Do it again: the routes behind logged entries (the 20 most recent), so one can be opened in Plan again ---- */
+const DRKEY = 'milestone-done-routes';
+const getDoneRoutes = () => {
+  try {
+    return JSON.parse(localStorage.getItem(DRKEY) || '[]');
+  } catch (e) {
+    return [];
+  }
+};
+/* Keeps the route you've just logged (once, however many days are logged from it); returns its id. */
+function keepDoneRoute(d) {
+  const id = 'r-' + d.t,
+    a = getDoneRoutes().filter(x => x.id !== id);
+  a.unshift({id, label: $('#startIn').value, route: routeCopy(d)});
+  for (let n = Math.min(a.length, 20); n > 0; n--)
+    try {
+      localStorage.setItem(DRKEY, JSON.stringify(a.slice(0, n)));
+      break;
+    } catch (e) {} // phone storage full: keep fewer
+  return id;
+}
+/* Opens a logged entry's route in Plan, as it was, ready for Let's go. */
+function doAgain(r) {
+  const k = getDoneRoutes().find(x => x.id === r.routeId);
+  if (!k) return statusMsg('That route is no longer kept on this phone (only the last 20 are).', 'err');
+  setView('plan');
+  start = null;
+  setStart(k.route.start, k.label || 'Saved start');
+  render({...k.route, sig: null}, false);
+  statusMsg(`The same route as on ${ukDate(r.date)}. Check Your trip, then Let’s go.`);
+}
+/* ---- Backup and restore: the log lives on this phone; a copy goes to your Momentum account ---- */
+/* The whole log (without tracks, to keep it small) as one document in your account, a few seconds after it changes,
+   if you're signed in. Entries also sent to Momentum carry their own details (sendToMomentum). */
+let backupT = 0;
+function backupSoon() {
+  clearTimeout(backupT);
+  backupT = setTimeout(async () => {
+    try {
+      const s = await aiSession();
+      if (!s) return;
+      const c = await aiClient(),
+        entries = getDone().map(r => ({...r, track: undefined}));
+      await c.from('docs').upsert(
+        [{user_id: s.user.id, col: 'milestone', id: 'activity', data: {entries}, updated_at: new Date().toISOString()}],
+        {onConflict: 'user_id,col,id'}
+      );
+    } catch (e) {}
+  }, 3000);
+}
+/* An entry rebuilt from a Momentum exercise session that Milestone sent. */
+function fromMomentum(id, x) {
+  const m = x.milestone || {},
+    // sent before Milestone added its own details: the name is in the notes ("Milestone: name · 4.2 mi · 300 ft")
+    nm = m.name || ((x.notes || '').match(/^Milestone(?: \(GPX\))?: (.*?) · [\d.]+ mi/) || [])[1] || 'Walk or ride';
+  return {
+    id,
+    date: x.date,
+    name: nm,
+    act: m.act || (/cycl|ride|bike/i.test(x.type || '') ? 'road' : 'hike'),
+    mi: +x.distanceMi || 0,
+    ft: +x.climbFt || 0,
+    mins: +x.durationMin || 0,
+    kcal: +x.caloriesBurned || 0,
+    intensity: x.intensity || 'moderate',
+    as: x.type,
+    sent: true,
+    at: Date.parse(x.loggedAt) || Date.now(),
+    ...(m.src ? {src: m.src} : {}),
+    ...(m.start ? {start: m.start} : {}),
+    ...(m.day ? {day: m.day} : {}),
+    ...(m.routeId ? {routeId: m.routeId} : {}),
+    ...(m.track ? {track: m.track} : {})
+  };
+}
+/* Brings back anything in your account that isn't on this phone: the sessions Milestone sent to Momentum and the
+   backed-up log. Never changes or removes what's already here. */
+async function restoreLog() {
+  const s = await aiSession();
+  if (!s) return statusMsg('Sign in in Ask Claude first (your Momentum email), then tap Restore again.', 'err');
+  statusMsg('Looking in your Momentum account…', 'busy');
+  try {
+    const c = await aiClient(),
+      r = await c.from('docs').select('col,id,data').in('col', ['exercise', 'milestone']);
+    if (r.error) throw r.error;
+    const a = getDone(),
+      have = new Set(a.map(x => x.id)),
+      add = [];
+    for (const row of r.data || []) {
+      if (row.col === 'exercise' && row.data && row.data.source === 'milestone' && !have.has(row.id)) {
+        add.push(fromMomentum(row.id, row.data));
+        have.add(row.id);
+      }
+      if (row.col === 'milestone' && row.id === 'activity')
+        for (const e of (row.data && row.data.entries) || [])
+          if (e && e.id && !have.has(e.id)) {
+            add.push(e);
+            have.add(e.id);
+          }
+    }
+    if (!add.length) return statusMsg('Nothing to restore: everything in your account is already here.');
+    const all = a.concat(add).sort((x, y) => (x.date === y.date ? y.at - x.at : x.date < y.date ? 1 : -1));
+    putDone(all);
+    renderDone();
+    statusMsg(`Restored ${add.length} from your account.`);
+  } catch (e) {
+    statusMsg('Couldn’t reach your Momentum account. Try again later.', 'err');
+  }
+}
+$('#restoreBtn').addEventListener('click', restoreLog);
 /* Sends a logged walk or ride to Momentum as an exercise session. */
 async function sendToMomentum(rec) {
   const s = await aiSession();
@@ -321,7 +497,9 @@ async function sendToMomentum(rec) {
     loggedAt: new Date().toISOString(),
     source: 'milestone',
     distanceMi: rec.mi,
-    climbFt: rec.ft
+    climbFt: rec.ft,
+    // Milestone's own details, so the entry can be restored exactly (Restore from Momentum); Momentum ignores them
+    milestone: {name: rec.name, act: rec.act, src: rec.src, start: rec.start, day: rec.day, routeId: rec.routeId, track: rec.track}
   };
   const r = await c
     .from('docs')
@@ -343,46 +521,92 @@ document.addEventListener('submit', async e => {
       localStorage.setItem(WKEY, $('#dnKg').value);
     } catch (x) {}
   const S = DONE.src,
-    rec = {
-      id: 'ms-' + Date.now().toString(36),
-      date: $('#dnDate').value || todayISO(),
-      name: S.name,
+    date = $('#dnDate').value || todayISO(),
+    base = {
       act: S.act,
-      mi: v.mi,
-      ft: v.ft,
-      mins: v.mins,
-      kcal: +$('#dnKcal').value || v.kcal,
       intensity: v.intensity,
       as: DONE.session ? $('#dnAs').value : ACTWORD[S.act],
       sent: false,
       at: Date.now()
     };
-  if (S.kind === 'gpx') {
-    rec.src = 'gpx';
-    rec.start = S.start;
-    rec.track = S.track;
-  } else if (typeof setGo === 'function') setGo('logged');
-  $('#dnSave').disabled = true;
-  $('#dnSave').textContent = 'Saving…';
-  if (DONE.session) {
-    try {
-      await sendToMomentum(rec);
-      rec.sent = true;
-    } catch (x) {
-      rec.sendError = String(x.message || x);
+  let recs;
+  if (S.kind === 'route' && S.days.length === 2 && S.day === 0) {
+    // both days at once: each day its own entry, the time and calories you entered split by each day's moving time
+    const tot = S.days[0].h + S.days[1].h || 1,
+      kcal = +$('#dnKcal').value || v.kcal,
+      d2 = new Date(date + 'T12:00:00');
+    d2.setDate(d2.getDate() + 1);
+    const date2 = d2.toISOString().slice(0, 10);
+    recs = S.days.map((d, i) => ({
+      ...base,
+      id: newDoneId(),
+      date: i ? (date2 <= todayISO() ? date2 : todayISO()) : date,
+      name: S.name + ' · Day ' + d.n,
+      day: d.n,
+      mi: d.mi,
+      ft: d.ft,
+      mins: Math.round((v.mins * d.h) / tot),
+      kcal: Math.round((kcal * d.h) / tot / 5) * 5
+    }));
+  } else
+    recs = [
+      {
+        ...base,
+        id: newDoneId(),
+        date,
+        name: S.name + (S.day ? ' · Day ' + S.day : ''),
+        day: S.day || undefined,
+        mi: v.mi,
+        ft: v.ft,
+        mins: v.mins,
+        kcal: +$('#dnKcal').value || v.kcal
+      }
+    ];
+  for (const rec of recs) {
+    if (S.kind === 'gpx') {
+      rec.src = 'gpx';
+      rec.start = S.start;
+      rec.track = S.track;
+    } else if (S.use === 'rec' && S.track) {
+      rec.src = 'rec';
+      rec.track = S.track;
     }
   }
+  // the route itself, for Do it again
+  if (S.kind === 'route') {
+    const rid = keepDoneRoute(last.data);
+    for (const rec of recs) rec.routeId = rid;
+  }
+  $('#dnSave').disabled = true;
+  $('#dnSave').textContent = 'Saving…';
+  if (DONE.session)
+    for (const rec of recs)
+      try {
+        await sendToMomentum(rec);
+        rec.sent = true;
+      } catch (x) {
+        rec.sendError = String(x.message || x);
+      }
   const a = getDone();
-  a.unshift(rec);
+  a.unshift(...recs);
   a.sort((x, y) => (x.date === y.date ? y.at - x.at : x.date < y.date ? 1 : -1));
   putDone(a);
+  // still out for Day 2, or back
+  if (S.kind === 'route') outLogged(S.day ? [S.day] : S.days.map(d => d.n));
+  const rec = {
+    mi: +recs.reduce((t, r) => t + r.mi, 0).toFixed(1),
+    kcal: recs.reduce((t, r) => t + r.kcal, 0),
+    sent: recs.every(r => r.sent)
+  };
   renderDone();
   $('#doneOv').hidden = true;
-  const msg = rec.sent
-    ? `Logged: ${rec.mi} mi, ${rec.kcal} kcal, added to Momentum.`
-    : DONE.session
-      ? 'Saved here, but couldn’t reach Momentum. Tap “Send” in Activity to try again.'
-      : `Logged: ${rec.mi} mi, ${rec.kcal} kcal.`;
+  const next = GOSTATE === 'going' ? ' Day 2 next: tap Done it again when you’re back.' : '';
+  const msg =
+    (rec.sent
+      ? `Logged: ${rec.mi} mi, ${rec.kcal} kcal, added to Momentum.`
+      : DONE.session
+        ? 'Saved here, but couldn’t reach Momentum. Tap “Send” in Activity to try again.'
+        : `Logged: ${rec.mi} mi, ${rec.kcal} kcal.`) + next;
   statusMsg(msg, rec.sent || !DONE.session ? '' : 'err');
   if (AI.speak) voiceSay(msg);
   const stx = $('#status');
@@ -390,6 +614,50 @@ document.addEventListener('submit', async e => {
     stx.insertAdjacentHTML('beforeend', ' <button type="button" class="linkbtn" data-goact>See Activity</button>');
 });
 const ACTPER_KEY = 'milestone-act-period';
+/* ---- Goals: miles to aim for in a week, month or year (each optional), shown against the period you're viewing ---- */
+const GOALKEY = 'milestone-goal';
+const getGoals = () => {
+  try {
+    return JSON.parse(localStorage.getItem(GOALKEY) || '{}');
+  } catch (e) {
+    return {};
+  }
+};
+const PERLY = {week: 'weekly', month: 'monthly', year: 'yearly'};
+/* Progress towards the goal for the period on screen (or the offer to set one). */
+function goalHtml(per, mi, pl) {
+  const g = +getGoals()[per] || 0;
+  if (!g) return `<p class="actgoal"><button type="button" class="linkbtn" data-goal>Set a ${PERLY[per]} goal</button></p>`;
+  const left = g - mi;
+  return `<div class="actgoal"><div class="agbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g}" aria-valuenow="${mi.toFixed(1)}"><i style="width:${Math.min(100, Math.round((mi / g) * 100))}%"></i></div>
+    <p>${mi.toFixed(1)} of ${g} mi ${pl.toLowerCase()} · ${left > 0.05 ? `<b>${left.toFixed(1)} mi to go</b>` : '<b>✓ Goal reached</b>'} <button type="button" class="linkbtn" data-goal>Change</button></p></div>`;
+}
+document.addEventListener('click', e => {
+  const set = e.target.closest('[data-goal]'),
+    save = e.target.closest('[data-goalsave]'),
+    off = e.target.closest('[data-goaloff]');
+  if (!set && !save && !off) return;
+  let per = 'week';
+  try {
+    per = localStorage.getItem(ACTPER_KEY) || 'week';
+  } catch (x) {}
+  const g = getGoals();
+  if (set) {
+    const box = set.closest('.actgoal');
+    box.outerHTML = `<div class="actgoal actgoalform"><input type="number" id="goalIn" min="1" max="10000" step="1" inputmode="numeric" value="${g[per] || ''}" aria-label="Miles"><span>miles a ${per}</span><button type="button" class="pill hot" data-goalsave>Save</button>${g[per] ? '<button type="button" class="pill" data-goaloff>No goal</button>' : ''}</div>`;
+    $('#goalIn').focus();
+    return;
+  }
+  if (save) {
+    const v = Math.round(+$('#goalIn').value);
+    if (!(v > 0)) return statusMsg('Enter how many miles you’d like to do.', 'err');
+    g[per] = v;
+  } else delete g[per];
+  try {
+    localStorage.setItem(GOALKEY, JSON.stringify(g));
+  } catch (x) {}
+  renderDone();
+});
 const monOf = ds => {
   const d = new Date(ds + 'T12:00:00');
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -454,7 +722,8 @@ function renderDone() {
         r => r.mi
       );
     }),
-    mx = Math.max(1, ...wv);
+    wGoal = +getGoals().week || 0,
+    mx = Math.max(1, wGoal, ...wv);
   const best = (l, f) => l.reduce((b, r) => (!b || f(r) > f(b) ? r : b), null),
     bw = best(
       a.filter(r => r.act === 'hike'),
@@ -469,10 +738,12 @@ function renderDone() {
     r ? `<div><span>${l}</span><b>${v} · ${esc(r.name)}<br><span>${ukDate(r.date)}</span></b></div>` : '';
   st.innerHTML = `<div class="actper" role="group" aria-label="Period">${['week', 'month', 'year'].map(k => `<button type="button" data-actper="${k}" aria-pressed="${k === per}">${{week: 'Week', month: 'Month', year: 'Year'}[k]}</button>`).join('')}</div>
   <div class="actbig"><div><b>${mi.toFixed(1)}<small> mi</small></b><small>${x.length} trip${x.length === 1 ? '' : 's'}</small></div><div><b>${Math.round(ft).toLocaleString()}<small> ft</small></b><small>climbing</small></div><div><b>${durTxt(mins)}</b><small>${Math.round(kcal).toLocaleString()} kcal</small></div></div>
+  ${goalHtml(per, mi, pl)}
   ${walk > 0 && ride > 0 ? `<p class="actsplit">${pl}: ${walk.toFixed(1)} mi walking · ${ride.toFixed(1)} mi riding</p>` : ''}
   <p class="actsub">Momentum</p>${mom}
-  <p class="actsub">Miles per week</p><div class="actchart" aria-label="Miles in each of the last 12 weeks">${wv.map((v, i) => `<i class="${i === 11 ? 'now' : ''}" style="height:${Math.max(2, Math.round((v / mx) * 100))}%" title="w/c ${ukDate(wk[i])}: ${v.toFixed(1)} mi"></i>`).join('')}</div><div class="actax"><span>12 weeks ago</span><span>max ${mx.toFixed(1)} mi</span><span>this week</span></div>
+  <p class="actsub">Miles per week</p><div class="actchart" aria-label="Miles in each of the last 12 weeks">${wGoal ? `<b class="agline" style="bottom:${Math.round((wGoal / mx) * 100)}%" title="Weekly goal: ${wGoal} mi"></b>` : ''}${wv.map((v, i) => `<i class="${i === 11 ? 'now' : ''}" style="height:${Math.max(2, Math.round((v / mx) * 100))}%" title="w/c ${ukDate(wk[i])}: ${v.toFixed(1)} mi"></i>`).join('')}</div><div class="actax"><span>12 weeks ago</span><span>max ${mx.toFixed(1)} mi</span><span>this week</span></div>
   ${bw || br || bc ? `<p class="actsub">Personal bests</p><div class="actpb">${pb('Longest walk', bw, bw && bw.mi + ' mi')}${pb('Longest ride', br, br && br.mi + ' mi')}${pb('Most climbing', bc, bc && bc.ft.toLocaleString() + ' ft')}</div>` : ''}`;
+  const kept = new Set(getDoneRoutes().map(x => x.id));
   $('#doneList').innerHTML = a
     .slice(0, 30)
     .map(
@@ -481,7 +752,7 @@ function renderDone() {
         i
       ) => `<div class="swipe"><button type="button" class="swipe-del" data-dndel="${i}" tabindex="-1">Delete</button><div class="item swipe-row"><div class="dot">${ic(ACTI[r.act])}</div><div style="flex:1"><b>${esc(r.name)}</b><small>${ukDate(r.date)} · ${r.mi} mi · ${r.ft.toLocaleString()} ft${r.src === 'gpx' ? ' · GPX' : ''}</small>
    <small style="display:block;margin-top:2px">Momentum: ${esc(r.as || ACTWORD[r.act])} · ${durTxt(r.mins)} · ${r.kcal} kcal · ${r.intensity || 'moderate'}</small>
-   <div class="pills">${r.sent ? `<span class="pill okp">✓ In Momentum</span>` : `<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track ? `<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>` : ''}</div></div></div></div>`
+   <div class="pills">${r.sent ? `<span class="pill okp">✓ In Momentum</span>` : `<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track ? `<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>` : ''}${r.routeId && kept.has(r.routeId) ? `<button type="button" class="pill" data-dnagain="${i}">${ic('reset')}Do it again</button>` : ''}</div></div></div></div>`
     )
     .join('');
 }
@@ -546,9 +817,15 @@ $('#doneBtn').addEventListener('click', openDone);
 document.addEventListener('click', async e => {
   const s = e.target.closest('[data-dnsend]'),
     x = e.target.closest('[data-dndel]'),
-    mp = e.target.closest('[data-dnmap]');
-  if (!s && !x && !mp) return;
+    mp = e.target.closest('[data-dnmap]'),
+    ag = e.target.closest('[data-dnagain]');
+  if (!s && !x && !mp && !ag) return;
   const a = getDone();
+  if (ag) {
+    const r = a[+ag.dataset.dnagain];
+    if (r) doAgain(r);
+    return;
+  }
   if (mp) {
     const r = a[+mp.dataset.dnmap];
     if (r) showTrack(r.track, r.name);

@@ -50,7 +50,7 @@ function btnUi() {
   } else if (hasRoute) {
     if (optSig() !== PSIG) t = 'Re-plan with new options';
     else if (GOSTATE === 'going') {
-      t = 'Done it: log this ' + (last.act === 'hike' ? 'walk' : 'ride');
+      t = OUT.logged.includes(1) ? 'Done it: log Day 2' : 'Done it: log this ' + (last.act === 'hike' ? 'walk' : 'ride');
       cls = 'done';
     } else if (GOSTATE === 'logged') {
       t = '✓ Logged · See Activity';
@@ -111,6 +111,8 @@ function setGo(st) {
   if (!last || !last.data) return;
   if (st === 'going' && GOSTATE === 'logged') return;
   GOSTATE = st;
+  if (st === 'going') outBegin();
+  else outEnd();
   btnUi();
   if (st === 'going')
     setTimeout(() => {
@@ -128,6 +130,7 @@ function notGoing() {
     renderTrip();
   } catch (e) {}
   GOSTATE = 'ready';
+  outEnd(); // the recording goes too
   try {
     mapMode(false);
   } catch (e) {}
