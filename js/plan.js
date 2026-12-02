@@ -48,8 +48,8 @@ function summary() {
   $('#psum').classList.toggle('need', !start);
   $('#planSum').textContent = [
     start ? 'From ' + ($('#startIn').value || 'pinned start').split(',')[0] : 'Set your start',
-    TO ? '' : $('#miles').value ? $('#miles').value + ' mi' : 'Distance not set',
     n[val('act')],
+    TO ? '' : $('#miles').value ? $('#miles').value + ' mi' : 'Distance not set',
     t[val('trip')],
     STAYON() ? (STAYWAYON() ? 'Overnight on the way' : 'Overnight') : '',
     TO ? '' : d[val('diff')],
@@ -1521,7 +1521,6 @@ function moreUi() {
       to: 'To ' + (typeof DEST !== 'undefined' && DEST ? DEST.name : 'a place')
     };
   sum.textContent = [
-    ACT_NAME[val('act')],
     trip[val('trip')],
     STAYON() ? (STAYWAYON() ? 'Overnight on the way' : 'Overnight') : '',
     d[val('diff')] || '',

@@ -111,7 +111,7 @@ const TESTS = [
         };
         const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
         return {
-          top: ['startBlk', 'distBlk', 'moreBlk'].map(id => [id, parent(id)]),
+          top: ['startBlk', 'actBlk', 'distBlk', 'moreBlk'].map(id => [id, parent(id)]),
           more: ['toBlk', 'retBox', 'dirBlk', 'stayBlk', 'diffBlk', 'leaveBlk'].map(id => [id, parent(id)]),
           dupes: [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))]
         };

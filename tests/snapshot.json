@@ -1,6 +1,6 @@
 {
  "round": {
-  "planSum": "From Farnborough · 10 mi · Hike · Round",
+  "planSum": "From Farnborough · Hike · 10 mi · Round",
   "resTitle": "Round route",
   "resSub": "Hike · you asked for 10 miles",
   "stats": "9.8miDistance394ftClimbing3h 30mTime",
@@ -15,7 +15,7 @@
   "tripBeds": ""
  },
  "round + pubs": {
-  "planSum": "From Farnborough · 10 mi · Hike · Round",
+  "planSum": "From Farnborough · Hike · 10 mi · Round",
   "resTitle": "Round route",
   "resSub": "Hike · you asked for 10 miles",
   "stats": "9.8miDistance394ftClimbing3h 30mTime",
@@ -30,7 +30,7 @@
   "tripBeds": ""
  },
  "half": {
-  "planSum": "From Farnborough · 20 mi · Hike · Half way & back",
+  "planSum": "From Farnborough · Hike · 20 mi · Half way & back",
   "resTitle": "Half way & back",
   "resSub": "Hike · you asked for 20 miles",
   "stats": "20.0miDistance787ftClimbing7h 5mTime",
@@ -45,7 +45,7 @@
   "tripBeds": ""
  },
  "half + overnight": {
-  "planSum": "From Farnborough · 20 mi · Hike · Half way & back · Overnight",
+  "planSum": "From Farnborough · Hike · 20 mi · Half way & back · Overnight",
   "resTitle": "Two days: Half way & back",
   "resSub": "Hike · you asked for 20 miles · Day 1 about 3h 35m, Day 2 about 3h 35m",
   "stats": "20.0miDistance787ftClimbing7h 5mTime",
@@ -60,7 +60,7 @@
   "tripBeds": ""
  },
  "half + overnight + stay picked": {
-  "planSum": "From Farnborough · 20 mi · Hike · Half way & back · Overnight",
+  "planSum": "From Farnborough · Hike · 20 mi · Half way & back · Overnight",
   "resTitle": "Two days: Half way & back",
   "resSub": "Hike · you asked for 20 miles · Day 1 about 3h 35m, Day 2 about 3h 35m",
   "stats": "20.0miDistance787ftClimbing7h 5mTime",
@@ -75,7 +75,7 @@
   "tripBeds": ""
  },
  "full": {
-  "planSum": "From Farnborough · 20 mi · Hike · Full distance",
+  "planSum": "From Farnborough · Hike · 20 mi · Full distance",
   "resTitle": "To Wargrave station",
   "resSub": "Hike · you asked for 20 miles · a bit shorter so you finish in Wargrave",
   "stats": "15.4miDistance394ftClimbing5h 20mTime",
@@ -90,7 +90,7 @@
   "tripBeds": ""
  },
  "full + overnight": {
-  "planSum": "From Farnborough · 20 mi · Hike · Full distance · Overnight",
+  "planSum": "From Farnborough · Hike · 20 mi · Full distance · Overnight",
   "resTitle": "Two days: To Datchet station",
   "resSub": "Hike · you asked for 20 miles · a bit shorter so you finish in Datchet · Day 1 about 5h 20m",
   "stats": "15.2miDistance394ftClimbing5h 20mTime",
@@ -180,7 +180,7 @@
   "tripBeds": "Beds near youPhone first to check they have a room tonight.🍺Fox InnPub with rooms · 0.1 mi away · about 4 min walk RoomsBooking.com · Google Take me there🛏Stay 0Hotel · 0.3 mi away · about 8 min walkAshford RoomsBooking.com · GooglePhone01234 567890 Take me thereSearch Google Maps nearby"
  },
  "100 mile ride": {
-  "planSum": "From Farnborough · 100 mi · Road bike · Full distance",
+  "planSum": "From Farnborough · Road bike · 100 mi · Full distance",
   "resTitle": "To Leamington Spa station",
   "resSub": "Road bike · you asked for 100 miles · a bit shorter so you finish in Leamington Spa",
   "stats": "76.4miDistance394ftClimbing5h 15mTime",

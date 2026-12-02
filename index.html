@@ -74,7 +74,7 @@
   <div class="viewsw" role="group" aria-label="Screen"><button type="button" id="vPlan" aria-pressed="true"><svg class="ic"><use href="#i-route"/></svg>Plan</button><button type="button" id="vAct" aria-pressed="false"><svg class="ic"><use href="#i-flag"/></svg>Activity</button></div>
   <section id="planSec">
   <div class="card" id="planCard">
-    <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p><p class="secdesc">Where you start, how far, and walk or ride</p></div>
+    <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p><p class="secdesc">Where you start, walk or ride, and how far</p></div>
     <button class="psum" id="psum" type="button" aria-expanded="false"><span id="planSum"></span><span class="edit">Edit</span></button>
     <div class="pbody">
     <div class="blk" id="startBlk">
@@ -85,6 +85,14 @@
         <div class="sugg" id="sugg" role="listbox" hidden></div>
       </div>
       <p class="hint" id="startHint">Search for a postcode or place, tap the map, or use your location.</p>
+    </div>
+    <div class="blk" id="actBlk">
+      <p class="lbl">Activity</p>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="act" value="hike" checked><span><svg class="ic"><use href="#i-hike"/></svg>Hike</span></label>
+        <label class="opt"><input type="radio" name="act" value="road"><span><svg class="ic"><use href="#i-bike"/></svg>Road bike</span></label>
+        <label class="opt"><input type="radio" name="act" value="trail"><span><svg class="ic"><use href="#i-mtb"/></svg>Trail bike</span></label>
+      </div>
     </div>
     <div class="blk" id="distBlk">
       <p class="lbl">Total distance</p>
@@ -99,14 +107,6 @@
     <div class="more" id="moreBlk">
       <button type="button" class="morebtn" id="moreBtn" aria-expanded="false" aria-controls="moreBody"><span class="mt">More options</span><span class="ms" id="moreSum"></span><svg class="ic chev"><use href="#i-chevup"/></svg></button>
       <div id="moreBody" hidden>
-    <div class="blk">
-      <p class="lbl">Activity</p>
-      <div class="opts">
-        <label class="opt"><input type="radio" name="act" value="hike" checked><span><svg class="ic"><use href="#i-hike"/></svg>Hike</span></label>
-        <label class="opt"><input type="radio" name="act" value="road"><span><svg class="ic"><use href="#i-bike"/></svg>Road bike</span></label>
-        <label class="opt"><input type="radio" name="act" value="trail"><span><svg class="ic"><use href="#i-mtb"/></svg>Trail bike</span></label>
-      </div>
-    </div>
     <div class="blk">
       <p class="lbl">Trip type</p>
       <div class="opts four4">
