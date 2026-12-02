@@ -3164,7 +3164,7 @@ body.mapmode .mapstop:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 10px;
+  margin: 14px 0 10px; /* clear of the Day 1 choice above, focus ring included */
   color: var(--mute);
   font-size: 15px;
 }
