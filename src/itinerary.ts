@@ -264,25 +264,40 @@ function dayHtml(v: View, i: number): string {
     ${stopsHtml(v, i)}<p class="iwx" id="iwx${i}">Weather: checking…</p>${tooLongHtml(v, i)}</div>`;
 }
 
+/* Where a place is along the walked route (metres in) and how far off the route it is (km). */
+function alongOf(v: View, p: {lat: number; lon: number}): {m: number; offKm: number} {
+  const co = walked(v.d).coords;
+  let best = 0,
+    bd = Infinity;
+  co.forEach((c, k) => {
+    const g = hav({lat: c[0], lon: c[1]}, p);
+    if (g < bd) {
+      bd = g;
+      best = k;
+    }
+  });
+  return {m: v.pr.at[best], offKm: bd};
+}
+/* "12.4 mi in · 0.3 mi off the route" (or "on the route" within about 150 m) */
+function whereTxt(v: View, p: {lat: number; lon: number}): string {
+  const a = alongOf(v, p),
+    off = a.offKm / 1.609344;
+  return `${miles(a.m)} mi in · ${off < 0.1 ? 'on the route' : off.toFixed(1) + ' mi off the route'}`;
+}
+
+/* for a place to stay at the finish: how far from where the route ends */
+function finishTxt(v: View, p: {lat: number; lon: number}): string {
+  const off = hav(v.finishAt, p) / 1.609344;
+  return off < 0.1 ? 'at the finish' : off.toFixed(1) + ' mi from the finish';
+}
+
 /* The pubs and cafés you've added that fall on this day, in order, with how far into the day each is. */
 function stopsHtml(v: View, i: number): string {
-  const co = walked(v.d).coords,
-    day = v.trip.days[i],
+  const day = v.trip.days[i],
     fromM = i ? v.trip.days[0].toM : 0;
   const on = (v.d.vias || [])
     .filter(s => !s.night)
-    .map(s => {
-      let best = 0,
-        bd = Infinity;
-      co.forEach((c, k) => {
-        const g = hav({lat: c[0], lon: c[1]}, s);
-        if (g < bd) {
-          bd = g;
-          best = k;
-        }
-      });
-      return {s, m: v.pr.at[best]};
-    })
+    .map(s => ({s, m: alongOf(v, s).m}))
     .filter(x => x.m >= fromM && x.m <= day.toM)
     .sort((a, b) => a.m - b.m);
   if (!on.length) return '';
@@ -316,7 +331,9 @@ function nightHtml(v: View, kind: 'between' | 'finish', n: number): string {
     <p class="ihead">${head}</p>
     ${
       chosen
-        ? `<div class="stayyours">${stayRow(chosen as Place, 0, {dist: 'Your stay tonight · chosen, not booked'})}</div>
+        ? `<div class="stayyours">${stayRow(chosen as Place, 0, {
+            dist: `Your stay tonight · ${kind === 'between' ? whereTxt(v, chosen) : finishTxt(v, chosen)} · chosen, not booked`
+          })}</div>
            <button type="button" class="pill" data-stay-change="${kind}">${ic('search')}Choose another place</button>`
         : `<b class="iroute">Choose where to stay near ${esc(where)}</b>${
             kind === 'between' && v.nightAt?.along ? `<p class="imet">Day 1 ends ${esc(v.nightAt.along)}.</p>` : ''
@@ -435,6 +452,9 @@ async function fill(v: View): Promise<void> {
       let list = rows;
       if (!list.length) list = await staySearch([ref], 10000, ref);
       if (gen !== LISTS.gen || !box()) return;
+      // the place already chosen isn't offered again
+      const mine = kind === 'between' ? nightStay(v) : v.d.finStay || null;
+      if (mine) list = list.filter(p => !(p.name === mine.name && hav(p, mine) < 0.1));
       LISTS[kind === 'between' ? 'night' : 'final'] = list;
       (box() as HTMLElement).innerHTML = list.length
         ? list
@@ -443,7 +463,7 @@ async function fill(v: View): Promise<void> {
               stayRow(p, i, {
                 pick: kind === 'between' ? 'night' : 'final',
                 btn: 'Stay here',
-                dist: (hav(p, ref) / 1.609344).toFixed(1) + ' mi from ' + at.name
+                dist: kind === 'between' ? whereTxt(v, p) : finishTxt(v, p)
               })
             )
             .join('')

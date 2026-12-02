@@ -603,19 +603,29 @@
     <p class="itime">Sets off ${timeTxt(day.departs)} · arrives about ${timeTxt(day.arrives)}${nextDay ? " the next day" : ""}</p>
     ${stopsHtml(v, i)}<p class="iwx" id="iwx${i}">Weather: checking…</p>${tooLongHtml(v, i)}</div>`;
   }
+  function alongOf(v, p) {
+    const co = walked(v.d).coords;
+    let best = 0, bd = Infinity;
+    co.forEach((c, k) => {
+      const g = hav({ lat: c[0], lon: c[1] }, p);
+      if (g < bd) {
+        bd = g;
+        best = k;
+      }
+    });
+    return { m: v.pr.at[best], offKm: bd };
+  }
+  function whereTxt(v, p) {
+    const a = alongOf(v, p), off = a.offKm / 1.609344;
+    return `${miles(a.m)} mi in · ${off < 0.1 ? "on the route" : off.toFixed(1) + " mi off the route"}`;
+  }
+  function finishTxt(v, p) {
+    const off = hav(v.finishAt, p) / 1.609344;
+    return off < 0.1 ? "at the finish" : off.toFixed(1) + " mi from the finish";
+  }
   function stopsHtml(v, i) {
-    const co = walked(v.d).coords, day = v.trip.days[i], fromM = i ? v.trip.days[0].toM : 0;
-    const on = (v.d.vias || []).filter((s) => !s.night).map((s) => {
-      let best = 0, bd = Infinity;
-      co.forEach((c, k) => {
-        const g = hav({ lat: c[0], lon: c[1] }, s);
-        if (g < bd) {
-          bd = g;
-          best = k;
-        }
-      });
-      return { s, m: v.pr.at[best] };
-    }).filter((x) => x.m >= fromM && x.m <= day.toM).sort((a, b) => a.m - b.m);
+    const day = v.trip.days[i], fromM = i ? v.trip.days[0].toM : 0;
+    const on = (v.d.vias || []).filter((s) => !s.night).map((s) => ({ s, m: alongOf(v, s).m })).filter((x) => x.m >= fromM && x.m <= day.toM).sort((a, b) => a.m - b.m);
     if (!on.length)
       return "";
     return `<p class="istops">${on.map((x) => `${stopDot(stopKind(x.s))}${esc(x.s.name)} · ${miles(x.m - fromM)} mi in`).join("<br>")}</p>`;
@@ -641,7 +651,9 @@
     const chosen = kind === "between" ? nightStay(v) : v.d.finStay || null, where = kind === "between" ? v.nightAt?.name || "the end of Day 1" : v.finishAt.name, head = `Night ${n} · ${dateTxt(night.date)} · ${kind === "between" ? "between the days" : "at the finish"}`;
     return `<div class="inight" data-kind="${kind}">
     <p class="ihead">${head}</p>
-    ${chosen ? `<div class="stayyours">${stayRow(chosen, 0, { dist: "Your stay tonight · chosen, not booked" })}</div>
+    ${chosen ? `<div class="stayyours">${stayRow(chosen, 0, {
+      dist: `Your stay tonight · ${kind === "between" ? whereTxt(v, chosen) : finishTxt(v, chosen)} · chosen, not booked`
+    })}</div>
            <button type="button" class="pill" data-stay-change="${kind}">${ic("search")}Choose another place</button>` : `<b class="iroute">Choose where to stay near ${esc(where)}</b>${kind === "between" && v.nightAt?.along ? `<p class="imet">Day 1 ends ${esc(v.nightAt.along)}.</p>` : ""}`}
     <div class="ilist" id="ilist-${kind}"${chosen ? " hidden" : ""}><div class="status"><span class="spin"></span><span>Finding places to stay…</span></div></div>
   </div>`;
@@ -742,11 +754,14 @@
           list = await staySearch([ref], 1e4, ref);
         if (gen !== LISTS.gen || !box())
           return;
+        const mine = kind === "between" ? nightStay(v) : v.d.finStay || null;
+        if (mine)
+          list = list.filter((p) => !(p.name === mine.name && hav(p, mine) < 0.1));
         LISTS[kind === "between" ? "night" : "final"] = list;
         box().innerHTML = list.length ? list.slice(0, 8).map((p, i) => stayRow(p, i, {
           pick: kind === "between" ? "night" : "final",
           btn: "Stay here",
-          dist: (hav(p, ref) / 1.609344).toFixed(1) + " mi from " + at.name
+          dist: kind === "between" ? whereTxt(v, p) : finishTxt(v, p)
         })).join("") : `<p class="note">No places to stay on the map near ${esc(at.name)}. ${kind === "between" ? "Try a different Day 1 distance under Plan your trip." : "Try Booking.com or Google for the area."}</p>`;
       } catch {
         if (gen === LISTS.gen && box())
