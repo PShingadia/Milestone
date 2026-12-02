@@ -265,11 +265,14 @@ export interface BuildOptions {
   ascentM?: number | null;
   /* the trip ends at home even though it doesn't end at the start (returnTo set to the finish) */
   homeAtFinish?: boolean;
+  /* two days: where Day 1 ends when the route itself fixes it (a turnaround, a destination, a chosen place to
+     stay), metres along the route; overrides splitAt */
+  splitM?: number;
 }
 
 /* Turns the preferences and a planned route into the dated trip: days, nights and getting home. */
 export function buildTrip(p: TripPrefs, pr: Profile, o: BuildOptions): Trip {
-  const split = splitAt(p, pr, o.turnM),
+  const split = o.splitM != null && p.days === 2 ? o.splitM : splitAt(p, pr, o.turnM),
     bounds: Array<[number, number]> = p.days === 2 ? [[0, split], [split, pr.total]] : [[0, pr.total]],
     // climbing for each day from the heights; scaled to the router's figure when it gives one, so days add up
     rawAsc = bounds.map(([a, b]) => ascentBetween(pr, a, b)),

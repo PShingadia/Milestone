@@ -477,7 +477,11 @@ async function plan(opt) {
       note,
       t: Date.now(),
       stops: ws,
-      leave: +leaveDate()
+      leave: +leaveDate(),
+      // the new planner's choices this route was planned with (its itinerary is drawn from them), and the options
+      // that shape the route itself (so overnight and time changes can redraw this route instead of planning anew)
+      np: typeof Planner !== 'undefined' && Planner.isOn() ? Planner.prefs() : null,
+      shape: typeof Planner !== 'undefined' ? Planner.shapeSig() : ''
     };
     if (d.stayWay && !STAYWAY)
       d.day1Km = Math.min(d.km * 0.95, Math.max(0.5, (+$('#stayMi').value || STAYDAY[act] || 12) * KM));
@@ -607,13 +611,18 @@ function render(d, fresh, keep) {
   const speed = SPEED[act],
     climb = CLIMB[act];
   const hours = km / speed + (asc || 0) / climb;
+  // two activity days: from the new planner's choices when it planned this route, else the old overnight option
+  // (which also covered a night at the finish). With the new planner the itinerary lists the days and nights, so
+  // the lines below leave the overnight details out.
+  const two = d.np ? d.np.days === 2 : d.stay,
+    oldNight = !d.np && d.stay;
   const titles = {
-    round: 'Round route',
-    half: (d.stay ? 'Two days: ' : '') + 'Half way & back',
+    round: (two ? 'Two days: ' : '') + 'Round route',
+    half: (two ? 'Two days: ' : '') + 'Half way & back',
     full:
-      (d.stay ? 'Two days: ' : '') +
+      (two ? 'Two days: ' : '') +
       (place ? 'To ' + place.name + (place.type === 'station' ? ' station' : '') : 'One way'),
-    to: (d.stay ? 'Two days: ' : '') + 'To ' + (d.dest ? d.dest.name : 'your destination') + (d.back ? ' and back' : '')
+    to: (two ? 'Two days: ' : '') + 'To ' + (d.dest ? d.dest.name : 'your destination') + (d.back ? ' and back' : '')
   };
   const icons = {
     round: 'loop',
@@ -631,13 +640,15 @@ function render(d, fresh, keep) {
         : null;
     $('#resSub').textContent =
       `${actName} · ${d.style === 'scenic' ? 'scenic way' : 'most direct way'}` +
-      (d.stayWay
-        ? ' · a night on the way' + (d.stayAt ? ' at ' + d.stayAt.name : '')
-        : (d.stay ? ' · stay the night' : '') + (d.stay && !d.back ? ', then home by train, bus or taxi' : '')) +
+      (!oldNight
+        ? ''
+        : d.stayWay
+          ? ' · a night on the way' + (d.stayAt ? ' at ' + d.stayAt.name : '')
+          : ' · stay the night' + (!d.back ? ', then home by train, bus or taxi' : '')) +
       (d.back
         ? d.sameBack
           ? ' · back the same way (no other good way)'
-          : ' · a different way back' + (d.stay ? ' tomorrow' : '')
+          : ' · a different way back' + (two ? ' tomorrow' : '')
         : '') +
       (arr && $('#leaveIn').value
         ? ` · arrive about ${arr.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}`
@@ -649,8 +660,8 @@ function render(d, fresh, keep) {
       (trip === 'full' && place && Math.abs(km - T) / T > 0.05
         ? ` · ${km < T ? 'a bit shorter' : 'a bit longer'} so you finish in ${place.name}`
         : '');
-  // two-day trips: how long each day is
-  if (d.stay) {
+  // two-day trips: how long each day is (the new planner's itinerary shows this per day)
+  if (oldNight) {
     const {h1, h2} = stayHours(d, hours);
     $('#resSub').textContent +=
       ` · Day 1 about ${fmtTime(h1)}` + (stayDay2Moves(d) ? `, Day 2 about ${fmtTime(h2)}` : '');
@@ -788,7 +799,9 @@ function optSig() {
     String($('#miles').value),
     start ? start.lat.toFixed(5) + ',' + start.lon.toFixed(5) : '',
     $('#leaveIn').value,
-    AIVIA.map(v => v.name).join('|')
+    AIVIA.map(v => v.name).join('|'),
+    // the new planner's own choices (two days, Day 1, at the finish, next morning) and setting-off date
+    typeof Planner !== 'undefined' && Planner.isOn() ? JSON.stringify(Planner.prefs()) + Planner.leaveDay() : ''
   ]);
 }
 /* bottom bar hides while you scroll down, comes back when you scroll up */
@@ -860,12 +873,13 @@ function btnUi() {
 /* When the options no longer match the route on screen, say so at the top of the sections drawn from it, so an
    old route is never mistaken for the new choice. Shown under each heading, so it's seen even when folded. */
 function staleUi(stale) {
-  for (const sel of ['#resCard', '#staySec', '#tripSec']) {
+  for (const sel of ['#resCard', '#staySec', '#tripSec', '#itinSec']) {
     const card = $(sel + ' .card'),
       head = card && card.querySelector('.sechead');
     if (!head) continue;
     let n = card.querySelector(':scope > .stalenote');
-    if (!stale) {
+    // only in sections that are showing (the old and new planners each hide the other's)
+    if (!stale || card.closest('section').hidden) {
       if (n) n.remove();
       continue;
     }
@@ -1253,7 +1267,7 @@ function putSaved(a) {
 const ACTI = {hike: 'hike', road: 'bike', trail: 'mtb'};
 function routeName(d) {
   return (
-    (d.stay ? 'Two days: ' : '') +
+    ((d.np ? d.np.days === 2 : d.stay) ? 'Two days: ' : '') +
     (d.trip === 'to'
       ? 'To ' + (d.dest ? d.dest.name : 'a place') + (d.back ? ' and back' : '')
       : d.trip === 'round'

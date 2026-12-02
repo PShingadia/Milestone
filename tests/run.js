@@ -339,10 +339,10 @@ const TESTS = [
         ['round', false, 1, 'home', false, false, false, 'no', 'there'],
         ['round', false, 2, 'stay', false, true, true, 'no', 'there'],
         ['half', false, 2, 'home', false, false, true, 'yes', 'there'],
-        ['full', false, 1, 'stay', true, false, true, 'yes', 'there'],
+        ['full', false, 1, 'stay', true, false, true, 'no', 'there'],
         ['full', false, 2, 'home', true, true, true, 'no', 'there'],
         ['to', true, 2, 'home', false, false, true, 'yes', 'there'],
-        ['to', false, 1, 'stay', true, false, true, 'yes', 'there'],
+        ['to', false, 1, 'stay', true, false, true, 'no', 'there'],
         ['to', false, 2, 'home', true, true, true, 'yes', 'way'],
         ['to', false, 1, 'home', true, false, false, 'no', 'there']
       ];
@@ -400,6 +400,217 @@ const TESTS = [
       check(after === before, 'switched off, the current planner is exactly as it was', {before, after});
       check(!errors.length, 'no errors', errors);
       await ctx.close();
+    }
+  },
+  {
+    name: 'new planner: itinerary',
+    async run(b) {
+      // one fresh page per trip; each plans, optionally picks the first place to stay, and reads the itinerary
+      const trip = async (set, pick) => {
+        const {page, errors, ctx, run} = await openApp(b);
+        await run(s => {
+          $('#npOn').click();
+          pick(s);
+        }, FARNBOROUGH);
+        await run(set);
+        await run(() => plan(), null, 5000);
+        const read = () =>
+          page.evaluate(() => {
+            const t = s => (document.querySelector(s) || {}).textContent || '';
+            return {
+              desc: t('#itinDesc'),
+              heads: [...document.querySelectorAll('#itinBody .ihead')].map(e => e.textContent),
+              routes: [...document.querySelectorAll('#itinBody .iroute')].map(e => e.textContent),
+              met: [...document.querySelectorAll('#itinBody .iday .imet')].map(e => e.textContent),
+              list: {
+                night: document.querySelectorAll('[data-stay=np-night]').length,
+                final: document.querySelectorAll('[data-stay=np-final]').length
+              },
+              shown: {
+                itin: !$('#itinSec').hidden,
+                stay: !$('#staySec').hidden,
+                trip: !$('#tripSec').hidden,
+                step: !$('#npStep2').hidden
+              },
+              km: last && last.km,
+              // last.km is the whole distance walked or ridden (Half way & back already doubled)
+              total: last ? TripModel.miles(last.km * 1000) : null
+            };
+          });
+        const before = await read();
+        let after = null;
+        if (pick) {
+          await run(k => document.querySelector(`[data-stay=np-${k}]`).click(), pick, 5000);
+          after = await read();
+        }
+        return {before, after, page, errors, ctx, run};
+      };
+      // days add up to the route total, as shown
+      const adds = r => {
+        const m = r.met.map(x => +x.split(' mi')[0]);
+        return Math.abs(m.reduce((a, x) => a + x, 0) - +r.total) < 0.051;
+      };
+
+      let t = await trip(() => setMiles(10));
+      check(
+        t.before.shown.itin && t.before.shown.step && !t.before.shown.stay && !t.before.shown.trip,
+        'the itinerary replaces Your night away and Trip summary',
+        t.before.shown
+      );
+      check(
+        t.before.desc.startsWith('Single day · no nights away') &&
+          t.before.heads.join('|') === 'Day 1 · Wed 2 Dec|Getting home' &&
+          t.before.routes.join('|') === 'Farnborough → back to Farnborough|No transport needed',
+        'single-day loop: one day, no nights, no transport',
+        t.before
+      );
+      check(adds(t.before), 'the day matches the route total', t.before);
+      await t.run(() => document.querySelector('[data-np-bed]').click(), null, 2500);
+      check(
+        await t.page.evaluate(() => $('#tripBeds').closest('#itinBody') && $('#tripBeds').textContent.length > 0),
+        'Find a bed near me shows its results in the itinerary'
+      );
+      check(!t.errors.length, 'no errors', t.errors);
+      await t.ctx.close();
+
+      t = await trip(() => {
+        $('input[name=days][value="2"]').click();
+        setMiles(30);
+      }, 'night');
+      check(
+        /^Day 1.*Night 1 · Wed 2 Dec · between the days.*Day 2 · Thu 3 Dec.*Getting home$/.test(t.before.heads.join('|')) &&
+          /^Farnborough → about [\d.]+ mi along$/.test(t.before.routes[0]) &&
+          t.before.list.night > 0,
+        'two-day loop: Day 1 ends about half way, with places to stay there',
+        t.before
+      );
+      check(adds(t.before), 'Day 1 + Day 2 = the route total', t.before);
+      check(
+        /^Farnborough → .+/.test(t.after.routes[0]) &&
+          !/mi along/.test(t.after.routes[0]) &&
+          t.after.km > t.before.km &&
+          t.after.routes.includes(t.after.routes[0].split(' → ')[1] + ' → back to Farnborough'),
+        'picking a place re-routes through it: Day 1 ends there, Day 2 starts there',
+        t.after
+      );
+      check(adds(t.after), 'and the days still add up', t.after);
+      check(!t.errors.length, 'no errors', t.errors);
+      await t.ctx.close();
+
+      t = await trip(() => {
+        $('input[name=act][value=road]').click();
+        $('input[name=trip][value=full]').click();
+        $('input[name=finish][value=stay]').click();
+        setMiles(40);
+      }, 'final');
+      check(
+        t.before.desc.startsWith('Single day · 1 night · Wed 2 Dec – Thu 3 Dec') &&
+          t.before.heads.includes('Night 1 · Wed 2 Dec · at the finish') &&
+          t.before.list.final > 0,
+        'single day + stay at the finish: one day, one night, places near the finish',
+        t.before
+      );
+      check(
+        t.after.km === t.before.km &&
+          /^From .+, from about 09:00$/.test(t.after.routes[t.after.routes.length - 1]) &&
+          t.after.heads.includes('Getting home · Thu 3 Dec'),
+        'picking it keeps the route; home is from there the next morning',
+        t.after
+      );
+      check(!t.errors.length, 'no errors', t.errors);
+      await t.ctx.close();
+
+      t = await trip(() => {
+        $('input[name=days][value="2"]').click();
+        $('input[name=trip][value=to]').click();
+        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
+        $('input[name=toback][value=one]').click();
+        $('input[name=finish][value=stay]').click();
+      }, 'night');
+      check(
+        t.after.desc.startsWith('Two days · 2 nights · Wed 2 Dec – Fri 4 Dec') &&
+          t.after.routes[1] === t.after.routes[0].split(' → ')[1] + ' → Windsor',
+        'two days to Windsor + stay at the finish: a night on the way, a night at Windsor, home on Friday',
+        t.after
+      );
+      check(adds(t.after), 'the days add up', t.after);
+      // changing an option flags the itinerary as out of date
+      await t.run(() => $('input[name=days][value="1"]').click());
+      check(
+        await t.page.evaluate(() => !!$('#itinSec .stalenote')),
+        'changing an option marks the itinerary out of date'
+      );
+      // the new planner off: the old sections come back with the next plan
+      await t.run(() => $('#npOn').click());
+      await t.run(() => plan(), null, 5000);
+      check(
+        await t.page.evaluate(() => $('#itinSec').hidden && $('#npStep2').hidden && !$('#tripSec').hidden),
+        'switched off, the old sections are back'
+      );
+      check(!t.errors.length, 'no errors', t.errors);
+      await t.ctx.close();
+
+      // changing only the days, nights or times keeps the route on screen (no new plan)
+      t = await trip(() => {
+        $('input[name=act][value=road]').click();
+        $('input[name=trip][value=full]').click();
+        setMiles(40);
+      });
+      const route0 = await t.page.evaluate(() => ({km: last.km, t: last.data.t, title: $('#resTitle').textContent}));
+      check(route0.title.startsWith('To ') && !route0.title.startsWith('Two days'), 'single day: no “Two days” heading', route0);
+      await t.run(() => $('input[name=finish][value=stay]').click(), null, 800);
+      let r = await t.page.evaluate(() => ({
+        km: last.km,
+        t: last.data.t,
+        title: $('#resTitle').textContent,
+        btn: $('#goBtn').textContent,
+        stale: !!document.querySelector('.stalenote'),
+        desc: $('#itinDesc').textContent
+      }));
+      check(
+        r.km === route0.km && r.t === route0.t && !r.stale && /Let’s go/.test(r.btn) && r.desc.startsWith('Single day · 1 night'),
+        'choosing to stay at the finish keeps the route and adds the night',
+        r
+      );
+      check(!r.title.startsWith('Two days'), 'a single day with a night at the finish is not called two days', r.title);
+      await t.run(() => $('input[name=days][value="2"]').click(), null, 800);
+      r = await t.page.evaluate(() => ({km: last.km, t: last.data.t, title: $('#resTitle').textContent, desc: $('#itinDesc').textContent}));
+      check(
+        r.km === route0.km && r.t === route0.t && r.title.startsWith('Two days: ') && r.desc.startsWith('Two days · 2 nights'),
+        'making it two days keeps the route; the heading and itinerary follow',
+        r
+      );
+      await t.run(() => {
+        $('#leaveIn').value = '07:15';
+        $('#leaveIn').dispatchEvent(new Event('change', {bubbles: true}));
+      }, null, 800);
+      r = await t.page.evaluate(() => ({t: last.data.t, sets: $('#itinBody .itime').textContent}));
+      check(r.t === route0.t && /^Sets off 07:15/.test(r.sets), 'a new setting-off time keeps the route too', r);
+      await t.run(() => {
+        setMiles(30);
+        $('#miles').dispatchEvent(new Event('change', {bubbles: true}));
+      }, null, 800);
+      check(
+        await t.page.evaluate(() => !!document.querySelector('.stalenote') && /Re-plan/.test($('#goBtn').textContent)),
+        'a new distance does need a new route: it says so'
+      );
+      check(!t.errors.length, 'no errors', t.errors);
+      await t.ctx.close();
+
+      t = await trip(() => {
+        $('input[name=days][value="2"]').click();
+        $('input[name=trip][value=half]').click();
+        setMiles(24);
+      }, 'night');
+      check(
+        /^Farnborough → .+/.test(t.after.routes[0]) &&
+          t.after.routes[1] === t.after.routes[0].split(' → ')[1] + ' → back to Farnborough',
+        'two-day half way & back: the turnaround is the place you stay',
+        t.after
+      );
+      check(adds(t.after), 'the days add up', t.after);
+      check(!t.errors.length, 'no errors', t.errors);
+      await t.ctx.close();
     }
   },
   {

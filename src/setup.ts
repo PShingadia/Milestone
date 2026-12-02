@@ -18,7 +18,7 @@
    Until the new itinerary arrives (phase 4) the choices are passed to the existing planner in its own terms
    (toLegacy), so planning works end to end. */
 
-import {canStayAtFinish, endsAtStart, fromLegacy, M_PER_MILE, nights, type TripPrefs, type TripType, type Activity} from './trip';
+import {endsAtStart, fromLegacy, M_PER_MILE, nights, staysAtFinish, type TripPrefs, type TripType, type Activity} from './trip';
 
 const KEY = 'milestone-np';
 
@@ -77,9 +77,9 @@ export function prefs(): TripPrefs {
 
 /* ---------------------------------------------------------------- the existing planner's terms */
 
-/* Sets the existing planner's overnight options to match (the reverse of fromLegacy). Two-day Round and Full distance
-   trips, and a night on the way plus a night at the finish, have no equivalent there yet: until the new itinerary
-   (phase 4) they plan as one route. */
+/* Sets the existing planner's overnight options to match, for the nights it can plan itself: the night between
+   the days on Half way & back, To a place there and back, and To a place one way (a night on the way). Round and
+   Full distance two-day trips, and every night at the finish, are handled by the itinerary (src/itinerary.ts). */
 export function toLegacy(p: TripPrefs): void {
   let stay = 'no',
     where = 'there';
@@ -87,7 +87,7 @@ export function toLegacy(p: TripPrefs): void {
   else if (p.days === 2 && p.trip === 'to') {
     stay = 'yes';
     where = 'way';
-  } else if (p.days === 1 && p.finishStay && canStayAtFinish(p)) stay = 'yes';
+  }
   const changed = val('stay') !== stay || val('stayWhere') !== where;
   setRadio('stay', stay);
   setRadio('stayWhere', where);
@@ -277,6 +277,66 @@ export function ui(): void {
   }
 }
 
+/* ---------------------------------------------------------------- keeping the route */
+
+/* The options that shape the route itself. When only the others change (two days, the night, at the finish, the
+   setting-off date and times), the route on screen is kept and redrawn with them, rather than planning a new one. */
+export function shapeSig(): string {
+  const at = (p: {lat: number; lon: number} | null) => (p ? p.lat.toFixed(4) + ',' + p.lon.toFixed(4) : '');
+  return JSON.stringify([
+    at(start),
+    val('act'),
+    val('trip'),
+    val('trip') === 'to' ? [at(DEST), val('toback'), val('tostyle')] : input('miles')?.value,
+    val('diff'),
+    (input('country') as HTMLInputElement).checked,
+    val('dir'),
+    val('ret'),
+    wantedStops()
+  ]);
+}
+
+/* the route on screen: plan.js's `last` (a top-level let, so not a property of window: reached by name) */
+declare let last: {data: Shown} | null;
+/* the route on screen, as plan() in plan.js stores it (only what's used here) */
+interface Shown {
+  shape?: string;
+  np?: {days: number; day1: unknown} | null;
+  night?: unknown;
+  stayAt?: unknown;
+  stayWay?: boolean;
+  km: number;
+  [k: string]: unknown;
+}
+
+/* Redraws the route on screen with the new days, nights and times, if nothing that shapes the route has changed.
+   Not when the route goes through a chosen place to stay that the change takes away (back to a single day, or a
+   different Day 1): that needs a new plan, and the Re-plan button says so. */
+export function keepRoute(): boolean {
+  const d = last && last.data;
+  if (!isOn() || !d || PLANNING || d.shape !== shapeSig() || optSig() === d.sig) return false;
+  const p = prefs(),
+    throughNight = !!(d.night || d.stayAt),
+    sameDay1 = !!d.np && d.np.days === 2 && JSON.stringify(d.np.day1) === JSON.stringify(p.day1);
+  if (throughNight && !(p.days === 2 && sameDay1)) return false;
+  const nd: Shown = {
+    ...d,
+    np: p,
+    stay: STAYON(),
+    stayWay: STAYWAYON(),
+    leave2: input('leave2In')?.value || '09:00',
+    leave: +leaveDate(),
+    sig: optSig()
+  };
+  if (p.days === 1) nd.night = null;
+  if (!staysAtFinish(p)) nd.finStay = null;
+  // a night on the way not chosen yet: Day 1 ends at the Day 1 distance (as plan() does)
+  if (nd.stayWay && !nd.stayAt)
+    nd.day1Km = Math.min(d.km * 0.95, Math.max(0.5, (+(input('stayMi')?.value || 0) || 12) * KM));
+  render(nd, false, true);
+  return true;
+}
+
 /* ---------------------------------------------------------------- the switch */
 
 export function setOn(on: boolean): void {
@@ -351,6 +411,26 @@ function init(): void {
     },
     true
   );
+  // after the existing handlers have updated everything: keep the route if only the days, nights or times changed
+  document.addEventListener('change', e => {
+    const t = e.target as HTMLElement;
+    if (isOn() && t.closest && t.closest('#planCard')) setTimeout(keepRoute, 0);
+  });
+  input('leaveNow')?.addEventListener('click', () => setTimeout(keepRoute, 0));
+  // after choosing a start from the search or My location, show the start and the next question (on a phone the
+  // keyboard closing can otherwise leave the panel scrolled somewhere else)
+  let startTouched = 0;
+  const touch = () => (startTouched = Date.now());
+  input('startIn')?.addEventListener('focus', touch);
+  input('locBtn')?.addEventListener('click', touch);
+  const w2 = window as unknown as Record<string, unknown>,
+    oldMoved = w2.startMoved as (prev: unknown) => boolean;
+  w2.startMoved = (prev: unknown) => {
+    const r = oldMoved(prev);
+    if (isOn() && Date.now() - startTouched < 120e3)
+      setTimeout(() => q('#startBlk')?.scrollIntoView({block: 'start', behavior: 'smooth'}), 350);
+    return r;
+  };
   input('day1Mi')?.addEventListener('input', () => {
     if (!isOn()) return;
     toLegacy(prefs());

@@ -11,6 +11,13 @@ declare let start: {lat: number; lon: number} | null;
 /* to.js */
 declare let DEST: {lat: number; lon: number; name: string} | null;
 /* plan.js */
+declare let PLANNING: number | false;
+declare function optSig(): string;
+declare function render(d: unknown, fresh?: boolean, keep?: boolean): void;
+declare function leaveDate(): Date;
+declare function STAYON(): boolean;
+declare function STAYWAYON(): boolean;
+declare const KM: number;
 declare function syncUI(): void;
 declare function summary(): void;
 declare function moreUi(): void;

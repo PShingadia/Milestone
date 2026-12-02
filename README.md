@@ -40,7 +40,10 @@ needs no build. `npm test` fails if the built file is out of date.
   getting home. Splits Day 1 / Day 2 (by time, or as set), dates and times, distances from one source (the route
   scaled to the router's total, so days always add up), the one rounding rule for miles, and converting older saved
   options. Pure functions, no page or network. Units: metres, seconds, epoch ms.
-- `src/browser.ts`: puts the model on the page as `TripModel`.
+- `src/setup.ts`: the new planner's setup screen ("Try the new planner"), and keeping the route when only the days,
+  nights or times change.
+- `src/itinerary.ts`: the new planner's Your trip card: Day 1, the night, Day 2, a night at the finish, getting home.
+- `src/browser.ts`: puts them on the page as `TripModel` and `Planner`.
 
 The rebuild's plan and progress are in `docs/rebuild/`.
 
