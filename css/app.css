@@ -3642,3 +3642,61 @@ body.mapmode .mapback:not([hidden]) {
   padding-top: 12px;
   border-top: 1px solid #ffffff14;
 }
+
+/* the route on screen no longer matches the options (staleUi) */
+.stalenote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1.5px solid #ff9a1f;
+  border-radius: 14px;
+  background: #ff9a1f1a;
+  font-size: 14px;
+  color: var(--ink);
+}
+.stalenote[hidden] {
+  display: none;
+}
+.stalenote span {
+  flex: 1;
+}
+.stalenote .pill {
+  margin: 0;
+  flex: none;
+}
+/* Your night away: Day 1, tonight, Day 2 */
+.splan {
+  border: 1px solid var(--line, #ffffff1a);
+  border-radius: 16px;
+  padding: 4px 14px;
+  margin-bottom: 12px;
+}
+.sday {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 0;
+}
+.sday + .sday {
+  border-top: 1px solid var(--line, #ffffff14);
+}
+.sdl {
+  flex: none;
+  width: 64px;
+  font:
+    700 12px Inter,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffb85c;
+}
+.sday b {
+  display: block;
+  font-size: 15px;
+}
+.sday small {
+  color: var(--mute);
+  font-size: 13px;
+}

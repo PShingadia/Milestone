@@ -169,11 +169,9 @@
       <p class="hint" id="stayHint"></p>
       <div class="leave" id="leave2Row" hidden><label for="leave2In" id="leave2Lbl">Day 2 setting off</label><input type="time" id="leave2In" value="09:00" aria-label="Day 2 setting off time"></div>
       <div id="stayFind" hidden>
-        <p class="lbl" style="margin-top:14px">Where to stop for the night</p>
-        <p class="hint" id="stayMiHint" style="margin:0 0 8px"></p>
+        <p class="lbl" style="margin-top:14px">Day 1 distance</p>
         <div class="stayday"><span>Day 1 about</span><input type="number" id="stayMi" min="2" max="120" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
-        <button type="button" class="pill hot" id="stayGo"><svg class="ic"><use href="#i-search"/></svg>Find places to stay</button>
-        <div id="stayFound"></div>
+        <p class="hint" id="stayMiHint" style="margin:8px 0 0"></p>
       </div>
     </div>
     <div class="blk" id="diffBlk">
@@ -240,7 +238,7 @@
   </div></section>
 
   <section id="staySec" hidden>
-  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-bed"/></svg>Your night away</p><p class="secdesc" id="stayDesc">Pubs with rooms, B&amp;Bs and hotels at the far end</p></div><div id="stayCard"></div></div></section>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-bed"/></svg>Your night away</p><p class="secdesc" id="stayDesc">Day 1, where you sleep, and Day 2</p></div><div id="stayCard"></div></div></section>
 
   <section id="tripSec" hidden>
   <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Trip summary</p><p class="secdesc">Start, stops and finish with distances · updates as you go</p></div><div id="tripCard"></div><div id="tripBeds"></div></div></section>

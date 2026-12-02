@@ -65,8 +65,12 @@ function tripPoints() {
           ? d.place.name + (d.place.type === 'station' ? ' station' : '')
           : 'Finish';
   // a stop on the way: the night is there, and Day 2 carries on to the destination
-  if (d.stayWay && d.stayAt)
-    pts.push({k: 'night', name: d.stayAt.name, km: d.day1Km != null ? d.day1Km : at(d.stayAt), sub: 'Overnight'});
+  if (d.stayWay)
+    pts.push(
+      d.stayAt
+        ? {k: 'night', name: d.stayAt.name, km: d.day1Km != null ? d.day1Km : at(d.stayAt), sub: 'Overnight'}
+        : {k: 'night', name: 'End of Day 1', km: d.day1Km || 0, sub: 'Overnight · pick where to stay in Your night away'}
+    );
   pts.push(
     d.stay && !d.stayWay && tripOneWay(d)
       ? {k: 'night', name: fin, km: tot, sub: 'Overnight, then home by train, bus or taxi'}
@@ -152,8 +156,12 @@ function renderTrip() {
     ? `<div class="tlate"><b>${d0.stay ? 'Day 1 is' : 'That’s'} about ${fmtTime(h1)} of ${d0.act === 'hike' ? 'walking' : 'riding'}.</b> ${
         wayOK
           ? `That’s too long for one day. Stop for the night on the way and carry on the next day?<div class="pills" style="margin-top:8px"><button type="button" class="pill hot" id="tripWay">${ic('bed')}Stop on the way</button></div>`
-          : 'That’s too long for one day: try a shorter distance' +
-            (d0.stay ? '.' : ' or Stay the night under More options.')
+          : 'That’s too long for one day: ' +
+            (d0.stayWay
+              ? 'set a shorter Day 1 distance under More options.'
+              : d0.trip === 'to'
+                ? 'choose somewhere nearer' + (d0.stay ? '.' : ', or Stay the night under More options.')
+                : 'try a shorter distance' + (d0.stay ? '.' : ', or Stay the night under More options.'))
       }</div>`
     : '';
   const lateBox = tooLong
@@ -293,7 +301,7 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   if (e.target.closest('#resetBtn')) resetOpts();
 });
-/* Stop on the way: switch to a night on the way and take you to the Day 1 finder */
+/* Stop on the way: switch to a night on the way and take you to the Day 1 distance */
 document.addEventListener('click', e => {
   if (!e.target.closest('#tripWay')) return;
   setRadio('stay', 'yes');
@@ -304,5 +312,5 @@ document.addEventListener('click', e => {
   $('#planCard').classList.remove('collapsed');
   moreOpen(true);
   setTimeout(() => $('#stayFind').scrollIntoView({block: 'center', behavior: 'smooth'}), 50);
-  statusMsg('Choose how far to go on Day 1, then Find places to stay and pick one.');
+  statusMsg('Set how far to go on Day 1, then tap Re-plan. You pick where to stay after that.');
 });

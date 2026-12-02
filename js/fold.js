@@ -113,7 +113,7 @@ const FOLDSUM = {
     const n = document.querySelectorAll('#stayCard .stayrow').length;
     return n
       ? `Pick where to stay · ${n} place${n === 1 ? '' : 's'} nearby`
-      : 'Pubs with rooms, B&Bs and hotels at the end of Day 1';
+      : 'Day 1, where you sleep, and Day 2';
   },
   saved() {
     const n = document.querySelectorAll('#savedList > *').length;

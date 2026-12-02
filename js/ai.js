@@ -362,12 +362,14 @@ function routeSummary() {
     aiNightSay(d)
   );
 }
-/* "Night at X. Day 1 is 14.2 miles, Day 2 is 11.8 miles." */
+/* "Night at X. Day 1 is 14.2 miles, Day 2 is 11.8 miles." (or, before a place is picked, where to choose one) */
 function aiNightSay(d) {
   const n = aiNight(d);
   if (!n) return '';
   return (
-    ` Night at ${n.place_to_stay || n.night_at || 'your stop'}.` +
+    (n.place_to_stay
+      ? ` Night at ${n.place_to_stay}.`
+      : ` Pick where to stay at ${n.night_at || 'the end of Day 1'} in Your night away.`) +
     (n.day2.miles > 0.1 ? ` Day 1 is ${n.day1.miles} miles, Day 2 is ${n.day2.miles} miles.` : '')
   );
 }
@@ -446,16 +448,7 @@ async function aiSend(text, spoken) {
       say.push(h);
     } else if (data.plan) {
       await aiApply(data.plan);
-      if (data.plan.go !== false && STAYWAYON() && !STAYWAY) {
-        // a night on the way needs a place to stop first: show the choices, he picks one, then plans
-        const t = 'Pick where to stop for the night below, then tap Plan my route.';
-        $('#aiOut').insertAdjacentHTML('beforeend', '<p class="aires">' + esc(t) + '</p>');
-        say.push(t);
-        moreOpen(true);
-        syncUI();
-        stayFind();
-        setTimeout(() => $('#stayFind').scrollIntoView({block: 'start', behavior: 'smooth'}), 50);
-      } else if (data.plan.go !== false) {
+      if (data.plan.go !== false) {
         await plan();
         if (myTurn !== AI.turn) return;
         const sum = routeSummary();

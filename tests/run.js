@@ -408,14 +408,28 @@ const TESTS = [
       check(await shown(page, 'stayWhereBlk'), 'asks where you stay: at Edinburgh or on the way');
       check(!(await shown(page, 'stayFind')), 'no Day 1 finder while staying at the destination');
       await run(() => $('input[name=stayWhere][value=way]').click());
-      check(await shown(page, 'stayFind'), 'the Day 1 finder appears for a night on the way');
+      check(await shown(page, 'stayFind'), 'the Day 1 distance appears for a night on the way');
+      check(!(await page.evaluate(() => !!$('#stayGo'))), 'and no second place-to-stay finder in More options');
       const mi = +(await page.evaluate(() => $('#stayMi').value));
       check(mi >= 20 && mi <= 30, 'Day 1 starts at about half the way', mi);
-      await run(() => $('#stayGo').click(), null, 2500);
-      await run(() => $('#stayFound [data-stay]').click());
+      await run(() => plan(), null, 5000);
+      const p0 = await page.evaluate(() => ({
+        planned: !!last,
+        day1: last && last.data.day1Km / KM,
+        night: $('#stayCard').textContent,
+        trip: $('#tripCard').textContent
+      }));
+      check(p0.planned, 'it plans straight away, before a place to stay is chosen');
+      check(Math.abs(p0.day1 - mi) < 1, 'Day 1 ends at the Day 1 distance', [p0.day1, mi]);
+      check(
+        /Day 1.*Glasgow to about [\d.]+ mi along.*Tonight.*Pick a place to stay below.*Day 2.*On to Edinburgh/.test(p0.night),
+        'Your night away shows Day 1, tonight (to choose) and Day 2',
+        p0.night.slice(0, 220)
+      );
+      check(/End of Day 1/.test(p0.trip), 'the trip summary marks the end of Day 1', p0.trip.slice(0, 200));
+      await run(() => $('#stayCard [data-stay]').click(), null, 5000);
       const chosen = await page.evaluate(() => ({dest: DEST && DEST.name, stop: STAYWAY && STAYWAY.name}));
       check(chosen.dest === 'Edinburgh' && !!chosen.stop, 'picking a place keeps Edinburgh as the destination', chosen);
-      await run(() => plan(), null, 5000);
       const r = await page.evaluate(() => ({
         title: $('#resTitle').textContent,
         day1: last.data.day1Km,
@@ -430,8 +444,21 @@ const TESTS = [
         r.trip.slice(0, 200)
       );
       check(
-        await page.evaluate(() => /tonight/.test($('#stayCard').textContent)),
+        await page.evaluate(
+          () => /Tonight/.test($('#stayCard .splan').textContent) && !!$('#stayCard .stayyours')
+        ),
         'Your night away shows the stop as tonight'
+      );
+      await run(() => $('input[name=stay][value=no]').click());
+      const st = await page.evaluate(() => ({
+        n: document.querySelectorAll('.stalenote').length,
+        btn: $('#goBtn').textContent
+      }));
+      check(st.n === 3 && /Re-plan/.test(st.btn), 'changing an option flags the route on screen as out of date', st);
+      await run(() => $('input[name=stay][value=yes]').click());
+      check(
+        await page.evaluate(() => !document.querySelector('.stalenote')),
+        'and the flag goes when the options match again'
       );
       check(!errors.length, 'no errors', errors);
       await ctx.close();
@@ -516,7 +543,8 @@ const TESTS = [
       };
       const r1 = await ask(
         'Walk from Glasgow to Edinburgh over two days, stopping after about 25 miles, off at half eight on day 2',
-        'I’ll find places to stay about 25 miles along; pick one, then tap Plan my route.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"activity":"hike","trip":"to","destination":{"name":"Edinburgh","query":"Edinburgh"},"stay":true,"stay_where":"way","day1_miles":25,"leave2":"8:30","hotel":"made up"}</plan>'
+        'Planning two days with the night about 25 miles in; pick where to stay in Your night away.<plan>{"fresh":true,"start":{"use":"query","query":"Glasgow"},"activity":"hike","trip":"to","destination":{"name":"Edinburgh","query":"Edinburgh"},"stay":true,"stay_where":"way","day1_miles":25,"leave2":"8:30","hotel":"made up"}</plan>',
+        7000
       );
       check(
         r1.plan.stay === true &&
@@ -532,8 +560,7 @@ const TESTS = [
         mi: $('#stayMi').value,
         leave2: $('#leave2In').value,
         planned: !!last,
-        finder: !$('#stayFind').hidden && !$('#moreBody').hidden,
-        found: document.querySelectorAll('#stayFound [data-stay]').length,
+        found: document.querySelectorAll('#stayCard [data-stay]').length,
         said: $('#aiOut').textContent
       }));
       check(
@@ -541,10 +568,9 @@ const TESTS = [
         'the app sets a night on the way, Day 1 25 miles, Day 2 at 08:30',
         a
       );
-      check(!a.planned && a.finder && a.found > 0, 'it lists places to stop instead of failing to plan', a);
-      check(/Pick where to stop for the night/.test(a.said), 'and says to pick one', a.said);
-      await run(() => $('#stayFound [data-stay]').click());
-      await run(() => plan(), null, 5000);
+      check(a.planned && a.found > 0, 'it plans both days and lists places to stay where Day 1 ends', a);
+      check(/Pick where to stay at the end of Day 1 in Your night away/.test(a.said), 'and says where to pick one', a.said);
+      await run(() => $('#stayCard [data-stay]').click(), null, 5000);
       const st = await page.evaluate(() => ({s: aiState(), sum: routeSummary()}));
       const n = st.s.last_route && st.s.last_route.overnight;
       check(
@@ -669,9 +695,61 @@ const TESTS = [
         $('input[name=stay][value=yes]').click();
         $('input[name=stayWhere][value=way]').click();
       }, FARNBOROUGH);
-      await run(() => $('#stayGo').click(), null, 8000);
-      const t = await page.evaluate(() => $('#stayFound').textContent);
+      await run(() => plan(), null, 12000);
+      const t = await page.evaluate(() => $('#stayCard').textContent);
       check(/Backup stay/.test(t), 'falls back to the backup search', t.slice(0, 100));
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'places to stay when map data is busy and the backup finds nothing',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b, {overpassBusy: true, photonEmpty: true});
+      await run(s => {
+        pick(s);
+        moreOpen(true);
+        $('input[name=trip][value=to]').click();
+        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
+        $('input[name=stay][value=yes]').click();
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 12000);
+      const t = await page.evaluate(() => $('#stayCard').textContent);
+      check(
+        /No places to stay on the map near/.test(t) && !/busy/.test(t),
+        'says nothing was found, not that the service is busy',
+        t.slice(0, 160)
+      );
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'a place to stay at the destination keeps the destination',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        moreOpen(true);
+        $('input[name=trip][value=to]').click();
+        setDest({lat: 51.45, lon: -0.6, name: 'Windsor'});
+        $('input[name=stay][value=yes]').click();
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 4500);
+      await run(() => $('#stayCard [data-stay]').click(), null, 4500);
+      const r = await page.evaluate(() => ({
+        dest: DEST.name,
+        stay: DEST.stay && DEST.stay.name,
+        title: $('#resTitle').textContent,
+        to: $('#toIn').value,
+        night: $('#stayCard .splan').textContent
+      }));
+      check(
+        r.dest === 'Windsor' && r.to === 'Windsor' && /Windsor/.test(r.title) && !!r.stay,
+        'the trip is still to Windsor, with the stay as tonight',
+        r
+      );
+      check(new RegExp('Tonight.*' + r.stay).test(r.night), 'Your night away shows it as tonight', r.night);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
@@ -721,7 +799,7 @@ const TESTS = [
         'homeSec',
         'checkSec',
         'wxSec',
-        'stayFound',
+        'stayCard',
         'tripBeds'
       ];
       const snap = {};
@@ -780,10 +858,9 @@ const TESTS = [
         $('input[name=stay][value=yes]').click();
         $('input[name=stayWhere][value=way]').click();
       });
-      await run(() => $('#stayGo').click(), null, 3000);
-      await take('to: finding places to stay');
-      await run(() => $('#stayFound [data-stay]').click());
       await run(() => plan(), null, 4500);
+      await take('to: night on the way, place not chosen');
+      await run(() => $('#stayCard [data-stay]').click(), null, 4500);
       await take('to: overnight at a stay');
       await run(() => $('#bedNear').click(), null, 3000);
       await take('find a bed near me');
@@ -803,8 +880,8 @@ const TESTS = [
         const old = JSON.parse(fs.readFileSync(SNAP, 'utf8'));
         for (const k of Object.keys(old))
           for (const id of IDS) {
-            const a = (old[k] || {})[id],
-              n = (snap[k] || {})[id];
+            const a = (old[k] || {})[id] ?? '[not in the snapshot]',
+              n = (snap[k] || {})[id] ?? '[not taken]';
             if (a !== n) {
               let i = 0;
               while (i < Math.min(a.length, n.length) && a[i] === n[i]) i++;

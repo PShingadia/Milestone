@@ -3,7 +3,7 @@
    or about a day's distance from your start. No prices or availability: each place links out to check rooms.
    The app's scripts share one global scope; load order is set in index.html. */
 'use strict';
-const STAY = {found: [], near: [], layer: null, gen: 0, key: ''};
+const STAY = {near: [], list: [], layer: null, gen: 0, key: ''};
 const STAYKIND = {
   inn: ['Pub with rooms', 0],
   guest_house: ['B&B / guest house', 1],
@@ -85,6 +85,8 @@ async function staySearch(pts, r, ref) {
   let j;
   try {
     j = await Promise.any([main, backup]);
+    // the backup answered but found nothing: give the main search its chance before saying there's nothing
+    if (j.fromPhoton && !j.elements.length) j = await main.catch(() => j);
   } catch (e) {
     throw new Error('busy');
   }
@@ -99,6 +101,7 @@ async function stayPhoton(pts, r) {
       ['hostel', 'hostel']
     ],
     out = [];
+  let ok = false;
   const box = p => {
     const dl = r / 111000,
       dn = r / (111000 * Math.cos((p.lat * Math.PI) / 180));
@@ -131,10 +134,11 @@ async function stayPhoton(pts, r) {
               });
             })
           )
+          .then(() => (ok = true))
           .catch(() => {})
       );
   await Promise.all(jobs);
-  if (!out.length) throw new Error('busy');
+  if (!ok) throw new Error('busy'); // no answer at all; an answer with nothing in it is fine
   return {elements: out, fromPhoton: true};
 }
 /* one place, as a row: what it is, where, and how to check rooms */
@@ -171,33 +175,17 @@ function stayRow(p, i, opt = {}) {
   ])}
   ${btn ? `<div class="pills">${btn}</div>` : ''}</div></div>`;
 }
-function stayPins(list, attr) {
-  if (STAY.layer) STAY.layer.clearLayers();
-  else STAY.layer = L.layerGroup().addTo(map);
-  list.forEach((p, i) =>
-    L.marker([p.lat, p.lon], {
-      icon: pin(
-        p.kind === 'inn' ? '#b388ff' : p.kind === 'camp_site' ? '#8bc34a' : '#2fb5a3',
-        p.kind === 'inn' ? '🍺' : p.kind === 'camp_site' ? '⛺' : '🛏'
-      ),
-      title: p.name
-    })
-      .addTo(STAY.layer)
-      .bindPopup(
-        `<div class="poipop"><b>${esc(p.name)}</b><div class="ppsub">${esc(p.label)}</div><button type="button" class="pill hot" data-stay="${attr}" data-i="${i}" style="margin-top:8px">${ic('bed')}Stay here</button></div>`
-      )
-  );
-}
 function stayClearPins() {
   if (STAY.layer) STAY.layer.clearLayers();
 }
 const stayMi = km => (km / KM).toFixed(1);
 
-/* ---- before planning: places about a day's distance from the start, in any direction ---- */
+/* ---- the options: a night on the way, and Day 1's distance ---- */
 /* The overnight stop on the way, for To a place, one way, Stay the night, On the way. Day 1 ends here and Day 2
-   carries on to the destination. Chosen with the finder below; cleared when the destination or options reset. */
+   carries on to the destination. Picked in Your night away after planning; cleared when the destination, the Day 1
+   distance or the options change. */
 let STAYWAY = null;
-/* Shows "Where do you stay?" only for To a place, one way, overnight, and the Day 1 finder only for "On the way". */
+/* Shows "Where do you stay?" only for To a place, one way, overnight, and the Day 1 distance only for "On the way". */
 function stayFindUi() {
   const where = val('trip') === 'to' && val('stay') === 'yes' && val('toback') === 'one',
     way = where && val('stayWhere') === 'way';
@@ -215,84 +203,37 @@ function stayFindUi() {
   const whole = start && typeof DEST !== 'undefined' && DEST ? Math.round((hav(start, DEST) * 1.25) / KM) : 0,
     half = Math.round(whole / 2);
   if (mi.dataset.own !== '1') mi.value = half >= 2 ? half : STAYDAY[val('act')] || 12;
-  $('#stayMiHint').textContent = whole
-    ? `How far you go on Day 1. ${dn} is about ${whole} miles away, so half way is about ${half}. Change it to stop sooner or later, then find places to stay around there.`
-    : 'How far you go on Day 1. Choose where you’re heading first.';
-  if (way && STAYWAY && !$('#stayFound').innerHTML) stayChosenUi();
-  if (!way) stayClearPins();
+  $('#stayMiHint').textContent = STAYWAY
+    ? `Your night is at ${STAYWAY.name}. Change the miles to stop somewhere else.`
+    : whole
+      ? `${dn} is about ${whole} miles away, so half way is about ${half}. After planning, pick where to stay around there in Your night away.`
+      : 'Choose where you’re heading first.';
 }
-function stayChosenUi() {
-  $('#stayFound').innerHTML = STAYWAY
-    ? `<p class="note" style="margin-top:10px">🛏 <b>${esc(STAYWAY.name)}</b> is your stop for the night. Tap <b>Plan my route</b>: Day 1 ends there and Day 2 carries on to ${esc(DEST ? DEST.name : 'your destination')}.</p>`
-    : '';
-}
-/* Places to stay about Day 1's distance along the way to the destination. */
-async function stayFind() {
-  const box = $('#stayFound'),
-    gen = ++STAY.gen;
-  if (!start || typeof DEST === 'undefined' || !DEST) {
-    box.innerHTML = `<p class="note">Choose your start and where you’re heading first, then I can look for places on the way.</p>`;
-    return;
+/* A new Day 1 distance means a different place to stop. */
+$('#stayMi').addEventListener('input', e => {
+  e.target.dataset.own = e.target.value ? '1' : '';
+  STAYWAY = null;
+  stayFindUi();
+  syncUI();
+});
+
+/* where along the route you are after km: a point on it */
+function stayAlong(d, km) {
+  let run = 0;
+  for (let i = 1; i < d.c.length; i++) {
+    const a = {lat: d.c[i - 1][0], lon: d.c[i - 1][1]},
+      b = {lat: d.c[i][0], lon: d.c[i][1]};
+    run += hav(a, b);
+    if (run >= km) return b;
   }
-  const mi = clamp(+$('#stayMi').value || 12, 2, 120),
-    crowAll = hav(start, DEST),
-    f = Math.min(0.92, (mi * KM) / 1.25 / Math.max(0.1, crowAll)), // routes run about a quarter longer than a straight line
-    T = {lat: start.lat + (DEST.lat - start.lat) * f, lon: start.lon + (DEST.lon - start.lon) * f};
-  box.innerHTML =
-    '<div class="status"><span class="spin"></span><span>Looking for places to stay about ' +
-    mi +
-    ' miles along the way…</span></div>';
-  let list;
-  try {
-    list = await staySearch([T], 5000, T);
-    if (!list.length) list = await staySearch([T], 10000, T);
-  } catch (e) {
-    if (gen !== STAY.gen) return;
-    box.innerHTML = '<p class="note">The map data service is busy. Try again in a moment.</p>';
-    return;
-  }
-  if (gen !== STAY.gen) return;
-  /* best kinds first, then closest to where Day 1 would end */
-  list = list.sort((a, b) => (a.rank > 2) - (b.rank > 2) || a.d - b.d).slice(0, 12);
-  if (val('act') !== 'hike')
-    list = list.filter(p => p.kind !== 'camp_site').concat(list.filter(p => p.kind === 'camp_site'));
-  STAY.found = list;
-  if (!list.length) {
-    box.innerHTML = `<p class="note">No places to stay on the map about ${mi} miles along the way. Try a different Day 1 distance.</p>`;
-    stayClearPins();
-    return;
-  }
-  box.innerHTML =
-    `<p class="note" style="margin:10px 0 0">${list.length} places about ${mi} miles along the way to ${esc(DEST.name)}. Pick one for the night.</p>` +
-    list
-      .map((p, i) =>
-        stayRow(p, i, {
-          pick: 'found',
-          btn: 'Stop here',
-          dist: `about ${Math.round((hav(start, p) * 1.25) / KM)} mi in · ${Math.round((hav(p, DEST) * 1.25) / KM)} mi to go`
-        })
-      )
-      .join('');
-  stayPins(list, 'found');
-  try {
-    map.fitBounds(
-      L.latLngBounds(
-        list
-          .map(p => [p.lat, p.lon])
-          .concat([
-            [start.lat, start.lon],
-            [DEST.lat, DEST.lon]
-          ])
-      ),
-      {padding: [50, 50]}
-    );
-  } catch (e) {}
+  return {lat: d.c[d.c.length - 1][0], lon: d.c[d.c.length - 1][1]};
 }
 
 /* ---- after planning: your stay, or places near where you're going ---- */
 /* where Day 1 ends: the destination, the turnaround, or the finish */
 function stayAnchor(d) {
   if (d.stayWay && d.stayAt) return {lat: d.stayAt.lat, lon: d.stayAt.lon, name: d.stayAt.name, stay: d.stayAt};
+  if (d.stayWay) return {...stayAlong(d, d.day1Km || 0), name: 'the end of Day 1', stay: null};
   const c = d.c,
     tail = {lat: c[c.length - 1][0], lon: c[c.length - 1][1]};
   const at = d.stayAt || (d.trip === 'to' && d.dest && d.dest.stay) || null;
@@ -311,7 +252,50 @@ function stayAnchor(d) {
     stay: at
   };
 }
-/* Your night away: your stay, or places near where Day 1 ends. */
+/* The two days at a glance, so it's clear which night you're booking: Day 1, tonight, Day 2. */
+function stayPlanHtml(d, dst) {
+  const km = (last && last.km) || d.km || 0,
+    f = stayDay1Frac(d),
+    h = last && last.hours ? stayHours(d, last.hours) : null,
+    mi = x => ((km * x) / KM).toFixed(1),
+    from = (d.label || 'your start').split(',')[0],
+    end =
+      d.trip === 'half' || (d.trip === 'to' && d.back)
+        ? 'back to ' + from
+        : d.trip === 'to' && d.dest
+          ? 'on to ' + d.dest.name
+          : '',
+    // before a place is chosen, Day 1 just ends about so far along
+    night = dst.stay ? dst.stay.name : d.stayWay ? 'about ' + mi(f) + ' mi along' : dst.name,
+    cap = t => t.charAt(0).toUpperCase() + t.slice(1),
+    day = (lbl, when, what, sub) =>
+      `<div class="sday"><span class="sdl">${lbl}</span><div><b>${what}</b><small>${esc(when)}${sub ? ' · ' + sub : ''}</small></div></div>`;
+  return (
+    '<div class="splan">' +
+    day(
+      'Day 1',
+      dayWhen(Math.max(Date.now(), +d.leave || 0)),
+      esc(from + ' to ' + night),
+      `${mi(f)} mi${h ? ' · about ' + fmtTime(h.h1) : ''}`
+    ) +
+    day(
+      'Tonight',
+      dst.stay ? dst.stay.label || 'Your stay' : 'Not chosen yet',
+      dst.stay ? esc(dst.stay.name) : 'Pick a place to stay below',
+      ''
+    ) +
+    (f < 1
+      ? day(
+          'Day 2',
+          dayWhen(stayDay2(d)),
+          esc(dst.stay ? dst.stay.name + ' ' + end : cap(end)),
+          `${mi(1 - f)} mi${h ? ' · about ' + fmtTime(h.h2) : ''}`
+        )
+      : day('Day 2', dayWhen(stayDay2(d)), 'Home by train, bus or taxi', 'see Getting home')) +
+    '</div>'
+  );
+}
+/* Your night away: the two days, your stay, and places to stay where Day 1 ends. */
 async function renderStay(d) {
   const sec = $('#staySec');
   if (!sec) return;
@@ -325,7 +309,11 @@ async function renderStay(d) {
     dst = stayAnchor(d),
     key = dst.lat.toFixed(4) + ',' + dst.lon.toFixed(4),
     gen = ++STAY.gen;
-  const head = dst.stay ? `<div class="stayyours">${stayRow(dst.stay, 0, {dist: 'Your stay tonight'})}</div>` : '';
+  const head =
+    stayPlanHtml(d, dst) +
+    (dst.stay ? `<div class="stayyours">${stayRow(dst.stay, 0, {dist: 'Your stay tonight'})}</div>` : '');
+  // the end of Day 1 on the way can be out in the country: look a little wider
+  const r1 = d.stayWay && !dst.stay ? 5000 : 2500;
   if (STAY.key !== key) {
     box.innerHTML =
       head + '<div class="status"><span class="spin"></span><span>Looking for places to stay nearby…</span></div>';
@@ -334,8 +322,8 @@ async function renderStay(d) {
       if (t && gen === STAY.gen) t.textContent = 'Still looking: the map data service is slow right now…';
     }, 8000);
     try {
-      let l = await staySearch([dst], 2500, dst);
-      if (!l.length) l = await staySearch([dst], 6000, dst); // search wider only when nothing is close
+      let l = await staySearch([dst], r1, dst);
+      if (!l.length) l = await staySearch([dst], r1 * 2.4, dst); // search wider only when nothing is close
       STAY.near = l;
       STAY.key = key;
     } catch (e) {
@@ -364,69 +352,59 @@ async function renderStay(d) {
   box.innerHTML =
     head +
     (others.length
-      ? (dst.stay ? '<p class="lbl" style="margin:12px 0 0">Other places nearby</p>' : '') +
+      ? `<p class="lbl" style="margin:12px 0 0">${dst.stay ? 'Other places nearby' : 'Places to stay near ' + esc(dst.name)}</p>` +
         others
           .map((p, i) =>
             stayRow(p, i, {pick: 'near', dist: dist(p), btn: dst.stay ? 'Stay here instead' : 'Stay here'})
           )
           .join('')
-      : `<p class="note">${dst.stay ? 'No other places to stay nearby on the map.' : 'No places to stay on the map near ' + esc(dst.name) + '. Try a nearby town, or search Booking.com.'}</p>`) +
+      : `<p class="note">${
+          dst.stay
+            ? 'No other places to stay nearby on the map.'
+            : 'No places to stay on the map near ' +
+              esc(dst.name) +
+              (d.stayWay
+                ? '. Try a different Day 1 distance under More options.'
+                : '. Try a nearby town, or search Booking.com.')
+        }</p>`) +
     '<p class="note" style="margin-top:10px">From OpenStreetMap, so small B&amp;Bs can be missing. Check rooms and book directly.</p>';
   STAY.list = others;
 }
-/* choose a place: it becomes the destination, and the route is planned to its door */
+/* choose a place to stay: the route is re-planned so Day 1 ends at its door */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-stay]');
   if (b) {
-    const p = (b.dataset.stay === 'found' ? STAY.found : STAY.list)[+b.dataset.i];
-    if (!p) return;
+    const p = (STAY.list || [])[+b.dataset.i];
+    if (!p || !last || !last.data) return;
     try {
       map.closePopup();
     } catch (_) {}
     stayClearPins();
-    /* stopping on the way (To a place, one way): it becomes the overnight stop, the destination stays */
-    if (b.dataset.stay === 'found' || (b.dataset.stay === 'near' && last && last.data && last.data.stayWay)) {
-      STAYWAY = {
-        name: p.name,
-        lat: p.lat,
-        lon: p.lon,
-        kind: p.kind,
-        label: p.label,
-        phone: p.phone,
-        web: p.web,
-        addr: p.addr,
-        town: p.town,
-        food: p.food
-      };
-      save();
-      summary();
-      if (b.dataset.stay === 'near') {
-        statusMsg('Planning your route via ' + p.name + '…', 'busy');
-        stayReplan();
-      } else {
-        stayChosenUi();
-        statusMsg(p.name + ' is your stop for the night. Tap Plan my route.');
-      }
-      return;
-    }
-    /* half way & back / full distance: re-plan so Day 1 ends at its door; to a place: it becomes the destination */
-    if (b.dataset.stay === 'near' && val('trip') !== 'to') {
-      statusMsg('Planning your route to ' + p.name + '…', 'busy');
-      stayReplan({stayPick: p});
-      return;
-    }
-    setDest({lat: p.lat, lon: p.lon, name: p.name, stay: p});
-    if (b.dataset.stay === 'near') {
-      statusMsg('Planning your route to ' + p.name + '…', 'busy');
+    statusMsg('Planning your route via ' + p.name + '…', 'busy');
+    const keep = {
+      name: p.name,
+      lat: p.lat,
+      lon: p.lon,
+      kind: p.kind,
+      label: p.label,
+      phone: p.phone,
+      web: p.web,
+      addr: p.addr,
+      town: p.town,
+      food: p.food
+    };
+    if (last.data.stayWay) {
+      // a night on the way: it becomes the overnight stop, the destination stays
+      STAYWAY = keep;
+      stayFindUi();
       stayReplan();
-    } else {
-      $('#stayFound').innerHTML =
-        `<p class="note" style="margin-top:10px">★ ${esc(p.name)} is your destination. Tap <b>Plan my route</b>.</p>`;
-      statusMsg(p.name + ' set as your stay. Tap Plan my route.');
-    }
+    } else if (val('trip') === 'to' && DEST) {
+      // at the destination: Day 1 ends at its door, and the trip keeps the destination's name
+      setDest({lat: p.lat, lon: p.lon, name: DEST.name, stay: keep});
+      stayReplan();
+    } else stayReplan({stayPick: keep}); // half way & back, full distance: Day 1 ends at its door
     return;
   }
-  if (e.target.closest('#stayGo')) stayFind();
   if (e.target.closest('#stayRetry')) {
     STAY.key = '';
     renderStay(last && last.data);
@@ -452,6 +430,7 @@ function stayDay2(d) {
 function stayNight(d) {
   if (!d || !d.stay || !d.c) return null;
   if (d.stayAt) return {lat: d.stayAt.lat, lon: d.stayAt.lon, name: d.stayAt.name};
+  if (d.stayWay) return {...stayAlong(d, d.day1Km || 0), name: 'the end of Day 1'};
   const tail = {lat: d.c[d.c.length - 1][0], lon: d.c[d.c.length - 1][1]};
   if (d.trip === 'half') return {...tail, name: 'the turnaround'};
   if (d.trip === 'to' && d.dest) return {lat: d.dest.lat, lon: d.dest.lon, name: d.dest.name};
@@ -510,4 +489,3 @@ async function stayReplan(opt) {
     statusMsg('The new route is ready, but your stops couldn’t be put back. Add them again under Stops.', 'err');
   }
 }
-$('#stayMi').addEventListener('input', e => (e.target.dataset.own = e.target.value ? '1' : ''));

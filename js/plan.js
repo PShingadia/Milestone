@@ -144,7 +144,7 @@ function syncUI() {
             : STAYWAYON()
               ? 'Stop for the night on the way, then carry on to ' +
                 (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
-                ' the next day. Choose how far to go on Day 1 and pick a place below.'
+                ' the next day. Set how far to go on Day 1; after planning, pick where to stay in Your night away.'
               : 'Stay at ' +
                 (typeof DEST !== 'undefined' && DEST ? DEST.name : 'your destination') +
                 ', then home by train, bus or taxi the next day. After planning, pick where to stay in Your night away.';
@@ -412,16 +412,13 @@ async function plan(opt) {
         throw new Error('Choose where you’re going: type a place in “Where to?”, or tap the map and choose Go here.');
       if (again) TOSEED++;
       else TOSEED = 0;
-      if (STAYWAYON()) {
-        if (!STAYWAY)
-          throw new Error(
-            'Choose where to stop for the night: tap Find places to stay under Overnight, or choose At ' +
-              DEST.name +
-              '.'
-          );
+      if (STAYWAYON() && STAYWAY) {
+        // a night on the way, place chosen: Day 1 ends at its door, Day 2 carries on
         statusMsg('Planning Day 1 to ' + STAYWAY.name + ', then on to ' + DEST.name + '…', 'busy');
         res = await route([start, STAYWAY, DEST], act, 0);
       } else res = await planTo(start, DEST, act, val('tostyle'), val('toback') === 'back', TOSEED);
+      // a night on the way not chosen yet: plan the whole way; Day 1 ends at the Day 1 distance, and Your night
+      // away lists places to stay around there
       place = {name: DEST.name, type: 'dest', lat: DEST.lat, lon: DEST.lon};
     } else {
       try {
@@ -462,13 +459,19 @@ async function plan(opt) {
       sig: optSig(), // the options this route was planned with
       stayWay: STAYWAYON(),
       leave2: $('#leave2In').value || '09:00',
-      stayAt: STAYWAYON() ? {...STAYWAY} : trip === 'to' ? (DEST && DEST.stay) || null : (opt && opt.stayPick) || null,
+      stayAt: STAYWAYON()
+        ? STAYWAY && {...STAYWAY}
+        : trip === 'to'
+          ? (DEST && DEST.stay) || null
+          : (opt && opt.stayPick) || null,
       note,
       t: Date.now(),
       stops: ws,
       leave: +leaveDate()
     };
-    if (d.stayWay) {
+    if (d.stayWay && !STAYWAY)
+      d.day1Km = Math.min(d.km * 0.95, Math.max(0.5, (+$('#stayMi').value || STAYDAY[act] || 12) * KM));
+    else if (d.stayWay) {
       // how far along the route the overnight stop is: Day 1 ends there
       let best = 0,
         bd = 1e9,
@@ -618,8 +621,9 @@ function render(d, fresh, keep) {
         : null;
     $('#resSub').textContent =
       `${actName} · ${d.style === 'scenic' ? 'scenic way' : 'most direct way'}` +
-      (d.stay ? ' · stay the night' : '') +
-      (d.stay && !d.back ? ', then home by train, bus or taxi' : '') +
+      (d.stayWay
+        ? ' · a night on the way' + (d.stayAt ? ' at ' + d.stayAt.name : '')
+        : (d.stay ? ' · stay the night' : '') + (d.stay && !d.back ? ', then home by train, bus or taxi' : '')) +
       (d.back
         ? d.sameBack
           ? ' · back the same way (no other good way)'
@@ -762,7 +766,7 @@ function optSig() {
   const TO = val('trip') === 'to';
   return JSON.stringify([
     STAYON(),
-    STAYWAYON() && STAYWAY ? 'way:' + STAYWAY.lat.toFixed(5) + ',' + STAYWAY.lon.toFixed(5) : '',
+    STAYWAYON() ? 'way:' + (STAYWAY ? STAYWAY.lat.toFixed(5) + ',' + STAYWAY.lon.toFixed(5) : $('#stayMi').value) : '',
     STAYON() ? $('#leave2In').value : '',
     TO && DEST ? DEST.lat.toFixed(5) + ',' + DEST.lon.toFixed(5) + val('tostyle') + val('toback') : '',
     val('act'),
@@ -804,6 +808,7 @@ function btnUi() {
   if (!b) return;
   if (PLANNING) {
     nb.hidden = true;
+    staleUi(false);
     return;
   }
   let t = 'Plan my route',
@@ -833,6 +838,7 @@ function btnUi() {
     } else t = 'Let’s go';
   }
   nb.hidden = !(hasRoute && !act);
+  staleUi(hasRoute && optSig() !== PSIG);
   if (b.dataset.mode !== t) dockShow();
   b.lastChild.textContent = t;
   b.className = 'go' + (cls ? ' ' + cls : '');
@@ -841,6 +847,32 @@ function btnUi() {
   if (ic0)
     ic0.setAttribute('href', t === 'Let’s go' ? '#i-nav' : cls === 'done' || cls === 'teal' ? '#i-flag' : '#i-route');
 }
+/* When the options no longer match the route on screen, say so at the top of the sections drawn from it, so an
+   old route is never mistaken for the new choice. Shown under each heading, so it's seen even when folded. */
+function staleUi(stale) {
+  for (const sel of ['#resCard', '#staySec', '#tripSec']) {
+    const card = $(sel + ' .card'),
+      head = card && card.querySelector('.sechead');
+    if (!head) continue;
+    let n = card.querySelector(':scope > .stalenote');
+    if (!stale) {
+      if (n) n.remove();
+      continue;
+    }
+    if (!n) {
+      n = document.createElement('div');
+      n.className = 'stalenote';
+      n.innerHTML =
+        '<span>Your options have changed since this route was planned.</span><button type="button" class="pill hot" data-replan>' +
+        ic('route') +
+        'Re-plan</button>';
+      head.after(n);
+    }
+  }
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-replan]')) plan();
+});
 /* Clears the current route so you can start planning again. */
 function newRoute() {
   NEWMODE = 1;
@@ -1143,10 +1175,8 @@ function resetControls(clearMiles) {
   $('#stayMi').dataset.own = '';
   try {
     STAYWAY = null;
-    STAY.found = [];
     STAY.near = [];
     STAY.key = '';
-    $('#stayFound').innerHTML = '';
     stayClearPins();
   } catch (e) {}
 }

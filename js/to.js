@@ -12,9 +12,6 @@ function setDest(p) {
     (!p || !DEST || Math.abs(+p.lat - DEST.lat) + Math.abs(+p.lon - DEST.lon) > 0.002)
   ) {
     STAYWAY = null; // a stop on the way to somewhere else no longer fits
-    try {
-      $('#stayFound').innerHTML = '';
-    } catch (e) {}
   }
   DEST = p
     ? {lat: +p.lat, lon: +p.lon, name: String(p.name || 'Your destination').split(',')[0], stay: p.stay || null}

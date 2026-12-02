@@ -188,6 +188,7 @@ async function useFakes(page, now, opts = {}) {
     }
     if (u.includes('open-meteo')) return r.fulfill({json: weather(now)});
     if (u.includes('photon') && u.includes('tourism')) {
+      if (opts.photonEmpty) return r.fulfill({json: {features: []}});
       const bb = new URL(u).searchParams.get('bbox').split(',').map(Number);
       return r.fulfill({
         json: {
