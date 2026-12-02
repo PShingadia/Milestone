@@ -4,7 +4,8 @@
   "description": "Plan walks and rides from where you are",
   "scripts": {
     "test": "node tests/run.js",
-    "format": "prettier --write \"js/*.js\" \"tests/*.js\" css/app.css sw.js"
+    "format": "prettier --write \"js/*.js\" \"tests/*.js\" css/app.css sw.js",
+    "baseline": "node tests/baseline.js"
   },
   "devDependencies": {
     "playwright": "^1.63.0"

@@ -1,0 +1,65 @@
+{
+  "when": "2026-12-02T10:18:08.279Z",
+  "note": "stand-in services; app-side time only",
+  "trips": {
+    "round-10mi-hike": {
+      "routeMs": 59,
+      "requests": {
+        "brouter.de": 2
+      },
+      "total": 2,
+      "mi": 9.85,
+      "title": "Round route",
+      "sections": []
+    },
+    "half-20mi-hike-stay": {
+      "routeMs": 75,
+      "requests": {
+        "brouter.de": 2,
+        "api.open-meteo.com": 2,
+        "overpass-api.de": 1,
+        "overpass.private.coffee": 1,
+        "overpass.kumi.systems": 1,
+        "maps.mail.ru": 1
+      },
+      "total": 8,
+      "mi": 19.97,
+      "title": "Two days: Half way & back",
+      "sections": []
+    },
+    "full-40mi-road-stay": {
+      "routeMs": 182,
+      "requests": {
+        "brouter.de": 12,
+        "routing.openstreetmap.de": 1,
+        "huxley2.azurewebsites.net": 1,
+        "api.open-meteo.com": 2,
+        "overpass-api.de": 4,
+        "overpass.private.coffee": 4,
+        "overpass.kumi.systems": 4,
+        "maps.mail.ru": 4
+      },
+      "total": 32,
+      "mi": 29.93,
+      "title": "Two days: To Watford Junction station",
+      "sections": []
+    },
+    "to-edinburgh-night-on-way": {
+      "routeMs": 80,
+      "requests": {
+        "brouter.de": 1,
+        "routing.openstreetmap.de": 1,
+        "huxley2.azurewebsites.net": 1,
+        "api.open-meteo.com": 2,
+        "overpass-api.de": 4,
+        "overpass.private.coffee": 4,
+        "overpass.kumi.systems": 4,
+        "maps.mail.ru": 4
+      },
+      "total": 21,
+      "mi": 46.02,
+      "title": "Two days: To Edinburgh",
+      "sections": []
+    }
+  }
+}
