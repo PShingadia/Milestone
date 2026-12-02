@@ -191,6 +191,10 @@ const feet = (m: number | null) => (m == null ? 'climbing unknown' : Math.round(
 
 /* the place to stay between the days, if one is chosen */
 const nightStay = (v: View) => nightStayOf(v.d);
+/* the chosen place to stay between the days, by name (null if none chosen yet) */
+export const nightLabel = (v: View): string | null => nightStay(v)?.name || null;
+/* tells Ready to go (src/ready.ts) that Your trip has changed */
+const drawn = () => document.dispatchEvent(new Event('tripdrawn'));
 function nightStayOf(d: RouteData): Place | null {
   if (d.night) return d.night; // Round, Full distance: routed through
   if (d.stayWay || d.trip === 'half' || (d.trip === 'to' && d.back)) return d.stayAt || null; // the overnight planner
@@ -312,6 +316,7 @@ export function render(d: RouteData): void {
   if (!d || !d.c) {
     s.hidden = true;
     (q('#npStep2') as HTMLElement).hidden = true;
+    drawn();
     return;
   }
   // a place at the finish chosen for this trip stays chosen when the route is re-planned
@@ -338,6 +343,7 @@ export function render(d: RouteData): void {
       followId == null ? `<button type="button" class="pill hot" data-track>${ic('nav')}Track my progress</button>` : ''
     }<button type="button" class="pill" data-bed-near>${ic('bed')}Find a bed near me</button><button type="button" class="pill" data-reset-all>${ic('reset')}Reset all options</button></div>`;
   bedsLend(q('#itinBody') as HTMLElement);
+  drawn();
   s.hidden = false;
   (q('#npStep2') as HTMLElement).hidden = false;
   fill(v);
@@ -360,6 +366,7 @@ async function fill(v: View): Promise<void> {
             s.sunset ? ' · sunset ' + timeTxt(s.sunset) : ''
           }${dark ? ' · <b class="iwarn2">finishes after dark</b>' : ''}`
         : 'Weather: the forecast doesn’t reach this day yet.';
+      drawn();
     } catch {
       if (gen === LISTS.gen && el()) (el() as HTMLElement).textContent = 'Weather: couldn’t load the forecast.';
     }
@@ -507,8 +514,11 @@ export function hook(): void {
     render(d);
   };
   w.plan = (opt?: unknown) => {
-    const s = q('#itinSec');
-    if (s) s.hidden = true;
+    // while a new plan is made, the sections drawn from the old one go
+    for (const id of ['itinSec', 'npStep2', 'readySec', 'readyStep']) {
+      const e = q('#' + id);
+      if (e) e.hidden = true;
+    }
     if (!last) FIN = null;
     return oldPlan(opt);
   };

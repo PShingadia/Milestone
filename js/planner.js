@@ -67,9 +67,18 @@
   __export(exports_itinerary, {
     day1Share: () => day1Share,
     hook: () => hook,
+    nightLabel: () => nightLabel,
     nightOf: () => nightOf,
     render: () => render2,
     view: () => view
+  });
+
+  // src/ready.ts
+  var exports_ready = {};
+  __export(exports_ready, {
+    render: () => render3,
+    seen: () => seen,
+    show: () => show2
   });
 
   // src/trip.ts
@@ -538,6 +547,8 @@
   var timeTxt = (t) => new Date(t).toTimeString().slice(0, 5);
   var feet = (m) => m == null ? "climbing unknown" : Math.round(m * 3.281).toLocaleString("en-GB") + " ft";
   var nightStay = (v) => nightStayOf(v.d);
+  var nightLabel = (v) => nightStay(v)?.name || null;
+  var drawn = () => document.dispatchEvent(new Event("tripdrawn"));
   function nightStayOf(d) {
     if (d.night)
       return d.night;
@@ -624,6 +635,7 @@
     if (!d || !d.c) {
       s.hidden = true;
       q2("#npStep2").hidden = true;
+      drawn();
       return;
     }
     if (!d.finStay && FIN && staysAtFinish({ ...d.np || prefs(), trip: d.trip, back: !!d.back })) {
@@ -646,6 +658,7 @@
     parts.push(homeHtml(v));
     q2("#itinBody").innerHTML = parts.join("") + `<div class="pills" style="margin-top:14px">${followId == null ? `<button type="button" class="pill hot" data-track>${ic("nav")}Track my progress</button>` : ""}<button type="button" class="pill" data-bed-near>${ic("bed")}Find a bed near me</button><button type="button" class="pill" data-reset-all>${ic("reset")}Reset all options</button></div>`;
     bedsLend(q2("#itinBody"));
+    drawn();
     s.hidden = false;
     q2("#npStep2").hidden = false;
     fill(v);
@@ -660,6 +673,7 @@
           return;
         const dark = s && s.sunset && day.arrives > s.sunset;
         el().innerHTML = s ? `${s.tMin === s.tMax ? s.tMin : s.tMin + "–" + s.tMax}°C · rain ${s.rain ?? 0}% · wind ${s.wind} mph${s.sunset ? " · sunset " + timeTxt(s.sunset) : ""}${dark ? ' · <b class="iwarn2">finishes after dark</b>' : ""}` : "Weather: the forecast doesn’t reach this day yet.";
+        drawn();
       } catch {
         if (gen === LISTS.gen && el())
           el().textContent = "Weather: couldn’t load the forecast.";
@@ -794,9 +808,11 @@
       render2(d);
     };
     w.plan = (opt) => {
-      const s = q2("#itinSec");
-      if (s)
-        s.hidden = true;
+      for (const id of ["itinSec", "npStep2", "readySec", "readyStep"]) {
+        const e = q2("#" + id);
+        if (e)
+          e.hidden = true;
+      }
       if (!last)
         FIN = null;
       return oldPlan(opt);
@@ -808,11 +824,92 @@
     };
   }
 
+  // src/ready.ts
+  var q3 = (sel) => document.querySelector(sel);
+  var dateTxt2 = (t) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  var timeTxt2 = (t) => new Date(t).toTimeString().slice(0, 5);
+  var SEEN = 0;
+  var seen = () => !!(last && last.data && last.data.t === SEEN);
+  function markSeen() {
+    if (!last || !last.data || SEEN === last.data.t)
+      return;
+    SEEN = last.data.t;
+    btnUi();
+  }
+  function show2() {
+    q3("#readyStep")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    markSeen();
+  }
+  function todos(v) {
+    const t = v.trip, out = [], trip = q3("#itinSec");
+    if (optSig() !== PSIG)
+      out.push({ text: "Your options have changed since this route was planned: re-plan first.", go: { label: "Re-plan", to: "replan" } });
+    for (const n of t.nights) {
+      const chosen = n.kind === "between" ? nightLabel(v) : v.d.finStay?.name;
+      if (!chosen)
+        out.push({
+          text: `Choose where to stay on ${dateTxt2(n.date)} night (${n.kind === "between" ? "between the days" : "at the finish"}).`,
+          go: { label: "Choose", to: "#itinSec" }
+        });
+    }
+    t.days.forEach((d) => {
+      if (d.tooLong)
+        out.push({ text: `Day ${d.n} is about ${hm(d.movingS)} of moving: more than one day should be.`, go: { label: "See", to: "#itinSec" } });
+    });
+    if (trip && trip.querySelector(".iwarn2"))
+      out.push({ text: "You finish after dark on at least one day: take lights." });
+    if (trip && /forecast doesn’t reach/.test(trip.textContent || ""))
+      out.push({ text: "The forecast doesn’t reach your trip yet: check the weather again nearer the day." });
+    return out;
+  }
+  function render3() {
+    const sec = q3("#readySec"), step = q3("#readyStep");
+    if (!sec || !step)
+      return;
+    const d = last && last.data;
+    sec.hidden = step.hidden = !d;
+    if (!d)
+      return;
+    const v = view(d), t = v.trip, lastDay = t.days[t.days.length - 1], [m1, m2, tot] = splitMiles(t.days[0].toM, t.totalM), asc = t.ascentM == null ? "climbing unknown" : Math.round(t.ascentM * 3.281).toLocaleString("en-GB") + " ft", nN = t.nights.length;
+    const glance = [
+      `<b class="iroute">${t.days.length === 2 ? "Two days" : "Single day"} · ${nN ? nN + (nN === 1 ? " night" : " nights") : "no nights away"}</b>`,
+      `<p class="imet">${t.days.length === 2 ? `${tot} mi (Day 1 ${m1}, Day 2 ${m2})` : miles(t.totalM) + " mi"} · ${asc} · ${hm(t.movingS)} moving</p>`,
+      `<p class="imet">Sets off ${dateTxt2(t.days[0].departs)} ${timeTxt2(t.days[0].departs)} · ${t.home.needed ? `home from ${dateTxt2(t.home.leaves)} ${timeTxt2(t.home.leaves)}` : `back about ${timeTxt2(lastDay.arrives)}${t.days.length === 2 ? " on " + dateTxt2(lastDay.arrives) : ""}`}</p>`
+    ].concat(t.nights.map((n, i) => {
+      const at = n.kind === "between" ? nightLabel(v) : v.d.finStay?.name;
+      return `<p class="imet">Night ${i + 1}, ${dateTxt2(n.date)}: ${at ? esc(at) : "not chosen yet"}</p>`;
+    })).join("");
+    const list = todos(v), booked = t.nights.some((n) => n.kind === "between" ? nightLabel(v) : v.d.finStay);
+    const sort = list.length ? list.map((x) => `<div class="rtodo"><span>${esc(x.text)}</span>${x.go ? `<button type="button" class="pill" data-ready-go="${x.go.to}">${x.go.label}</button>` : ""}</div>`).join("") : '<p class="rdone">✓ Nothing left to sort.</p>';
+    q3("#readyBody").innerHTML = `<div class="rglance">${glance}</div>` + `<p class="lbl" style="margin-top:14px">Still to sort</p>${sort}` + (booked ? '<p class="note">Places to stay are chosen, not booked: book them before you go.</p>' : "") + `<button type="button" class="pill" data-ready-go="#checkSec" style="margin-top:12px">${ic("up")}Before you go: surface, safety, weather and kit</button>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-ready-go]");
+    if (!b)
+      return;
+    const to = b.dataset.readyGo;
+    if (to === "replan")
+      return void document.querySelector("#goBtn")?.click();
+    q3(to)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  document.addEventListener("tripdrawn", render3);
+  function watch() {
+    const step = q3("#readySec");
+    if (!step || typeof IntersectionObserver === "undefined")
+      return;
+    new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && markSeen()), { threshold: 0.4 }).observe(step);
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", watch);
+  else
+    watch();
+
   // src/browser.ts
   var g = globalThis;
   g.TripModel = exports_trip;
   g.Planner = exports_setup;
   g.Itinerary = exports_itinerary;
+  g.Ready = exports_ready;
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", hook);
   else

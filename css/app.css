@@ -3798,3 +3798,42 @@ input:-webkit-autofill:focus {
   box-shadow: 0 0 0 1000px var(--soft) inset;
   transition: background-color 99999s;
 }
+
+/* Ready to go (src/ready.ts) */
+.acts.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.acts.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rglance {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.rtodo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.rtodo + .rtodo {
+  border-top: 1px solid var(--line);
+}
+.rtodo span {
+  flex: 1;
+}
+.rtodo .pill {
+  margin: 0;
+  flex: none;
+}
+.rdone {
+  margin: 6px 0 0;
+  color: #3ddbb0;
+  font-weight: 600;
+}
+body.v-act #readySec,
+body.v-act #readyStep {
+  display: none;
+}

@@ -429,7 +429,11 @@ const TESTS = [
         syncUI();
       });
       await run(() => $('#savedList [data-open]').click(), null, 1500);
-      check((await state(page)).btn === 'Let’s go', 'opening a saved route is ready to go (no false re-plan)');
+      check(
+        /^(Review & continue|Let’s go)$/.test((await state(page)).btn),
+        'opening a saved route is ready to go (no false re-plan)',
+        (await state(page)).btn
+      );
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
@@ -933,7 +937,7 @@ const TESTS = [
         desc: $('#itinDesc').textContent
       }));
       check(
-        r.km === route0.km && r.t === route0.t && !r.stale && /Let’s go/.test(r.btn) && r.desc.startsWith('Single day · 1 night'),
+        r.km === route0.km && r.t === route0.t && !r.stale && /Review & continue|Let’s go/.test(r.btn) && r.desc.startsWith('Single day · 1 night'),
         'choosing to stay at the finish keeps the route and adds the night',
         r
       );
@@ -998,6 +1002,52 @@ const TESTS = [
     }
   },
   {
+    name: 'Ready to go',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'to', dest: {lat: 51.45, lon: -0.6, name: 'Windsor'}, back: false, days: 2, finish: 'stay'});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 500);
+      await page.waitForFunction(() => !PLANNING && last && !$('#readySec').hidden, null, {timeout: 20000});
+      await page.waitForTimeout(1500);
+      let r = await page.evaluate(() => ({
+        btn: $('#goBtn').textContent.trim(),
+        body: $('#readyBody').innerText.replace(/\n+/g, ' / '),
+        acts: ['saveBtn', 'gpxBtn', 'gmapsLink'].every(id => $('#' + id).closest('#readySec'))
+      }));
+      check(r.btn === 'Review & continue', 'after planning, the button says Review & continue', r.btn);
+      check(
+        /^Two days · 2 nights \/ [\d.]+ mi \(Day 1 [\d.]+, Day 2 [\d.]+\)/.test(r.body) &&
+          /Sets off Wed 2 Dec 08:00 · home from Fri 4 Dec 09:00/.test(r.body),
+        'the trip at a glance: days, nights, miles per day, setting off and getting home',
+        r.body
+      );
+      check(
+        /Night 1, Wed 2 Dec: not chosen yet/.test(r.body) && /Choose where to stay on Wed 2 Dec night \(between the days\)/.test(r.body) &&
+          /Thu 3 Dec night \(at the finish\)/.test(r.body),
+        'still to sort: both places to stay',
+        r.body
+      );
+      check(r.acts, 'Save, GPX and Google are in Ready to go');
+      await run(() => $('#goBtn').click(), null, 1200);
+      check((await state(page)).btn === 'Let’s go', 'Review & continue shows Ready to go, then the button is Let’s go');
+      await run(() => document.querySelector('[data-stay=night]').click(), null, 5000);
+      await run(() => document.querySelector('[data-stay=final]').click(), null, 1500);
+      r = await page.evaluate(() => ({body: $('#readyBody').innerText.replace(/\n+/g, ' / ')}));
+      check(
+        /Nothing left to sort/.test(r.body) && /chosen, not booked/.test(r.body) && !/not chosen yet/.test(r.body),
+        'with both places chosen: nothing left to sort, and a reminder to book',
+        r.body
+      );
+      await run(() => $('#saveBtn').click(), null, 500);
+      check(await page.evaluate(() => getSaved().length === 1), 'Save in Ready to go saves the trip');
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'snapshot of planned trips',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
@@ -1013,7 +1063,8 @@ const TESTS = [
         'homeSec',
         'checkSec',
         'wxSec',
-        'tripSec'
+        'tripSec',
+        'readyBody'
       ];
       const snap = {};
       const take = async name =>

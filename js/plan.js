@@ -784,7 +784,7 @@ function btnUi() {
     } else if (GOSTATE === 'logged') {
       t = '✓ Logged · See Activity';
       cls = 'teal';
-    } else t = 'Let’s go';
+    } else t = Ready.seen() ? 'Let’s go' : 'Review & continue'; // step 3: Ready to go first
   }
   nb.hidden = !(hasRoute && !act);
   staleUi(hasRoute && optSig() !== PSIG);
@@ -924,6 +924,10 @@ function goClick() {
     $('#planCard').classList.remove('collapsed');
     $('#distBlk').scrollIntoView({block: 'center', behavior: 'smooth'});
     statusMsg('Choose how far you want to go.');
+    return;
+  }
+  if (m === 'Review & continue') {
+    Ready.show();
     return;
   }
   if (m === 'Let’s go') {
