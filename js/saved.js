@@ -47,6 +47,9 @@ function clearAll() {
     try {
       renderWeatherCard();
     } catch (e) {}
+    try {
+      summary();
+    } catch (e) {}
   }, 0);
   statusMsg('');
   save();

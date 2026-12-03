@@ -196,6 +196,9 @@ function setStart(p, label) {
     try {
       searchMini();
     } catch (e) {}
+    try {
+      summary(); // e.g. To a place's rough distance, now there's a start
+    } catch (e) {}
   }, 0);
 }
 const inUK = p => p.lat > 49.8 && p.lat < 60.95 && p.lon > -8.7 && p.lon < 1.85;

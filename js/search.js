@@ -138,6 +138,7 @@ async function pick(x) {
 }
 sIn.addEventListener('input', () => {
   start = null;
+  Planner.ui(); // the rough distance waits for a new start
   $('#clrBtn').hidden = !sIn.value;
   clearTimeout(sugT);
   const q = sIn.value.trim();

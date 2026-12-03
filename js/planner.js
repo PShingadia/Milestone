@@ -417,7 +417,11 @@
   var ROAD = 1.25;
   var SCENIC = 1.33;
   function roughly(p) {
-    if (!start || !DEST)
+    if (!start && !DEST)
+      return "Choose your start and where you’re going to see roughly how far it is.";
+    if (!start)
+      return "Choose your start to see roughly how far it is.";
+    if (!DEST)
       return "Choose where you’re going to see roughly how far it is.";
     const from = (input("startIn")?.value || "").split(",")[0], each = hav(start, DEST) * ROAD / 1.609344, scenic = val("tostyle") === "scenic", whole = each * (p.back ? 2 : 1), r = (x) => x < 20 ? Math.round(x) : Math.round(x / 5) * 5, range = (x) => scenic ? `${r(x)}–${r(x * SCENIC)}` : String(r(x));
     let t = `${/my location|pinned/i.test(from) || !from ? "From here" : from} to ${DEST.name} is about ${range(each)} miles`;

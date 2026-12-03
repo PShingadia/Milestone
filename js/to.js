@@ -66,6 +66,7 @@ toIn.addEventListener('input', () => {
     DESTMK = null;
   }
   $('#toClr').hidden = !toIn.value;
+  Planner.ui(); // the rough distance waits for a new destination
   clearTimeout(toT);
   const q = toIn.value.trim();
   if (q.length < 2) {

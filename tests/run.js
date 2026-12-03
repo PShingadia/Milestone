@@ -270,6 +270,22 @@ const TESTS = [
       });
       const sc = await page.evaluate(() => $('#distToHint').textContent);
       check(/about \d+–\d+ miles each way, \d+–\d+ there and back/.test(sc), 'scenic, there and back: a range each way and in all', sc);
+      // the rough distance follows the start and destination as soon as both are in place
+      const hint = () => page.evaluate(() => $('#distToHint').textContent);
+      await page.evaluate(() => {
+        $('#toIn').value = 'Ply';
+        $('#toIn').dispatchEvent(new Event('input'));
+      });
+      const noDest = await hint();
+      await run(() => setDest({lat: 50.37, lon: -4.14, name: 'Plymouth'}));
+      const toPly = await hint();
+      await run(() => setStart({lat: 50.55, lon: -3.5}, 'Newton Abbot'), null, 100);
+      const fromNA = await hint();
+      check(
+        /^Choose where you’re going/.test(noDest) && /to Plymouth is about/.test(toPly) && /^Newton Abbot to Plymouth is about/.test(fromNA),
+        'the rough distance updates as soon as the start or destination changes',
+        [noDest, toPly, fromNA]
+      );
       await run(() => {
         choose({trip: 'to'});
         $('#clrBtn').click();
