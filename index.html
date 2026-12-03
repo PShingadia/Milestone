@@ -111,6 +111,10 @@
       <div class="toin"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="toIn" placeholder="Town, postcode, pub or landmark" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Where to" aria-controls="toSug" aria-expanded="false"><button type="button" class="toclr" id="toClr" aria-label="Clear destination" hidden><svg class="ic"><use href="#i-x"/></svg></button></div>
       <div class="sugg tosug" id="toSug" role="listbox" hidden></div>
       <p class="hint" id="toHint">Or tap the map and choose <b>Go here</b>.</p>
+      <div id="distToBlk">
+        <p class="lbl" style="margin-top:14px">Distance</p>
+        <p class="hint" id="distToHint"></p>
+      </div>
       <p class="lbl" style="margin-top:14px">Route style</p>
       <div class="opts two">
         <label class="opt row"><input type="radio" name="tostyle" value="direct" checked><span><svg class="ic"><use href="#i-route"/></svg>Most direct</span></label>
@@ -131,10 +135,6 @@
         <label class="opt row"><input type="radio" name="ret" value="town"><span><svg class="ic"><use href="#i-home"/></svg>End in a town or village</span></label>
       </div>
       <p class="hint">It may finish a little short or long so you end somewhere you can get home from.</p>
-    </div>
-    <div class="blk" id="distToBlk" hidden>
-      <p class="lbl">Distance</p>
-      <p class="hint" id="distToHint" style="margin:0"></p>
     </div>
     <div class="blk" id="distBlk">
       <p class="lbl" id="distLbl">Total distance</p>

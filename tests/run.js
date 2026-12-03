@@ -129,8 +129,8 @@ const TESTS = [
       });
       check(
         r.card ===
-          'npStep startBlk actBlk tripBlk toBlk retBox distToBlk distBlk moreBlk daysBlk leaveBlk finishBlk',
-        'Plan your trip, top to bottom: start, activity, trip type, where to, distance, more options, how long, setting off (Day 2 too), at the finish',
+          'npStep startBlk actBlk tripBlk toBlk retBox distBlk moreBlk daysBlk leaveBlk finishBlk',
+        'Plan your trip, top to bottom: start, activity, trip type, where to (with its rough distance), distance, more options, how long, setting off (Day 2 too), at the finish',
         r.card
       );
       check(r.more === 'diffBlk countryBlk dirBlk', 'More options holds difficulty, countryside and direction', r.more);
@@ -256,7 +256,7 @@ const TESTS = [
       });
       const toNote = await page.evaluate(() => ({
         dist: !$('#distBlk').hidden,
-        note: !$('#distToBlk').hidden && $('#distToHint').textContent
+        note: !$('#distToBlk').closest('[hidden]') && $('#distToHint').textContent
       }));
       check(
         !toNote.dist && /^From here to Dartmoor Zoo is about \d+ miles: about \d+ a day over two days\./.test(toNote.note),

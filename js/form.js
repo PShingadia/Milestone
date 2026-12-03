@@ -56,8 +56,6 @@ function syncUI() {
       (val('trip') === 'full' ? ', and train times home.' : '.');
   $('#toBlk').hidden = !TO;
   $('#distBlk').hidden = TO;
-  // To a place: roughly how far it is goes where the miles would be (Planner.ui in src/setup.ts)
-  $('#distToBlk').hidden = !TO;
   $('#diffBlk').hidden = TO;
   $('#dirBlk').hidden = TO;
   $('#styleHint').textContent =
