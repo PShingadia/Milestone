@@ -1033,13 +1033,6 @@ input:focus-visible {
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--time);
 }
-.stoprow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 8px;
-}
 
 .altpin span {
   display: grid;
@@ -2986,41 +2979,6 @@ body.mapmode .mapstop:not([hidden]) {
   z-index: 3;
 }
 
-.stoprow {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px 0;
-  border-top: 1px solid #ffffff14;
-}
-.stoprow:first-of-type {
-  border-top: 0;
-}
-.stoprow .sdot {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #c6f432;
-  color: #111;
-  font-weight: 800;
-  font-size: 14px;
-}
-.stoprow .sinfo {
-  flex: 1;
-  min-width: 0;
-}
-.stoprow .sinfo b {
-  display: block;
-  font-size: 16px;
-}
-.stoprow .sinfo small {
-  color: var(--mute);
-  font-size: 13px;
-}
-.stoprow .srm,
 .glrow .srm {
   flex: none;
   width: 36px;
@@ -3032,7 +2990,7 @@ body.mapmode .mapstop:not([hidden]) {
   font-size: 15px;
   cursor: pointer;
 }
-.stoprow .srm:active,
+
 .glrow .srm:active {
   transform: scale(0.92);
   background: #ff5a5a33;
@@ -3570,14 +3528,7 @@ body.v-act #readyStep {
 .sk.stay {
   background: #ffd166;
 }
-.stoprow .sk {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  font-size: 14px;
-  vertical-align: 0;
-}
+
 .istops {
   margin: 6px 0 0;
   font-size: 14px;
@@ -3858,4 +3809,43 @@ body.v-act #readyStep {
   color: var(--mute);
   font-size: 12px;
   margin-top: 2px;
+}
+
+/* one-time tips (js/tips.js): a small card at the top of the map, clear of the tools button */
+.tipbar {
+  position: fixed;
+  top: calc(var(--toph, 64px) + 12px);
+  left: 12px;
+  right: 68px;
+  max-width: 420px;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--brand);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 8px 24px #0008;
+}
+.tipbar[hidden] {
+  display: none;
+}
+.tipbar p {
+  margin: 0;
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.tipbar button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--brand);
+  color: #0c0e10;
+  font: 700 12.5px Inter, sans-serif;
+  cursor: pointer;
 }

@@ -56,11 +56,13 @@ async function openApp(browser, opts = {}) {
   });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(() => {
+  await page.addInitScript(tips => {
     let s = 42;
     Math.random = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
     try {
       localStorage.clear();
+      // one-time tips count as seen, so they don't sit over the map, unless a test is about them
+      if (!tips) localStorage.setItem('milestone-tips', JSON.stringify({tools: 1, sheet: 1, activity: 1}));
     } catch (e) {}
     // choose({days, trip, back, dest, finish, act, miles}): makes choices in Plan your trip, as tapping them would
     window.choose = o => {
@@ -73,7 +75,7 @@ async function openApp(browser, opts = {}) {
       if (o.finish) tap('finish', o.finish);
       if (o.miles) setMiles(o.miles);
     };
-  });
+  }, !!opts.tips);
   const errors = [];
   // where.js looks for a button the real map library creates; the stand-in map doesn't, so ignore that one
   page.on('pageerror', e => {
@@ -111,6 +113,37 @@ const shown = (page, id) =>
   }, id);
 
 const TESTS = [
+  {
+    name: 'opens clean, with one-time tips',
+    async run(b) {
+      const {page, errors, ctx} = await openApp(b, {tips: true});
+      await page.waitForTimeout(600);
+      const tip = () => page.evaluate(() => (!$('#tipBar') || $('#tipBar').hidden ? null : $('#tipBar').dataset.tip));
+      const r = await page.evaluate(() => ({
+        sheet: window.__sheet ? window.__sheet.state : null,
+        tools: $('#mPanel').classList.contains('shut') && $('#mToggle').getAttribute('aria-expanded') === 'false'
+      }));
+      check(r.sheet === 'peek' && r.tools, 'the panel starts lowered and the map buttons tucked away', r);
+      check((await tip()) === 'tools', 'the first tip says where the map buttons went', await tip());
+      const clear = await page.evaluate(() => {
+        const t = $('#tipBar').getBoundingClientRect(),
+          m = $('#mToggle').getBoundingClientRect();
+        return t.right <= m.left || t.top >= m.bottom;
+      });
+      check(clear, 'the tip doesn’t cover the tools button');
+      await page.click('#tipBar [data-tip-ok]');
+      check((await tip()) === 'sheet', 'Got it moves on to the next tip', await tip());
+      await page.click('#tipBar [data-tip-ok]');
+      check((await tip()) === null, 'then the map is clear', await tip());
+      await page.click('#vAct');
+      await page.waitForTimeout(200);
+      check((await tip()) === 'activity', 'Activity has its own tip', await tip());
+      const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('milestone-tips')));
+      check(kept.tools && kept.sheet && !kept.activity, 'seen tips are remembered on the phone', kept);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
   {
     name: 'page structure',
     async run(b) {

@@ -19,6 +19,9 @@ Both are worked on in one chat, "App Development", for refinements and fixes.
 - New logic is TypeScript in `src/`, bundled into `js/planner.js` by `npm run build` (never edit that file by hand).
 - `sw.js`: **bump `VERSION` (`milestone-vNN`) on every change**, or phones keep the old copy. It lists every script.
 - The design and history of the big rebuild (Dec 2026) is in `docs/rebuild/` (01–09).
+- Pravin wants it to open clean: the panel lowered (`SHEET.state` 'peek' in `js/phone.js`) and the map buttons
+  tucked under the tools button (`#mPanel.shut`). One-time tips (`js/tips.js`) say where things went; tests mark them
+  as seen unless a test passes `{tips: true}`.
 
 ## Data safety
 - Anything that deletes or replaces your data asks first (`confirmBox()` in `js/core.js`), offers Undo on the status
@@ -42,4 +45,5 @@ coach › Code › Deploy.
 - Commit as `-c user.name=Claude -c user.email=noreply@anthropic.com`; push with `git -c push.negotiate=true push`.
 - Tags and new branches are refused (403): use commit hashes as restore points.
 - Restore points: `526b104` (before the Activity work), `82b6f7b` (v62, the finished app on 2 Dec 2026), `6d5ff5b`
-  (v64, before the loop fix), `0819e46` (v65, round routes without dead-end branches, 4 Dec), `b648d48` (v66, before the delete safety net), `815d9e2` (v67, before the Undo fixes of 4 Dec).
+  (v64, before the loop fix), `0819e46` (v65, round routes without dead-end branches, 4 Dec), `b648d48` (v66, before the delete safety net), `815d9e2` (v67, before the Undo fixes of 4 Dec),
+  `703a422` (v70, before the one-time tips and tidy-up).

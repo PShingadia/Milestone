@@ -34,6 +34,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | `js/trip.js` | Your progress while tracking (miles done and to go, next stop), and Find a bed near me. |
 | `js/stay.js` | Places to stay (OpenStreetMap, with a Photon backup) for the nights in Your trip, and Day 1 / Day 2 timing taken from it. |
 | `js/fold.js` | Folding sections and their one-line summaries. |
+| `js/tips.js` | One-time tips (where the map buttons went, dragging the panel, Activity), remembered on the phone; add one in `TIPS`. |
 | `css/app.css` | All styles. |
 | `sw.js` | Offline support. **Bump `VERSION` when you change any file**, or phones keep the old copy. Lists every script. |
 | `supabase/functions/coach/index.ts` | Ask Claude's instructions and reply filter (deployed by hand, see below). |
