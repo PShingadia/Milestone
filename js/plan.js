@@ -186,7 +186,9 @@ async function plan(opt) {
       res = await planVia(T, act, trip, vias, brg);
       if (trip === 'full' && res.place) place = res.place;
     } else if (trip === 'round') {
-      res = await best((b, q) => planRound(T, act, b, q), T, brg, fixed);
+      res = await best((b, q) => planRound(T, act, b, q), T, brg, fixed, true);
+      if (res.rep / res.km > 0.15)
+        note += `About ${(res.rep / KM).toFixed(1)} mi of this loop goes there and back on the same path. Tap "Another route" for a different one. `;
     } else if (trip === 'half') {
       res = await best((b, q) => planLine(T / 2, act, b, 'Finding a turnaround point', q), T / 2, brg, fixed);
     } else if (trip === 'to') {
@@ -283,7 +285,7 @@ async function plan(opt) {
         try {
           const r2 =
             trip === 'round'
-              ? await best((b, q) => planRound(T2, act, b, q), T2, brg, fixed)
+              ? await best((b, q) => planRound(T2, act, b, q), T2, brg, fixed, true)
               : await best((b, q) => planLine(T2 / 2, act, b, 'Finding a turnaround point', q), T2 / 2, brg, fixed);
           const d2 = await applyStops({
             ...d,

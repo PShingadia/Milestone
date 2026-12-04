@@ -61,6 +61,8 @@ needs no build. `npm test` fails if the built file is out of date.
 - `src/glance.ts`: Trip at a glance: the route as a timeline (S start, P pub, C café, H the night, F finish) with a
   solid arrow, miles and time between each, and whether pubs and cafés are open when you get there. Ready to go shows
   it; the Stops section shows the same timeline with an ✕ on each stop you added.
+- `src/loop.ts`: Round-route checks: how much of a loop is walked twice, and the dead-end branches at turning points
+  (where the planner moves a turning point onto the junction and plans again; `js/core.js` routeLoop).
 - `src/askClaude.ts`: Ask Claude: what Claude is told about the trip, checking its reply, and whether a change is
   shown first with Apply/Cancel (a new trip, or the trip changed while Claude was answering) or applied at once.
 - `src/browser.ts`: puts them on the page as `TripModel`, `Planner`, `Itinerary`, `Ready`, `AskClaude` and `Glance`.
@@ -102,6 +104,10 @@ They open the real app in a headless browser at phone size, with a stand-in map 
 - **Activity**: recording while out and surviving a reload, Done it from the recording, two-day trips a day at a time
   or both, Stop discarding the recording, Do it again, a goal, backup and Restore from Momentum
 - **snapshot of planned trips**: the text of every section for 16 trips, compared with `tests/snapshot.json`
+
+`node --experimental-strip-types tests/loops.js [out.json]` plans 16 loops on a stand-in path network with dead ends and
+reports how much of each is walked twice and how many route requests it took; run it before and after a change to
+round-route planning.
 
 `node tests/baseline.js <dir>` saves timings and screenshots of four trips; run it before and after a change to the
 look (identical screenshots prove a style clean-up changed nothing).

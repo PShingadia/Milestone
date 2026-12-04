@@ -522,7 +522,8 @@ function prefs() {
   return {diff: val('diff'), country: $('#country').checked, act: val('act')};
 }
 /* Scores a candidate route against what was asked for: lower is better. Penalises missing the distance
-   (asym: going over counts more than falling short), the wrong hilliness, and too little countryside. */
+   (asym: going over counts more than falling short), the wrong hilliness, too little countryside, and (round
+   routes) ground walked twice. */
 function quality(r, T, P, asym) {
   const e = asym ? (r.km > T ? ((r.km - T) / T) * 1.6 : (T - r.km) / T) : Math.abs(r.km - T) / T;
   let q = e * 2;
@@ -533,11 +534,12 @@ function quality(r, T, P, asym) {
     if (P.diff === 'hard') q -= Math.min(f, 400) / 4000;
   }
   if (P.country && r.rural != null) q += (1 - r.rural) * 0.6;
+  if (r.rep) q += (r.rep / r.km) * 2.5; // loops only: ground walked twice (10% repeated counts like 12% off the distance)
   return q;
 }
 
 /* ---------- planners ---------- */
-async function fit(make, target, act, label, quiet) {
+async function fit(make, target, act, label, quiet, go = route) {
   let s = 1,
     off = 0,
     best = null,
@@ -546,7 +548,7 @@ async function fit(make, target, act, label, quiet) {
     if (!quiet) statusMsg(`${label} (attempt ${i + 1})…`, 'busy');
     let r;
     try {
-      r = await route(make(s, off), act);
+      r = await go(make(s, off), act);
     } catch (e) {
       if (++fails > 3) throw e;
       off += 40;
@@ -572,19 +574,48 @@ function planRound(T, act, brg, q) {
     T,
     act,
     'Drawing your loop',
-    q
+    q,
+    routeLoop
   );
+}
+/* A loop through the given points, without dead-end branches where it can: if the route walks up a path to a turning
+   point and back down the same way, that turning point moves to the junction the branch leaves from and the loop is
+   planned once more, kept if it repeats less. Adds rep: km walked twice (see src/loop.ts). fit() then rescales the
+   loop to the distance, so a trimmed loop still comes out the right length. */
+async function routeLoop(pts, act) {
+  let r = await route(pts, act);
+  r.rep = Loop.repeatKm(r.coords);
+  const sp = r.rep > 0.2 && r.rep / r.km > 0.06 ? Loop.spurs(r.coords, pts) : []; // small repeats aren’t worth a second request
+  if (sp.length) {
+    const p2 = pts.slice();
+    sp.forEach(x => (p2[x.at] = x.base));
+    try {
+      const r2 = await route(p2, act);
+      r2.rep = Loop.repeatKm(r2.coords);
+      if (r2.rep < r.rep) r = r2;
+    } catch (e) {}
+  }
+  return r;
 }
 /* Straight out on a bearing until the route distance fits (used for half way & back and one-way trips). */
 function planLine(T, act, brg, label, q) {
   return fit((s, o) => [start, dest(start, brg + o, (T / 1.3) * s)], T, act, label, q);
 }
-/* When difficulty or countryside matters, plans several routes on different bearings at once and keeps the best
-   by quality(). Otherwise plans just one. */
-async function best(fn, T, brg, fixed) {
+/* When difficulty or countryside matters, plans several routes on different bearings at once and keeps the best by
+   quality(). Otherwise plans one, and for a loop that still doubles back, two more on other bearings. */
+async function best(fn, T, brg, fixed, loop) {
   const P = prefs(),
     n = P.diff === 'any' && !P.country ? 1 : P.diff === 'hard' ? 5 : 3;
-  if (n === 1) return fn(brg, false);
+  if (n === 1) {
+    const r = await fn(brg, false);
+    // a loop that still doubles back by more than 8%: try two other directions as well and keep the best
+    if (!loop || !(r.rep / r.km > 0.08)) return r;
+    statusMsg('Looking for a loop that doesn’t double back…', 'busy');
+    const more = await Promise.allSettled([brg + 120, brg + 240].map(b => fn(fixed ? brg + (b - brg) / 4 : b, true)));
+    const ok = [r, ...more.filter(x => x.status === 'fulfilled').map(x => x.value)];
+    ok.forEach(x => (x.q = quality(x, T, P)));
+    return ok.sort((a, b) => a.q - b.q)[0];
+  }
   const brs = fixed
     ? (n === 5 ? [-50, -25, 0, 25, 50] : [-35, 0, 35]).map(x => brg + x)
     : Array.from({length: n}, (_, i) => brg + (i * 360) / n);
