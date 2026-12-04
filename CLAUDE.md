@@ -35,4 +35,5 @@ coach › Code › Deploy.
 ## Git
 - Commit as `-c user.name=Claude -c user.email=noreply@anthropic.com`; push with `git -c push.negotiate=true push`.
 - Tags and new branches are refused (403): use commit hashes as restore points.
-- Restore points: `526b104` (before the Activity work), `82b6f7b` (v62, the finished app on 2 Dec 2026).
+- Restore points: `526b104` (before the Activity work), `82b6f7b` (v62, the finished app on 2 Dec 2026), `6d5ff5b`
+  (v64, before the loop fix), `0819e46` (v65, round routes without dead-end branches, 4 Dec).
