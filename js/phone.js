@@ -126,7 +126,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---- phones: full-screen map with a pull-up panel ---- */
-const SHEET = {on: false, state: 'mid', y: 0};
+const SHEET = {on: false, state: 'peek', y: 0}; // opens lowered: map clear, panel pulled up when wanted
 function sheetGeom() {
   const side = $('.side'),
     H = side.offsetHeight,
