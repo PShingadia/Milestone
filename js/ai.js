@@ -295,8 +295,17 @@ document.addEventListener('click', async e => {
     $('#aiOut').insertAdjacentHTML('beforeend', '<p class="aires">Nothing changed.</p>');
     return;
   }
+  // keep the route as it was, so the change can be undone
+  const prev = last && last.data ? {route: routeCopy(last.data), label: $('#startIn').value} : null;
   const said = await aiDo(c, ++AI.turn);
   if (AI.speak) voiceSay(said.join(' '));
+  if (prev && last && last.data && last.data.t !== prev.route.t)
+    statusMsg('Route changed by Ask Claude.', '', () => {
+      start = null;
+      setStart(prev.route.start, prev.label || 'Start');
+      render({...prev.route, sig: null}, false);
+      statusMsg('Back to your previous route.');
+    });
 });
 /* Sends your request to Claude (through the Supabase function) and acts on the reply. */
 async function aiSend(text, spoken) {

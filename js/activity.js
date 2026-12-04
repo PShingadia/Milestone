@@ -656,7 +656,7 @@ document.addEventListener('submit', async e => {
   if (AI.speak) voiceSay(msg);
   const stx = $('#status');
   if (stx && !document.body.classList.contains('v-act'))
-    stx.insertAdjacentHTML('beforeend', ' <button type="button" class="linkbtn" data-goact>See Activity</button>');
+    stx.insertAdjacentHTML('beforeend', ' <button type="button" class="pill" data-goact>See Activity</button>');
 });
 const ACTPER_KEY = 'milestone-act-period';
 /* ---- Goals: miles to aim for in a week, month or year (each optional), shown against the period you're viewing ---- */
@@ -694,15 +694,21 @@ document.addEventListener('click', e => {
     $('#goalIn').focus();
     return;
   }
+  const before = {...g};
   if (save) {
     const v = Math.round(+$('#goalIn').value);
     if (!(v > 0)) return statusMsg('Enter how many miles you’d like to do.', 'err');
     g[per] = v;
   } else delete g[per];
-  try {
-    localStorage.setItem(GOALKEY, JSON.stringify(g));
-  } catch (x) {}
-  renderDone();
+  const put = x => {
+    try {
+      localStorage.setItem(GOALKEY, JSON.stringify(x));
+    } catch (err) {}
+    renderDone();
+  };
+  put(g);
+  // turning a goal off is one tap, so it can be undone
+  if (off) statusMsg(`Your ${per}ly goal is off.`, '', () => put(before));
 });
 const monOf = ds => {
   const d = new Date(ds + 'T12:00:00');

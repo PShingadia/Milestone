@@ -522,6 +522,18 @@ const TESTS = [
       check(w.done === 0 && w.shown, 'a deleted walk is in Recently deleted', w);
       await run(() => $('#binWalks [data-binrestore]').click(), null, 400);
       check((await page.evaluate(() => getDone().length)) === 1, 'Restore puts the walk back in the log');
+      // turning a mileage goal off can be undone
+      await run(() => {
+        localStorage.setItem('milestone-act-period', 'week');
+        localStorage.setItem('milestone-goal', JSON.stringify({week: 20}));
+        renderDone();
+      });
+      await run(() => $('[data-goal]').click(), null, 200);
+      await run(() => $('[data-goaloff]').click(), null, 300);
+      const g1 = await page.evaluate(() => ({goal: getGoals().week, undo: !!$('#status .undo')}));
+      check(!g1.goal && g1.undo, 'turning a goal off offers Undo', g1);
+      await run(() => $('#status .undo').click(), null, 300);
+      check((await page.evaluate(() => getGoals().week)) === 20, 'Undo puts the goal back');
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }

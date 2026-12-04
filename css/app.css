@@ -1741,9 +1741,9 @@ body.sheet-mode .leaflet-bottom {
   border: 0;
   background: none;
   color: #c6f432;
-  text-decoration: underline;
+  text-decoration: none;
   font:
-    12px Inter,
+    600 12px Inter,
     sans-serif;
   cursor: pointer;
   padding: 4px;
