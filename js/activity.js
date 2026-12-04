@@ -403,6 +403,29 @@ function doAgain(r) {
   render({...k.route, sig: null}, false);
   statusMsg(`The same route as on ${ukDate(r.date)}. Check Your trip, then Let’s go.`);
 }
+/* A deleted walk or ride put back (from Recently deleted): back in the log and, if it had gone to Momentum, sent again. */
+async function restoreWalk(r) {
+  const a = getDone();
+  if (!a.some(e => e.id === r.id)) {
+    a.push(r);
+    a.sort((x, y) => (x.date === y.date ? y.at - x.at : x.date < y.date ? 1 : -1));
+    putDone(a);
+    renderDone();
+  }
+  if (r.sent)
+    try {
+      await sendToMomentum(r);
+    } catch (e) {
+      const b = getDone(),
+        k = b.findIndex(x => x.id === r.id);
+      if (k >= 0) {
+        b[k] = {...b[k], sent: false};
+        putDone(b);
+        renderDone();
+      }
+      statusMsg('Restored here. Sign in in Ask Claude to put it back in Momentum too, then tap Send.', 'err');
+    }
+}
 /* ---- Backup and restore: the log lives on this phone; a copy goes to your Momentum account ---- */
 /* The whole log (without tracks, to keep it small) as one document in your account, a few seconds after it changes,
    if you're signed in. Entries also sent to Momentum carry their own details (sendToMomentum). */
@@ -460,7 +483,21 @@ async function restoreLog() {
     const a = getDone(),
       have = new Set(a.map(x => x.id)),
       add = [];
+    let routes = 0;
     for (const row of r.data || []) {
+      // saved routes and Recently deleted (saved.js backupSavedSoon): add any not on this phone
+      if (row.col === 'milestone' && row.id === 'saved' && row.data) {
+        const sv = getSaved(),
+          ts = new Set(sv.map(x => x.t)),
+          nr = (row.data.routes || []).filter(x => x && !ts.has(x.t));
+        routes = nr.length;
+        if (nr.length) {
+          putSaved(sv.concat(nr));
+          renderSaved();
+          setSaved();
+        }
+        putBin(Bin.merge(getBin(), row.data.bin || []));
+      }
       if (row.col === 'exercise' && row.data && row.data.source === 'milestone' && !have.has(row.id)) {
         add.push(fromMomentum(row.id, row.data));
         have.add(row.id);
@@ -472,11 +509,19 @@ async function restoreLog() {
             have.add(e.id);
           }
     }
-    if (!add.length) return statusMsg('Nothing to restore: everything in your account is already here.');
-    const all = a.concat(add).sort((x, y) => (x.date === y.date ? y.at - x.at : x.date < y.date ? 1 : -1));
-    putDone(all);
-    renderDone();
-    statusMsg(`Restored ${add.length} from your account.`);
+    if (!add.length && !routes) return statusMsg('Nothing to restore: everything in your account is already here.');
+    if (add.length) {
+      const all = a.concat(add).sort((x, y) => (x.date === y.date ? y.at - x.at : x.date < y.date ? 1 : -1));
+      putDone(all);
+      renderDone();
+    }
+    statusMsg(
+      'Restored ' +
+        [add.length ? add.length + ' walk' + (add.length === 1 ? '' : 's') + ' or ride' + (add.length === 1 ? '' : 's') : '', routes ? routes + ' saved route' + (routes === 1 ? '' : 's') : '']
+          .filter(Boolean)
+          .join(' and ') +
+        ' from your account.'
+    );
   } catch (e) {
     statusMsg('Couldn’t reach your Momentum account. Try again later.', 'err');
   }
@@ -756,6 +801,7 @@ function renderDone() {
    <div class="pills">${r.sent ? `<span class="pill okp">✓ In Momentum</span>` : `<button type="button" class="pill hot" data-dnsend="${i}">Send to Momentum</button>`}${r.track ? `<button type="button" class="pill" data-dnmap="${i}">${ic('route')}Map</button>` : ''}${r.routeId && kept.has(r.routeId) ? `<button type="button" class="pill" data-dnagain="${i}">${ic('reset')}Do it again</button>` : ''}</div></div></div></div>`
     )
     .join('');
+  renderBins();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-actper]');
@@ -850,11 +896,21 @@ document.addEventListener('click', async e => {
     }
   }
   if (x) {
-    const r = a.splice(+x.dataset.dndel, 1)[0];
-    putDone(a);
+    const r0 = a[+x.dataset.dndel];
+    if (!r0) return;
+    const ok = await confirmBox(
+      `Delete ${r0.name || 'this walk or ride'} (${ukDate(r0.date)})?` + (r0.sent ? ' It comes off Momentum’s Exercise tab too.' : '') + ' You can restore it for 30 days.'
+    );
+    if (!ok) return;
+    const b = getDone(),
+      j = b.findIndex(e2 => e2.id === r0.id);
+    if (j < 0) return;
+    const r = b.splice(j, 1)[0];
+    putDone(b);
     renderDone();
-    statusMsg(r && r.sent ? 'Deleted here and from Momentum.' : 'Deleted.');
-    if (r && r.sent)
+    const bid = binAdd('walk', `${r.name || 'Walk or ride'} · ${ukDate(r.date)}`, r);
+    statusMsg(r.sent ? 'Deleted here and from Momentum.' : 'Deleted.', '', () => binRestore(bid));
+    if (r.sent)
       try {
         const ss = await aiSession();
         if (ss) {

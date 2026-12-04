@@ -482,6 +482,51 @@ const TESTS = [
     }
   },
   {
+    name: 'deleting is safe: asks first, Undo, Recently deleted, Restore',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(s => {
+        pick(s);
+        choose({trip: 'round', miles: 5});
+      }, FARNBOROUGH);
+      await run(() => plan(), null, 5000);
+      await run(() => toggleSave());
+      const n = () => page.evaluate(() => getSaved().length);
+      check((await n()) === 1, 'a saved route', await n());
+      // swipe Delete, then Cancel: nothing changes
+      await run(() => $('#savedList [data-del]').click(), null, 300);
+      check(await page.evaluate(() => !!document.querySelector('.cfm')), 'Delete asks “Are you sure?” first');
+      await run(() => document.querySelector('[data-cf="0"]').click(), null, 300);
+      check((await n()) === 1, 'Cancel keeps the route', await n());
+      // Delete for real: gone, in Recently deleted, and Undo brings it back
+      await run(() => $('#savedList [data-del]').click(), null, 300);
+      await run(() => document.querySelector('[data-cf="1"]').click(), null, 400);
+      const after = await page.evaluate(() => ({saved: getSaved().length, bin: getBin().length, binShown: !!$('#binRoutes [data-binrestore]'), undo: !!$('#status .undo')}));
+      check(after.saved === 0 && after.bin === 1 && after.binShown && after.undo, 'deleted: kept in Recently deleted, with Undo', after);
+      await run(() => $('#status .undo').click(), null, 400);
+      check((await n()) === 1 && (await page.evaluate(() => getBin().length)) === 0, 'Undo puts the route back', await n());
+      // un-saving with the Saved button also asks, and Restore from Recently deleted works
+      await run(() => toggleSave(), null, 300);
+      check(await page.evaluate(() => !!document.querySelector('.cfm')), 'tapping Saved to un-save asks first');
+      await run(() => document.querySelector('[data-cf="1"]').click(), null, 400);
+      await run(() => $('#binRoutes [data-binrestore]').click(), null, 400);
+      check((await n()) === 1, 'Restore from Recently deleted puts it back', await n());
+      // a walk: logged, deleted (asks), in Recently deleted, restored
+      await run(() => {
+        putDone([{id: 'ms-test', date: '2026-12-01', name: 'Test walk', act: 'hike', mi: 4, ft: 200, mins: 80, kcal: 300, intensity: 'moderate', at: 1}]);
+        renderDone();
+      });
+      await run(() => $('#doneList [data-dndel]').click(), null, 300);
+      await run(() => document.querySelector('[data-cf="1"]').click(), null, 400);
+      const w = await page.evaluate(() => ({done: getDone().length, shown: !!$('#binWalks [data-binrestore]')}));
+      check(w.done === 0 && w.shown, 'a deleted walk is in Recently deleted', w);
+      await run(() => $('#binWalks [data-binrestore]').click(), null, 400);
+      check((await page.evaluate(() => getDone().length)) === 1, 'Restore puts the walk back in the log');
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'a hotel, then a different Day 1',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

@@ -108,6 +108,18 @@
     spurs: () => spurs
   });
 
+  // src/bin.ts
+  var exports_bin = {};
+  __export(exports_bin, {
+    DAYS: () => DAYS,
+    MAX: () => MAX,
+    add: () => add,
+    merge: () => merge,
+    prune: () => prune,
+    take: () => take,
+    when: () => when
+  });
+
   // src/trip.ts
   var DEFAULT_PREFS = {
     act: "hike",
@@ -1374,6 +1386,39 @@
     return out;
   }
 
+  // src/bin.ts
+  var DAYS = 30;
+  var MAX = 50;
+  function prune(bin, now = Date.now()) {
+    const cut = now - DAYS * 86400000;
+    return bin.filter((x) => x && x.at > cut).slice(0, MAX);
+  }
+  function add(bin, kind, name, data, now = Date.now()) {
+    const id = kind + "-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+    return prune([{ id, kind, name, at: now, data }, ...bin], now);
+  }
+  function take(bin, id) {
+    const item = bin.find((x) => x.id === id) || null;
+    return { item, rest: bin.filter((x) => x.id !== id) };
+  }
+  function merge(a, b, now = Date.now()) {
+    const seen = new Set, out = [];
+    for (const x of [...a, ...b].sort((p, q) => q.at - p.at))
+      if (x && x.id && !seen.has(x.id)) {
+        seen.add(x.id);
+        out.push(x);
+      }
+    return prune(out, now);
+  }
+  function when(at, now = Date.now()) {
+    const d = new Date(at), day = (x) => x.toDateString(), t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    if (day(d) === day(new Date(now)))
+      return "Today " + t;
+    if (day(d) === day(new Date(now - 86400000)))
+      return "Yesterday " + t;
+    return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  }
+
   // src/browser.ts
   var g = globalThis;
   g.TripModel = exports_trip;
@@ -1383,6 +1428,7 @@
   g.AskClaude = exports_askClaude;
   g.Glance = exports_glance;
   g.Loop = exports_loop;
+  g.Bin = exports_bin;
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", hook);
   else

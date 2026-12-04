@@ -123,6 +123,9 @@ function cancelPlan(msg) {
 /* Plans a route from the current options and draws it. opt.again: try a different route; opt.stayPick: end Day 1
    at this place to stay (half way & back, full distance). */
 async function plan(opt) {
+  // out on a route that isn't saved: replacing it loses it, so ask first (a logged route is kept in Activity anyway)
+  if (GOSTATE === 'going' && last && last.data && !getSaved().some(x => x.t === last.data.t))
+    if (!(await confirmBox('You’re out on this route and it isn’t saved. Plan a new one and replace it?', 'Replace'))) return;
   const again = !!(opt && opt.again),
     ws = again && last && last.data ? last.data.stops || [] : wantedStops();
   // Ask Claude's café or pub is a one-off: planned now, then cleared

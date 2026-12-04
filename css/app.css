@@ -3787,3 +3787,75 @@ body.v-act #readyStep {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* ---- "Are you sure?" box and Undo (core.js confirmBox, statusMsg) ---- */
+.cfm-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.cfm {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 20px;
+}
+.cfm p {
+  margin: 0 0 18px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.cfm-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.cfm-btns .pill {
+  justify-content: center;
+  min-height: 46px;
+  font-size: 15px;
+}
+.cfm-btns .cfm-ok {
+  background: #e5484d;
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+}
+.status .undo {
+  margin-left: auto;
+  flex: none;
+}
+/* Recently deleted lists (saved routes, activity) */
+.binlist {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.binlist .actsub {
+  margin-top: 0;
+}
+.binrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.binrow .t {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+.binrow small {
+  display: block;
+  color: var(--mute);
+  font-size: 12px;
+  margin-top: 2px;
+}

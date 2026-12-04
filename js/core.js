@@ -272,7 +272,8 @@ let PLANGEN = 0,
   PLANNING = 0,
   STALE = 0;
 /* Shows a message in the status bar. kind: 'busy' (spinner, stays up), 'err' (red, 9 s) or nothing (5 s). */
-function statusMsg(m, kind) {
+/* The line of news under the map. undo: a function for an Undo button (after a delete); the line then stays 8 s. */
+function statusMsg(m, kind, undo) {
   clearTimeout(statusMsg.t);
   if (kind === 'busy' && !PLANNING && Date.now() < STALE) return;
   const s = $('#status');
@@ -285,8 +286,20 @@ function statusMsg(m, kind) {
   s.className = 'status' + (kind === 'err' ? ' err' : '');
   s.innerHTML = (kind === 'busy' ? '<span class="spin"></span>' : '') + '<span></span>';
   s.lastChild.textContent = m;
+  if (undo) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill undo';
+    b.textContent = 'Undo';
+    b.onclick = () => {
+      clearTimeout(statusMsg.t);
+      s.innerHTML = '';
+      undo();
+    };
+    s.appendChild(b);
+  }
   if (kind !== 'busy') {
-    const keep = kind === 'err' ? 9000 : 5000;
+    const keep = undo ? 8000 : kind === 'err' ? 9000 : 5000;
     statusMsg.t = setTimeout(() => {
       s.classList.add('fade');
       statusMsg.t = setTimeout(() => {
@@ -678,4 +691,24 @@ async function planToEnd(T, act, brg, anyDir, kind) {
 function setRadio(n, v) {
   const el = document.querySelector(`input[name=${n}][value="${v}"]`);
   if (el) el.checked = true;
+}
+
+/* "Are you sure?" before anything is deleted or replaced. Resolves true when confirmed. */
+function confirmBox(msg, ok = 'Delete') {
+  return new Promise(done => {
+    const ov = document.createElement('div');
+    ov.className = 'cfm-ov';
+    ov.innerHTML = `<div class="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfmMsg"><p id="cfmMsg">${esc(msg)}</p><div class="cfm-btns"><button type="button" class="pill" data-cf="0">Cancel</button><button type="button" class="pill cfm-ok" data-cf="1">${esc(ok)}</button></div></div>`;
+    const close = v => {
+      ov.remove();
+      done(v);
+    };
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('[data-cf]');
+      if (b) close(b.dataset.cf === '1');
+      else if (e.target === ov) close(false);
+    });
+    document.body.appendChild(ov);
+    ov.querySelector('[data-cf="0"]').focus();
+  });
 }

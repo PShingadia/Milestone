@@ -61,6 +61,8 @@ needs no build. `npm test` fails if the built file is out of date.
 - `src/glance.ts`: Trip at a glance: the route as a timeline (S start, P pub, C café, H the night, F finish) with a
   solid arrow, miles and time between each, and whether pubs and cafés are open when you get there. Ready to go shows
   it; the Stops section shows the same timeline with an ✕ on each stop you added.
+- `src/bin.ts`: Recently deleted: deleted saved routes and walks kept 30 days (newest first, at most 50), with Restore.
+  Storage, the account copy and the lists are in `js/saved.js`; "Are you sure?" is `confirmBox()` in `js/core.js`.
 - `src/loop.ts`: Round-route checks: how much of a loop is walked twice, and the dead-end branches at turning points
   (where the planner moves a turning point onto the junction and plans again; `js/core.js` routeLoop).
 - `src/askClaude.ts`: Ask Claude: what Claude is told about the trip, checking its reply, and whether a change is

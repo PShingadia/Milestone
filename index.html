@@ -256,15 +256,15 @@
   </div></section>
 
   <section id="savedSec" hidden>
-  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-save"/></svg>Saved routes</p><p class="secdesc">Routes you’ve kept to do again</p></div><div id="savedList"></div></div></section>
+  <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-save"/></svg>Saved routes</p><p class="secdesc">Routes you’ve kept to do again</p></div><div id="savedList"></div><div id="binRoutes"></div></div></section>
 
   <section id="doneSec">
   <div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-flag"/></svg>Activity</p><p class="secdesc">Walks and rides you’ve done, and what Momentum gets from each</p></div>
   <div id="actStats"></div>
   <button class="donebtn imp" id="gpxImpBtn" type="button" style="margin-top:16px">⤒ Import a finished walk or ride</button>
   <p class="note" style="margin:8px 2px 0">Use a GPX file from Komoot (Profile › Completed › Download GPX file), Strava or your watch. Milestone reads the distance, climbing, time and date.</p>
-  <input type="file" id="gpxFile" hidden><p class="actsub" id="actTripsLbl" hidden>Your trips</p><div id="doneList"></div>
-  <div class="actrestore" id="actBackup"><p class="note">New phone, or cleared Safari? Bring back your walks and rides from your Momentum account.</p><button type="button" class="pill" id="restoreBtn"><svg class="ic"><use href="#i-dl"/></svg>Restore from Momentum</button></div></div></section>
+  <input type="file" id="gpxFile" hidden><p class="actsub" id="actTripsLbl" hidden>Your trips</p><div id="doneList"></div><div id="binWalks"></div>
+  <div class="actrestore" id="actBackup"><p class="note">New phone, or cleared Safari? Bring back your walks, rides and saved routes from your Momentum account.</p><button type="button" class="pill" id="restoreBtn"><svg class="ic"><use href="#i-dl"/></svg>Restore from Momentum</button></div></div></section>
 
   <section id="aiSec">
   <div class="card aicard"><div class="sechead"><p class="seclbl"><span class="aibadge">AI</span>Ask Claude</p><p class="secdesc">Plan, change or rescue a route just by asking</p></div>

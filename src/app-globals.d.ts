@@ -7,7 +7,7 @@ declare function val(name: string): string;
 declare function setRadio(name: string, value: string): void;
 declare function ic(name: string): string;
 declare function esc(s: unknown): string;
-declare function statusMsg(t: string, kind?: string): void;
+declare function statusMsg(t: string, kind?: string, undo?: () => void): void;
 declare function hav(a: {lat: number; lon: number}, b: {lat: number; lon: number}): number;
 declare let start: {lat: number; lon: number; name?: string} | null;
 /* stops.js */
