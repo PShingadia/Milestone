@@ -164,12 +164,12 @@ sIn.addEventListener('blur', () =>
     searchMini();
   }, 150)
 );
-/* once a start is chosen the map tools slide away (the tools button brings them back); the plan summary updates */
+/* the map tools start tucked away (the tools button brings them out); choosing a start tucks them away again; the plan summary updates */
 function searchMini() {
   const k = start ? start.lat + ',' + start.lon : '';
   if (k !== searchMini.k) {
     searchMini.k = k;
-    mapTools(!start);
+    if (start) mapTools(false);
   }
   summary();
 }
