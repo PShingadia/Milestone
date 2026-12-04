@@ -1,15 +1,15 @@
 /* Plan your trip (step 1 of 3): the choices, and what follows from them.
 
-   The page (index.html) lays the card out in order:
-     How long          Single day / Two days (two days: where Day 1 ends)
+   The page (index.html) asks three things, then everything else is folded under More choices:
      Start             search, My location
-     Activity          Hike / Road bike / Trail bike
-     Setting off       date and time
-     Trip type         Round / Half way & back / Full distance / To a place (+ where to, finish at)
-     Distance          total for the whole trip (To a place: set by the destination)
-     More options      difficulty, countryside, direction
-     At the finish     Home the same day / Stay at the finish (only when the route ends away from the start);
-                       setting off next morning, when there's a night
+     Walk or ride      Hike / Road bike / Trail bike
+     How far           total for the whole trip (To a place: set by the destination)
+     More choices      folded; its closed line says what's chosen, e.g. "Round · 1 day · leaving now"
+       Trip type       Round / Half way & back / Full distance / To a place (+ where to, getting home)
+       How long        Single day / Two days (two days: where Day 1 ends)
+       Setting off     date and time; setting off next morning, when there's a night
+       At the finish   Home the same day / Stay at the finish (only when the route ends away from the start)
+       Difficulty, countryside, direction
 
    This module reads those choices (prefs), keeps the new ones on the phone, shows only what applies (ui), tells the
    planner in plan.js which nights it routes itself (overnightPlanned, nightOnWay), and keeps the route on screen when
@@ -183,15 +183,28 @@ export function ui(): void {
   );
   show('leave2Row', nights(p) > 0);
   text('distToHint', roughly(p));
-  text('distLbl', two ? 'Total distance (both days)' : 'Total distance');
-  // More options' summary
+  text('distLbl', two ? 'How far (both days)' : 'How far');
+  // More choices' closed line: what's chosen there, so nothing applies unseen
   const diff: Record<string, string> = {easy: 'Easy', mod: 'Moderate', hard: 'Challenging'},
-    dirs: Record<string, string> = {0: 'Head north', 90: 'Head east', 180: 'Head south', 270: 'Head west'};
+    dirs: Record<string, string> = {0: 'Head north', 90: 'Head east', 180: 'Head south', 270: 'Head west'},
+    leaveAt = input('leaveIn')?.value,
+    leaveDay = input('leaveDay')?.value,
+    now = new Date(),
+    today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+    dayTxt = leaveDay && leaveDay !== today ? new Date(leaveDay + 'T12:00').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'}) + ' ' : '';
   text(
     'moreSum',
-    [diff[val('diff')] || '', (input('country') as HTMLInputElement).checked ? 'Countryside' : '', dirs[val('dir')] || '']
+    [
+      p.trip === 'to' ? 'To ' + (DEST ? DEST.name : 'a place') + (p.back ? ' and back' : '') : TRIP_NAME[p.trip],
+      two ? '2 days' : '1 day',
+      leaveAt || dayTxt ? 'leaving ' + dayTxt + (leaveAt || '') : 'leaving now',
+      staysAtFinish(p) ? 'stay at the finish' : '',
+      diff[val('diff')] || '',
+      (input('country') as HTMLInputElement).checked ? 'Countryside' : '',
+      dirs[val('dir')] || ''
+    ]
       .filter(Boolean)
-      .join(' · ') || 'Difficulty, countryside and direction'
+      .join(' · ')
   );
   // the folded card's summary, in the order of the card
   const TO = p.trip === 'to',

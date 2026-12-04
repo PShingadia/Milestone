@@ -67,6 +67,8 @@ async function openApp(browser, opts = {}) {
     // choose({days, trip, back, dest, finish, act, miles}): makes choices in Plan your trip, as tapping them would
     window.choose = o => {
       const tap = (n, v) => document.querySelector(`input[name=${n}][value="${v}"]`).click();
+      // all but activity and miles sit under More choices, which a person opens first
+      if (o.trip || o.dest || o.back != null || o.days || o.finish) moreOpen(true);
       if (o.act) tap('act', o.act);
       if (o.trip) tap('trip', o.trip);
       if (o.dest) setDest(o.dest);
@@ -161,12 +163,15 @@ const TESTS = [
         };
       });
       check(
-        r.card ===
-          'npStep startBlk actBlk tripBlk toBlk retBox distBlk moreBlk daysBlk leaveBlk finishBlk',
-        'Plan your trip, top to bottom: start, activity, trip type, where to (with its rough distance), distance, more options, how long, setting off (Day 2 too), at the finish',
+        r.card === 'npStep startBlk actBlk distBlk moreBlk',
+        'Plan your trip asks three things: start, walk or ride, how far; then More choices',
         r.card
       );
-      check(r.more === 'diffBlk countryBlk dirBlk', 'More options holds difficulty, countryside and direction', r.more);
+      check(
+        r.more === 'tripBlk toBlk retBox daysBlk leaveBlk finishBlk diffBlk countryBlk dirBlk',
+        'More choices holds trip type, where to, getting home, how long, setting off, at the finish, difficulty, countryside and direction',
+        r.more
+      );
       check(!r.gone.length, 'the old overnight controls and sections are gone', r.gone);
       check(!r.dupes.length, 'no duplicate ids on the page', r.dupes);
       check(!errors.length, 'no errors', errors);

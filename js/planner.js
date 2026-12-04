@@ -421,9 +421,17 @@
     text("finishHint", ends ? "You finish back at the start, so there’s no journey home to plan." : p.finishStay ? "Stay near the finish and head home the next morning. After planning, you choose where." : "Trains, buses and taxis home from the finish are shown after planning.");
     show("leave2Row", nights(p) > 0);
     text("distToHint", roughly(p));
-    text("distLbl", two ? "Total distance (both days)" : "Total distance");
-    const diff = { easy: "Easy", mod: "Moderate", hard: "Challenging" }, dirs = { 0: "Head north", 90: "Head east", 180: "Head south", 270: "Head west" };
-    text("moreSum", [diff[val("diff")] || "", input("country").checked ? "Countryside" : "", dirs[val("dir")] || ""].filter(Boolean).join(" · ") || "Difficulty, countryside and direction");
+    text("distLbl", two ? "How far (both days)" : "How far");
+    const diff = { easy: "Easy", mod: "Moderate", hard: "Challenging" }, dirs = { 0: "Head north", 90: "Head east", 180: "Head south", 270: "Head west" }, leaveAt = input("leaveIn")?.value, leaveDay2 = input("leaveDay")?.value, now = new Date, today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`, dayTxt = leaveDay2 && leaveDay2 !== today ? new Date(leaveDay2 + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " " : "";
+    text("moreSum", [
+      p.trip === "to" ? "To " + (DEST ? DEST.name : "a place") + (p.back ? " and back" : "") : TRIP_NAME[p.trip],
+      two ? "2 days" : "1 day",
+      leaveAt || dayTxt ? "leaving " + dayTxt + (leaveAt || "") : "leaving now",
+      staysAtFinish(p) ? "stay at the finish" : "",
+      diff[val("diff")] || "",
+      input("country").checked ? "Countryside" : "",
+      dirs[val("dir")] || ""
+    ].filter(Boolean).join(" · "));
     const TO = p.trip === "to", from = (input("startIn")?.value || "pinned start").split(",")[0], miles = input("miles")?.value;
     text("planSum", [
       start ? "From " + from : "Set your start",

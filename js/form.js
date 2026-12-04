@@ -125,7 +125,8 @@ function fmtTime(h) {
 }
 
 
-/* More options: everything beyond start and distance. Folded, it lists what's set so nothing applies unseen. */
+/* More choices: everything beyond start, walk or ride, and how far. Folded, its line says what's chosen, so nothing
+   applies unseen. */
 function moreOpen(open) {
   $('#moreBody').hidden = !open;
   $('#moreBtn').setAttribute('aria-expanded', String(open));

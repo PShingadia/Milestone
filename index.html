@@ -89,13 +89,26 @@
       <p class="hint" id="startHint">Search for a postcode or place, tap the map, or use your location.</p>
     </div>
     <div class="blk" id="actBlk">
-      <p class="lbl">Activity</p>
+      <p class="lbl">Walk or ride</p>
       <div class="opts">
         <label class="opt"><input type="radio" name="act" value="hike" checked><span><svg class="ic"><use href="#i-hike"/></svg>Hike</span></label>
         <label class="opt"><input type="radio" name="act" value="road"><span><svg class="ic"><use href="#i-bike"/></svg>Road bike</span></label>
         <label class="opt"><input type="radio" name="act" value="trail"><span><svg class="ic"><use href="#i-mtb"/></svg>Trail bike</span></label>
       </div>
     </div>
+    <div class="blk" id="distBlk">
+      <p class="lbl" id="distLbl">How far</p>
+      <div class="dist">
+        <button class="step" id="minus" type="button" aria-label="Fewer miles">−</button>
+        <div class="grow" style="text-align:center"><span class="num"><input type="number" id="miles" min="1" max="150" value="10" placeholder="–" inputmode="decimal" aria-label="Miles"><small>miles</small></span></div>
+        <button class="step" id="plus" type="button" aria-label="More miles">+</button>
+      </div>
+      <input type="range" id="milesR" min="1" max="100" value="10" aria-label="Distance slider">
+      <div class="presets" id="presets"></div>
+    </div>
+    <div class="more" id="moreBlk">
+      <button type="button" class="morebtn" id="moreBtn" aria-expanded="false" aria-controls="moreBody"><span class="mt">More choices</span><span class="ms" id="moreSum"></span><svg class="ic chev"><use href="#i-chevup"/></svg></button>
+      <div id="moreBody" hidden>
     <div class="blk" id="tripBlk">
       <p class="lbl">Trip type</p>
       <div class="opts four4">
@@ -136,19 +149,27 @@
       </div>
       <p class="hint">It may finish a little short or long so you end somewhere you can get home from.</p>
     </div>
-    <div class="blk" id="distBlk">
-      <p class="lbl" id="distLbl">Total distance</p>
-      <div class="dist">
-        <button class="step" id="minus" type="button" aria-label="Fewer miles">−</button>
-        <div class="grow" style="text-align:center"><span class="num"><input type="number" id="miles" min="1" max="150" value="10" placeholder="–" inputmode="decimal" aria-label="Miles"><small>miles</small></span></div>
-        <button class="step" id="plus" type="button" aria-label="More miles">+</button>
+    <div class="blk" id="daysBlk">
+      <p class="lbl">How long</p>
+      <div class="opts two"><label class="opt row"><input type="radio" name="days" value="1" checked><span><svg class="ic"><use href="#i-clock"/></svg>Single day</span></label><label class="opt row"><input type="radio" name="days" value="2"><span><svg class="ic"><use href="#i-bed"/></svg>Two days</span></label></div>
+      <p class="hint" id="daysHint">One day of walking or riding.</p>
+      <div id="day1Blk" hidden>
+        <p class="lbl" style="margin-top:14px">Where Day 1 ends</p>
+        <div class="opts two" id="day1Pick"><label class="opt row"><input type="radio" name="day1" value="auto" checked><span><svg class="ic"><use href="#i-route"/></svg>About half way</span></label><label class="opt row"><input type="radio" name="day1" value="own"><span><svg class="ic"><use href="#i-flag"/></svg>I’ll set the miles</span></label></div>
+        <div class="stayday" id="day1Own" hidden><span>Day 1 about</span><input type="number" id="day1Mi" min="1" max="150" step="0.5" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
+        <p class="hint" id="day1Hint"></p>
       </div>
-      <input type="range" id="milesR" min="1" max="100" value="10" aria-label="Distance slider">
-      <div class="presets" id="presets"></div>
     </div>
-    <div class="more" id="moreBlk">
-      <button type="button" class="morebtn" id="moreBtn" aria-expanded="false" aria-controls="moreBody"><span class="mt">More options</span><span class="ms" id="moreSum"></span><svg class="ic chev"><use href="#i-chevup"/></svg></button>
-      <div id="moreBody" hidden>
+    <div class="blk" id="leaveBlk">
+      <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="date" id="leaveDay" aria-label="Setting off date"><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
+      <div class="leave" id="leave2Row" hidden><label for="leave2In">Setting off next morning</label><input type="time" id="leave2In" value="09:00" aria-label="Setting off next morning"></div>
+      <p class="hint" id="leaveHint">Used for train times home.</p>
+    </div>
+    <div class="blk" id="finishBlk">
+      <p class="lbl">At the finish</p>
+      <div class="opts two" id="finishPick"><label class="opt row"><input type="radio" name="finish" value="home" checked><span><svg class="ic"><use href="#i-home"/></svg>Home the same day</span></label><label class="opt row"><input type="radio" name="finish" value="stay"><span><svg class="ic"><use href="#i-bed"/></svg>Stay at the finish</span></label></div>
+      <p class="hint" id="finishHint"></p>
+    </div>
     <div class="blk" id="diffBlk">
       <p class="lbl"><svg class="ic" style="width:16px;height:16px"><use href="#i-up"/></svg>Difficulty</p>
       <div class="dirs four">
@@ -173,27 +194,6 @@
       </div>
     </div>
       </div>
-    </div>
-    <div class="blk" id="daysBlk">
-      <p class="lbl">How long</p>
-      <div class="opts two"><label class="opt row"><input type="radio" name="days" value="1" checked><span><svg class="ic"><use href="#i-clock"/></svg>Single day</span></label><label class="opt row"><input type="radio" name="days" value="2"><span><svg class="ic"><use href="#i-bed"/></svg>Two days</span></label></div>
-      <p class="hint" id="daysHint">One day of walking or riding.</p>
-      <div id="day1Blk" hidden>
-        <p class="lbl" style="margin-top:14px">Where Day 1 ends</p>
-        <div class="opts two" id="day1Pick"><label class="opt row"><input type="radio" name="day1" value="auto" checked><span><svg class="ic"><use href="#i-route"/></svg>About half way</span></label><label class="opt row"><input type="radio" name="day1" value="own"><span><svg class="ic"><use href="#i-flag"/></svg>I’ll set the miles</span></label></div>
-        <div class="stayday" id="day1Own" hidden><span>Day 1 about</span><input type="number" id="day1Mi" min="1" max="150" step="0.5" inputmode="decimal" aria-label="Day 1 miles"><span>miles</span></div>
-        <p class="hint" id="day1Hint"></p>
-      </div>
-    </div>
-    <div class="blk" id="leaveBlk">
-      <div class="leave" id="leaveRow"><label for="leaveIn">Setting off</label><input type="date" id="leaveDay" aria-label="Setting off date"><input type="time" id="leaveIn" aria-label="Setting off time"><button type="button" class="pill" id="leaveNow">Now</button></div>
-      <div class="leave" id="leave2Row" hidden><label for="leave2In">Setting off next morning</label><input type="time" id="leave2In" value="09:00" aria-label="Setting off next morning"></div>
-      <p class="hint" id="leaveHint">Used for train times home.</p>
-    </div>
-    <div class="blk" id="finishBlk">
-      <p class="lbl">At the finish</p>
-      <div class="opts two" id="finishPick"><label class="opt row"><input type="radio" name="finish" value="home" checked><span><svg class="ic"><use href="#i-home"/></svg>Home the same day</span></label><label class="opt row"><input type="radio" name="finish" value="stay"><span><svg class="ic"><use href="#i-bed"/></svg>Stay at the finish</span></label></div>
-      <p class="hint" id="finishHint"></p>
     </div>
     </div>
     <!-- Ask Claude's café or pub for the next plan (js/ai.js sets these, plan() uses them once); never shown -->
