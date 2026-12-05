@@ -17,6 +17,8 @@ $('#country').addEventListener('change', () => {
 $('#leaveIn').addEventListener('change', syncUI);
 $('#leave2In').addEventListener('change', syncUI);
 $('#leaveNow').addEventListener('click', () => {
+  // now means today, straight away
+  $('#leaveDay').value = '';
   $('#leaveIn').value = '';
   syncUI();
 });

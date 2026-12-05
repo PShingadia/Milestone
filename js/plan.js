@@ -470,8 +470,11 @@ function render(d, fresh, keep) {
   }
   $('#resCard').hidden = false;
   drawElev();
-  $('#planCard').classList.add('collapsed');
-  $('#psum').setAttribute('aria-expanded', 'false');
+  // a new route folds Plan your trip; a redraw (a choice changed, a stop added) leaves it as it is
+  if (!keep) {
+    $('#planCard').classList.add('collapsed');
+    $('#psum').setAttribute('aria-expanded', 'false');
+  }
   const off = Math.abs(km - T) / T;
   setSaved();
   $('#clrBtn').hidden = false;

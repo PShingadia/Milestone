@@ -91,13 +91,16 @@ async function placeSearch(q, near) {
     .slice(0, 2)
     .map(s => ({label: s.name + ' station', sub: s.crs, lat: s.lat, lon: s.lon, icon: 'train'}));
   const res = (await Promise.all(tasks)).flat().concat(st),
-    seen = new Set();
-  return res
-    .filter(x => {
-      const k = x.label + '|' + x.sub;
-      return !seen.has(k) && seen.add(k);
-    })
-    .slice(0, 7);
+    kept = [];
+  // one row per place: the map often holds a village twice (its centre and its boundary), so the same name
+  // within 2 km is shown once
+  for (const x of res) {
+    const same = kept.some(
+      k => k.label === x.label && (k.sub === x.sub || (k.lat != null && x.lat != null && hav(k, x) < 2))
+    );
+    if (!same) kept.push(x);
+  }
+  return kept.slice(0, 7);
 }
 /* Start search: suggestions as you type (postcodes, stations, places). */
 async function suggest(q) {

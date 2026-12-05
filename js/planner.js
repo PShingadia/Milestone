@@ -502,6 +502,11 @@
     render(nd, false, true);
     return true;
   }
+  function laterDayTime() {
+    const day = input("leaveDay"), time = input("leaveIn"), now = new Date, today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    if (day.value > today && !time.value)
+      time.value = "09:00";
+  }
   function init() {
     restore();
     input("leaveDay").min = new Date().toISOString().slice(0, 10);
@@ -511,6 +516,8 @@
         return;
       if (STAYWAY && ["days", "day1"].includes(t.name))
         STAYWAY = null;
+      if (t.id === "leaveDay")
+        laterDayTime();
       syncUI();
       setTimeout(keepRoute, 0);
     });

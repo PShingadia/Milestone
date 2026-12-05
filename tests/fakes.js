@@ -183,6 +183,19 @@ const photonSearch = {
       }
     },
     {
+      // the same town again (its boundary, with a postcode), as the real map often returns: shown once
+      geometry: {coordinates: [0.012, 50.876]},
+      properties: {
+        name: 'Lewes',
+        county: 'East Sussex',
+        postcode: 'BN7 1AA',
+        osm_key: 'boundary',
+        osm_value: 'administrative',
+        country: 'United Kingdom',
+        countrycode: 'GB'
+      }
+    },
+    {
       geometry: {coordinates: [-0.006, 50.86]},
       properties: {
         name: 'Lewes Road',

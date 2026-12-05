@@ -317,6 +317,15 @@ export function keepRoute(): boolean {
 
 /* ---------------------------------------------------------------- start-up */
 
+/* A later day with no time chosen would quietly plan for 9:00, so the time box shows 9:00 to change. */
+function laterDayTime(): void {
+  const day = input('leaveDay') as HTMLInputElement,
+    time = input('leaveIn') as HTMLInputElement,
+    now = new Date(),
+    today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (day.value > today && !time.value) time.value = '09:00';
+}
+
 function init(): void {
   restore();
   (input('leaveDay') as HTMLInputElement).min = new Date().toISOString().slice(0, 10);
@@ -325,6 +334,7 @@ function init(): void {
     const t = e.target as HTMLElement;
     if (!t.closest || !t.closest('#planCard')) return;
     if (STAYWAY && ['days', 'day1'].includes((t as HTMLInputElement).name)) STAYWAY = null;
+    if (t.id === 'leaveDay') laterDayTime();
     syncUI();
     setTimeout(keepRoute, 0);
   });

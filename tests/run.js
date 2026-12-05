@@ -346,9 +346,42 @@ const TESTS = [
       await page.waitForTimeout(1500);
       const n = await page.evaluate(() => document.querySelectorAll('#sugg button[data-i]').length);
       check(n > 0, 'suggestions appear as you type', n);
+      const lewes = await page.evaluate(() => [...document.querySelectorAll('#sugg b')].filter(x => x.textContent === 'Lewes').length);
+      check(lewes === 1, 'a town the map holds twice is listed once', lewes);
       await run(() => $('#sugg button[data-i]').click(), null, 800);
       const s = await state(page);
       check(s.sum.includes('From Lewes'), 'picking a suggestion sets the start', s.sum);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'setting off on a later day',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      // with a route planned, as on a phone: open Plan your trip and More choices, then change the day
+      await run(() => setStart({lat: 51.29, lon: -0.75}, 'Farnborough'), null, 600);
+      await run(() => {
+        choose({trip: 'round', miles: 10});
+        plan();
+      }, null, 3500);
+      await run(() => {
+        $('#psum').click();
+        moreOpen(true);
+      });
+      const later = new Date(Date.now() + 86400000),
+        day = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, '0')}-${String(later.getDate()).padStart(2, '0')}`;
+      await run(d => {
+        $('#leaveDay').value = d;
+        $('#leaveDay').dispatchEvent(new Event('change', {bubbles: true}));
+      }, day);
+      const t = await page.evaluate(() => $('#leaveIn').value);
+      check(t === '09:00', 'choosing a later day fills in 9:00, the time the plan uses', t);
+      const open = await page.evaluate(() => !$('#planCard').classList.contains('collapsed') && !$('#moreBody').hidden);
+      check(open, 'changing the day or time on a planned route leaves Plan your trip open');
+      await run(() => $('#leaveNow').click());
+      const now = await page.evaluate(() => [$('#leaveDay').value, $('#leaveIn').value, $('#moreSum').textContent]);
+      check(!now[0] && !now[1] && now[2].includes('leaving now'), 'Now goes back to today, straight away', now);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }
