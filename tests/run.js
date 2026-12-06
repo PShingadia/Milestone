@@ -94,6 +94,68 @@ async function openApp(browser, opts = {}) {
   return {page, ctx, errors, run};
 }
 
+/* For the battery tests: a 10-mile round route from Farnborough, and stand-ins that count what costs battery
+   (GPS, keeping the screen on, panel redraws), switch the screen off and on (__vis) and walk the route (__walk). */
+async function batterySetup(run) {
+  await run(() => setStart({lat: 51.29, lon: -0.75}, 'Farnborough'), null, 600);
+  await run(() => {
+    choose({trip: 'round', miles: 10});
+    plan();
+  }, null, 3500);
+  // stand-ins that count what costs battery: GPS, keeping the screen on, map moves and panel redraws
+  await run(() => {
+    const B = (window.__bat = {watch: 0, clear: 0, wakeOn: 0, wakeOff: 0, draws: 0, fix: null});
+    window.__moves0 = __mapMoves;
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        watchPosition: ok => {
+          B.watch++;
+          B.fix = ok;
+          return 7;
+        },
+        clearWatch: () => B.clear++,
+        getCurrentPosition: () => {}
+      }
+    });
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => {
+          B.wakeOn++;
+          return {release: () => B.wakeOff++, addEventListener() {}};
+        }
+      }
+    });
+    const rt = renderTrip;
+    renderTrip = () => {
+      B.draws++;
+      return rt();
+    };
+    window.__hidden = false;
+    Object.defineProperty(document, 'hidden', {configurable: true, get: () => window.__hidden});
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (window.__hidden ? 'hidden' : 'visible')
+    });
+    // walking the route: a GPS fix every 5 metres, about what a phone gives at walking pace
+    const steps = [];
+    for (let i = 1; i < last.coords.length && steps.length < 400; i++) {
+      const [a, b] = [last.coords[i - 1], last.coords[i]],
+        n = Math.max(1, Math.round(hav({lat: a[0], lon: a[1]}, {lat: b[0], lon: b[1]}) / 0.005));
+      for (let k = 0; k < n; k++) steps.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+    }
+    window.__walk = (from, n) =>
+      steps.slice(from, from + n).forEach((c, i) =>
+        B.fix({coords: {latitude: c[0], longitude: c[1], altitude: null, accuracy: 5}, timestamp: Date.now() + (from + i) * 4000})
+      );
+    window.__vis = hidden => {
+      window.__hidden = hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+}
+
 /* What the panel and plan look like right now. */
 const state = page =>
   page.evaluate(() => ({
@@ -359,63 +421,7 @@ const TESTS = [
     name: 'battery: Follow me records every fix but redraws little; nothing runs while the screen is hidden',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);
-      await run(() => setStart({lat: 51.29, lon: -0.75}, 'Farnborough'), null, 600);
-      await run(() => {
-        choose({trip: 'round', miles: 10});
-        plan();
-      }, null, 3500);
-      // stand-ins that count what costs battery: GPS, keeping the screen on, map moves and panel redraws
-      await run(() => {
-        const B = (window.__bat = {watch: 0, clear: 0, wakeOn: 0, wakeOff: 0, draws: 0, fix: null});
-        window.__moves0 = __mapMoves;
-        Object.defineProperty(navigator, 'geolocation', {
-          configurable: true,
-          value: {
-            watchPosition: ok => {
-              B.watch++;
-              B.fix = ok;
-              return 7;
-            },
-            clearWatch: () => B.clear++,
-            getCurrentPosition: () => {}
-          }
-        });
-        Object.defineProperty(navigator, 'wakeLock', {
-          configurable: true,
-          value: {
-            request: async () => {
-              B.wakeOn++;
-              return {release: () => B.wakeOff++, addEventListener() {}};
-            }
-          }
-        });
-        const rt = renderTrip;
-        renderTrip = () => {
-          B.draws++;
-          return rt();
-        };
-        window.__hidden = false;
-        Object.defineProperty(document, 'hidden', {configurable: true, get: () => window.__hidden});
-        Object.defineProperty(document, 'visibilityState', {
-          configurable: true,
-          get: () => (window.__hidden ? 'hidden' : 'visible')
-        });
-        // walking the route: a GPS fix every 5 metres, about what a phone gives at walking pace
-        const steps = [];
-        for (let i = 1; i < last.coords.length && steps.length < 400; i++) {
-          const [a, b] = [last.coords[i - 1], last.coords[i]],
-            n = Math.max(1, Math.round(hav({lat: a[0], lon: a[1]}, {lat: b[0], lon: b[1]}) / 0.005));
-          for (let k = 0; k < n; k++) steps.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
-        }
-        window.__walk = (from, n) =>
-          steps.slice(from, from + n).forEach((c, i) =>
-            B.fix({coords: {latitude: c[0], longitude: c[1], altitude: null, accuracy: 5}, timestamp: Date.now() + (from + i) * 4000})
-          );
-        window.__vis = hidden => {
-          window.__hidden = hidden;
-          document.dispatchEvent(new Event('visibilitychange'));
-        };
-      });
+      await batterySetup(run);
       const idle = await page.evaluate(() => ({
         gps: __bat.watch,
         loops: document.getAnimations().filter(a => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity).length
@@ -472,6 +478,83 @@ const TESTS = [
       });
       const off = await page.evaluate(() => ({clear: __bat.clear, wakeOff: __bat.wakeOff, following: document.body.classList.contains('following'), id: followId}));
       check(off.clear === 1 && off.wakeOff === 1 && !off.following && off.id == null, 'Stop: GPS off, screen allowed to sleep', off);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'battery: Pocket mode is black and still, keeps recording, and brings the map back with a tap',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await batterySetup(run);
+      await run(() => {
+        setGo('going');
+        if (followId == null) follow();
+      }, null, 800);
+      await run(() => __walk(0, 20));
+      const btn = await page.evaluate(() => getComputedStyle($('#mapPocket')).display);
+      check(btn === 'flex', 'while following on the map, the Pocket mode button shows', btn);
+      await page.click('#mapPocket');
+      await page.waitForTimeout(200);
+      const on = await page.evaluate(() => {
+        const p = $('#pocket'),
+          st = getComputedStyle(p);
+        return {
+          shown: !p.hidden,
+          bg: st.backgroundColor,
+          big: p.querySelector('.pk-big b').textContent,
+          done: tripMi(TRIP.cum[TRIP.i]),
+          next: !!p.querySelector('.pk-next'),
+          loops: document.getAnimations().filter(a => a.playState === 'running').length
+        };
+      });
+      check(on.shown && on.bg === 'rgb(0, 0, 0)', 'Pocket mode: a black screen', on);
+      check(on.big === on.done && on.next, 'it shows the miles done and the next stop', on);
+      check(on.loops === 0, 'nothing on it moves', on.loops);
+      const walk = await page.evaluate(
+        () =>
+          new Promise(done => {
+            const before = {moves: __mapMoves, draws: __bat.draws, pts: OUT.pts.length};
+            let changes = 0;
+            const mo = new MutationObserver(m => (changes += m.length));
+            mo.observe(document.body, {subtree: true, childList: true, attributes: true, characterData: true});
+            __walk(20, 80);
+            setTimeout(() => {
+              mo.disconnect();
+              done({changes, moves: __mapMoves - before.moves, draws: __bat.draws - before.draws, recorded: OUT.pts.length - before.pts});
+            }, 500);
+          })
+      );
+      check(walk.recorded > 0, 'Pocket mode: every fix is still recorded', walk);
+      check(!walk.moves && !walk.draws && !walk.changes, 'Pocket mode: 400 m walked without moving the map or redrawing anything', walk);
+      // well off the route: one amber line says so
+      await run(() => {
+        const c = last.coords[0];
+        __bat.fix({coords: {latitude: c[0] + 0.01, longitude: c[1], altitude: null, accuracy: 5}, timestamp: Date.now()});
+        pocketDraw(true);
+      });
+      const off = await page.evaluate(() => ($('#pocket .pk-off') || {}).textContent || '');
+      check(/off the route/.test(off), 'off the route: it says how far', off);
+      // a tap brings the map back, caught up
+      const before = await page.evaluate(() => ({moves: __mapMoves, draws: __bat.draws}));
+      await page.click('#pocket');
+      await page.waitForTimeout(200);
+      const back = await page.evaluate(b => ({hidden: $('#pocket').hidden, moves: __mapMoves - b.moves, draws: __bat.draws - b.draws}), before);
+      check(back.hidden && back.moves === 1 && back.draws === 1, 'a tap: the map comes back on your position, the trip panel caught up', back);
+      // a minute without a touch puts it back on by itself (shortened here); a touch starts the minute again
+      await run(() => {
+        POCKET_IDLE = 400;
+        pocketIdle();
+      }, null, 250);
+      await page.mouse.click(200, 400);
+      await page.waitForTimeout(250);
+      const touched = await page.evaluate(() => POCKET.on);
+      await page.waitForTimeout(400);
+      const idle = await page.evaluate(() => POCKET.on);
+      check(!touched && idle, 'a minute without a touch turns it on by itself; a touch starts the minute again', {touched, idle});
+      await run(() => notGoing(), null, 300);
+      const stop = await page.evaluate(() => ({on: POCKET.on, hidden: $('#pocket').hidden, btn: getComputedStyle($('#mapPocket')).display}));
+      check(!stop.on && stop.hidden && stop.btn === 'none', 'Stop: Pocket mode and its button go away', stop);
       check(!errors.length, 'no errors', errors);
       await ctx.close();
     }

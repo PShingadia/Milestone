@@ -29,7 +29,9 @@ Both are worked on in one chat, "App Development", for refinements and fixes.
 Pravin wants the least battery use possible. Follow me is the costly part: GPS is watched only while it's on
 (`js/export.js`), every fix is recorded, but the map moves only when you near the edge of the view (`followMove`),
 the trip panel redraws at most every 5 seconds and never while hidden (`tripDraw` in `js/trip.js`), there is no
-frosted glass while following (`body.following`), and the rain radar loop pauses while hidden. Every `setInterval`
+frosted glass while following (`body.following`), and the rain radar loop pauses while hidden. Pocket mode
+(`js/pocket.js`) is a black, still screen with dim grey numbers (redrawn at most every 30 seconds) that comes on from
+its button or after a minute without a touch while following; the map and trip panel aren't touched while it's on. Every `setInterval`
 checks `document.hidden` / `visibilityState` (or carries a `battery:` note). The "battery" tests check all of this
 (the stand-in map counts moves in `window.__mapMoves`); keep them passing and extend them for anything new.
 
@@ -56,4 +58,4 @@ coach › Code › Deploy.
 - Tags and new branches are refused (403): use commit hashes as restore points.
 - Restore points: `526b104` (before the Activity work), `82b6f7b` (v62, the finished app on 2 Dec 2026), `6d5ff5b`
   (v64, before the loop fix), `0819e46` (v65, round routes without dead-end branches, 4 Dec), `b648d48` (v66, before the delete safety net), `815d9e2` (v67, before the Undo fixes of 4 Dec),
-  `703a422` (v70, before the one-time tips and tidy-up), `be77a42` (v71, before the simpler Plan your trip), `a4df1cc` (v72, before the setting-off and search fixes of 5 Dec), `f18b112` (v73, before the battery work).
+  `703a422` (v70, before the one-time tips and tidy-up), `be77a42` (v71, before the simpler Plan your trip), `a4df1cc` (v72, before the setting-off and search fixes of 5 Dec), `f18b112` (v73, before the battery work), `7199d2b` (v74, before Pocket mode).

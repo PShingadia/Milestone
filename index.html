@@ -44,6 +44,7 @@
 <symbol id="i-save" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
 <symbol id="i-chevup" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
 <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-cafe" viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></symbol>
 <symbol id="i-pub" viewBox="0 0 24 24"><path d="M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5ZM5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></symbol>
@@ -64,6 +65,7 @@
   <div id="map" aria-label="Route map"></div>
   <button type="button" class="mtoggle" id="mToggle" aria-label="Search and map tools" aria-expanded="false" aria-controls="mPanel"><svg class="ic"><use href="#i-tools"/></svg><svg class="ic x"><use href="#i-x"/></svg></button>
   <button type="button" class="mapstop" id="mapStop" hidden><svg class="ic"><use href="#i-x"/></svg><span>Stop</span></button>
+  <button type="button" class="mappocket" id="mapPocket"><svg class="ic"><use href="#i-moon"/></svg><span>Pocket mode</span></button>
   <button type="button" class="mapback" id="mapBack" hidden><svg class="ic"><use href="#i-chevup"/></svg><span>Show plan</span></button>
   <div class="mpanel shut" id="mPanel">
   <div class="mrow" id="mRow"></div>
@@ -304,6 +306,8 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
  up.addEventListener('click',()=>location.reload())}}
 </script>
 <script src="js/errors.js"></script>
+<!-- Pocket mode (js/pocket.js): the black screen, drawn while it is on -->
+<button type="button" class="pocket" id="pocket" hidden></button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/record.js"></script>
@@ -326,6 +330,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/where.js"></script>
 <script src="js/pubs.js"></script>
 <script src="js/trip.js"></script>
+<script src="js/pocket.js"></script>
 <script src="js/stay.js"></script>
 <script src="js/fold.js"></script>
 <script src="js/tips.js"></script>

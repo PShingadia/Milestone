@@ -3858,3 +3858,116 @@ html body.following .mapstop:not([hidden]) {
   backdrop-filter: none;
   background: var(--card);
 }
+
+/* Pocket mode (js/pocket.js): the button while following, and the black screen. Black pixels are off on an OLED
+   screen; the text is dim grey; nothing moves. */
+.mappocket {
+  display: none;
+}
+body.mapmode.following .mappocket {
+  display: flex;
+  position: fixed;
+  right: 14px;
+  top: calc(env(safe-area-inset-top) + 12px);
+  z-index: 810;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--brand);
+  background: var(--card);
+  color: var(--brand);
+  font:
+    600 13px Inter,
+    sans-serif;
+  cursor: pointer;
+}
+.mappocket .ic {
+  width: 16px;
+  height: 16px;
+}
+.pocket {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  padding: 0 32px;
+  border: 0;
+  background: #000;
+  color: #8d959c;
+  font:
+    400 16px Inter,
+    sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+.pocket[hidden] {
+  display: none;
+}
+.pocket b {
+  font-family: 'Barlow Condensed', Inter, sans-serif;
+  color: #9aa1a8;
+}
+.pk-big,
+.pk-row div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.pk-big b {
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 1;
+}
+.pk-row {
+  display: flex;
+  gap: 40px;
+  font-size: 13px;
+}
+.pk-row b {
+  font-size: 34px;
+  font-weight: 600;
+}
+.pocket p {
+  margin: 0;
+}
+.pk-next {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.pk-off {
+  color: #c98a3a;
+}
+.pk-hint {
+  font-size: 15px;
+  margin-top: -22px !important;
+}
+.pk-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(36px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #767d84;
+}
+.pk-foot span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pk-foot i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #767d84;
+}

@@ -162,15 +162,16 @@ function tripLive(ll) {
   tripDraw();
 }
 /* Redrawing the trip panel is the costly part of a GPS fix: at most every 5 seconds, never while the screen is
-   hidden, and straight away when you come back to it. */
+   hidden or in Pocket mode, and straight away when you come back to it. */
 let tripDrawn = -1e9;
 function tripDraw() {
+  if (POCKET.on) return pocketDraw(); // the panel is under the black screen; pocket.js draws its own numbers
   if (document.hidden || performance.now() - tripDrawn < 5000) return;
   tripDrawn = performance.now();
   renderTrip();
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && TRIP.live) {
+  if (!document.hidden && TRIP.live && !POCKET.on) {
     tripDrawn = performance.now();
     renderTrip();
   }

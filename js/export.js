@@ -70,8 +70,9 @@ async function shareGpx(part) {
   }
 }
 /* Follow me: shows your live position on the route, keeps the screen awake, and updates the trip summary.
-   Battery: every fix is recorded, but the screen is only redrawn while it's showing, and the map (whose tiles are
-   the costly part) only moves when you near the edge of the view. tests/battery.js holds it to that. */
+   Battery: every fix is recorded, but the screen is only redrawn while it's showing (and not in Pocket mode,
+   pocket.js), and the map (whose tiles are the costly part) only moves when you near the edge of the view. The
+   "battery" tests in tests/run.js hold it to that. */
 let followCentred = false;
 function followMove(ll) {
   return !followCentred || !map.getBounds().pad(-0.3).contains(ll);
@@ -83,6 +84,7 @@ function follow() {
     followId = null;
     followCentred = false;
     document.body.classList.remove('following');
+    pocketFollow(false);
     b.classList.remove('on');
     b.lastChild.textContent = 'Follow me';
     try {
@@ -97,6 +99,7 @@ function follow() {
   b.classList.add('on');
   b.lastChild.textContent = 'Stop';
   document.body.classList.add('following');
+  pocketFollow(true);
   try {
     wakeOn();
   } catch (e) {}
@@ -107,7 +110,8 @@ function follow() {
       try {
         tripLive(ll);
       } catch (e) {}
-      if (document.hidden) return;
+      // nothing to draw while the screen is off or in Pocket mode (pocket.js puts you back on the map)
+      if (document.hidden || POCKET.on) return;
       if (!youMarker)
         youMarker = L.marker(ll, {
           icon: L.divIcon({className: '', html: '<div class="you"></div>', iconSize: [20, 20], iconAnchor: [10, 10]})
@@ -124,6 +128,7 @@ function follow() {
       b.lastChild.textContent = 'Follow me';
       followId = null;
       document.body.classList.remove('following');
+      pocketFollow(false);
     },
     {enableHighAccuracy: true, maximumAge: 5000}
   );
