@@ -42,8 +42,10 @@ function burn(act, mi, mins, ft, kg) {
     met = (v < 10 ? 4 : v < 12 ? 6.8 : v < 14 ? 8 : v < 16 ? 10 : v < 20 ? 12 : 15.8) + Math.min(2, (g / 50) * 0.5);
   else if (act === 'trail') met = (v < 6 ? 7 : 8.5) + Math.min(2.5, (g / 60) * 0.5);
   else met = (v < 2 ? 2.8 : v < 2.5 ? 3 : v < 3 ? 3.5 : v < 3.5 ? 4.3 : v < 4 ? 5 : 6.3) + Math.min(3, (g / 100) * 0.8);
+  // active calories, as a fitness watch shows them: the 1 MET your body burns at rest anyway is left out, so
+  // Momentum adding them to your target doesn't count it twice
   return {
-    kcal: Math.round((met * kg * h) / 5) * 5,
+    kcal: Math.round(((met - 1) * kg * h) / 5) * 5,
     met,
     intensity: met < 4 ? 'light' : met < 7 ? 'moderate' : 'intense'
   };
@@ -89,7 +91,7 @@ function doneCalc() {
   }
   if (DONE.kcalAuto) $('#dnKcal').value = b.kcal;
   const h = DONE.kcalAuto
-    ? `Calculated from ${mi} mi, ${ft.toLocaleString()} ft of climbing and ${kg} kg. Or type your watch’s number.`
+    ? `Active calories (as a watch shows them), from ${mi} mi, ${ft.toLocaleString()} ft of climbing and ${kg} kg. Or type your watch’s active calories.`
     : `Using your number. <button type="button" class="pill dnpill" id="dnUseCalc">Use calculated ${b.kcal} kcal</button>`;
   if (hint.innerHTML !== h) hint.innerHTML = h;
   return {mi, mins, ft, kg, ...b};

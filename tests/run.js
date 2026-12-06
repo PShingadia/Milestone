@@ -560,6 +560,25 @@ const TESTS = [
     }
   },
   {
+    name: 'calories: walks and rides count active calories, as a watch does',
+    async run(b) {
+      const {page, errors, ctx} = await openApp(b);
+      const r = await page.evaluate(() => ({
+        // Sunday's hike: 6.7 mi in 2h 14m with 373 ft of climbing at 71.2 kg: 4.75 METs, less the 1 at rest
+        hike: burn('hike', 6.7, 134, 373, 71.2),
+        // a flat 20 mi road ride in 1h 30m (13.3 mph: 8 METs) at 80 kg
+        ride: burn('road', 20, 90, 0, 80),
+        none: burn('hike', 0, 60, 0, 70)
+      }));
+      const want = (met, kg, h) => Math.round(((met - 1) * kg * h) / 5) * 5;
+      check(r.hike.kcal === want(4.3 + (373 / 6.7 / 100) * 0.8, 71.2, 134 / 60) && r.hike.kcal === 595, 'the 6.7 mi hike: 595 active kcal (was 755 with resting)', r.hike);
+      check(r.ride.kcal === want(8, 80, 1.5), 'a 20 mi ride: active calories', r.ride);
+      check(r.none === null, 'no distance: no estimate', r.none);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'battery: every repeating timer skips its work while the screen is hidden; GPS only for Follow me',
     async run() {
       const dir = path.join(__dirname, '..', 'js'),
