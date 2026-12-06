@@ -574,6 +574,7 @@ document.addEventListener('submit', async e => {
       intensity: v.intensity,
       as: DONE.session ? $('#dnAs').value : ACTWORD[S.act],
       sent: false,
+      active: true, // active calories (v76 on); older entries may count resting calories too (oldKcal)
       at: Date.now()
     };
   let recs;
@@ -724,6 +725,67 @@ const durTxt = m => {
   return m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + ' min';
 };
 /* Draws the Activity history. */
+/* Entries logged before v76 whose calories were worked out here, so they include the 1 MET the body burns at rest
+   anyway. Spotted by matching the old formula with your weight (give or take 5 kg), so a number typed from a watch
+   is left alone. Each gives the active calories it should have: kcal × (MET − 1) / MET. */
+function oldKcal() {
+  let kg = +DONE.kg || 0;
+  try {
+    kg = kg || +localStorage.getItem(WKEY) || 0;
+  } catch (e) {}
+  return getDone()
+    .filter(r => !r.active && !r.kcalKept && r.mi > 0 && r.mins > 0 && r.kcal > 0)
+    .map(r => {
+      const met = burn(r.act, r.mi, r.mins, r.ft || 0, 1).met,
+        was = r.kcal / (met * (r.mins / 60)); // the weight the old formula would have used
+      return {r, met, now: Math.round((r.kcal * (met - 1)) / met / 5) * 5, ok: kg ? Math.abs(was - kg) <= 5 : was >= 35 && was <= 200};
+    })
+    .filter(x => x.ok);
+}
+function oldKcalHtml() {
+  const l = oldKcal();
+  if (!l.length) return '';
+  return `<div class="actmom warn"><b>${l.length === 1 ? 'One walk or ride uses' : l.length + ' walks or rides use'} older calories.</b> They include what your body burns at rest anyway. Update ${l.length === 1 ? 'it' : 'them'} to active calories, as a watch shows them${l.some(x => x.r.sent) ? ', here and in Momentum' : ''}?
+  <ul class="oldkcal">${l.map(x => `<li>${esc(x.r.name)} · ${ukDate(x.r.date)}: ${x.r.kcal} → <b>${x.now} kcal</b></li>`).join('')}</ul>
+  <button type="button" class="pill hot" data-oldkcal="1">Update</button> <button type="button" class="pill" data-oldkcal="0">Leave as they are</button></div>`;
+}
+/* Update: each entry gets its active calories (Momentum too, for those sent), with Undo. Leave: never asked again. */
+async function oldKcalApply(update) {
+  const l = oldKcal(),
+    ids = new Set(l.map(x => x.r.id)),
+    before = getDone().filter(r => ids.has(r.id)),
+    a = getDone().map(r => {
+      const x = l.find(y => y.r.id === r.id);
+      return !x ? r : update ? {...r, kcal: x.now, intensity: burn(r.act, r.mi, r.mins, r.ft || 0, 1).intensity, active: true} : {...r, kcalKept: true};
+    });
+  putDone(a);
+  renderDone();
+  if (!update) return statusMsg('Left as they are.');
+  const resend = async list => {
+    let bad = 0;
+    for (const r of list.filter(r => r.sent))
+      try {
+        await sendToMomentum(r);
+      } catch (e) {
+        bad++;
+      }
+    return bad;
+  };
+  const bad = await resend(a.filter(r => ids.has(r.id)));
+  statusMsg(
+    bad ? 'Updated here. Sign in in Ask Claude to update Momentum too, then try again.' : 'Updated to active calories' + (before.some(r => r.sent) ? ', here and in Momentum.' : '.'),
+    bad ? 'err' : '',
+    async () => {
+      putDone(getDone().map(r => before.find(b => b.id === r.id) || r));
+      renderDone();
+      await resend(before);
+    }
+  );
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-oldkcal]');
+  if (b) oldKcalApply(b.dataset.oldkcal === '1');
+});
 function renderDone() {
   const a = getDone(),
     sec = $('#doneSec');
@@ -794,7 +856,7 @@ function renderDone() {
   <div class="actbig"><div><b>${mi.toFixed(1)}<small> mi</small></b><small>${x.length} trip${x.length === 1 ? '' : 's'}</small></div><div><b>${Math.round(ft).toLocaleString()}<small> ft</small></b><small>climbing</small></div><div><b>${durTxt(mins)}</b><small>${Math.round(kcal).toLocaleString()} kcal</small></div></div>
   ${goalHtml(per, mi, pl)}
   ${walk > 0 && ride > 0 ? `<p class="actsplit">${pl}: ${walk.toFixed(1)} mi walking · ${ride.toFixed(1)} mi riding</p>` : ''}
-  <p class="actsub">Momentum</p>${mom}
+  <p class="actsub">Momentum</p>${oldKcalHtml()}${mom}
   <p class="actsub">Miles per week</p><div class="actchart" aria-label="Miles in each of the last 12 weeks">${wGoal ? `<b class="agline" style="bottom:${Math.round((wGoal / mx) * 100)}%" title="Weekly goal: ${wGoal} mi"></b>` : ''}${wv.map((v, i) => `<i class="${i === 11 ? 'now' : ''}" style="height:${Math.max(2, Math.round((v / mx) * 100))}%" title="w/c ${ukDate(wk[i])}: ${v.toFixed(1)} mi"></i>`).join('')}</div><div class="actax"><span>12 weeks ago</span><span>max ${mx.toFixed(1)} mi</span><span>this week</span></div>
   ${bw || br || bc ? `<p class="actsub">Personal bests</p><div class="actpb">${pb('Longest walk', bw, bw && bw.mi + ' mi')}${pb('Longest ride', br, br && br.mi + ' mi')}${pb('Most climbing', bc, bc && bc.ft.toLocaleString() + ' ft')}</div>` : ''}`;
   const kept = new Set(getDoneRoutes().map(x => x.id));

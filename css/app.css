@@ -3971,3 +3971,12 @@ body.mapmode.following .mappocket {
   border-radius: 50%;
   background: #767d84;
 }
+
+/* the one-time update of older walks and rides to active calories (oldKcal in js/activity.js) */
+.oldkcal {
+  margin: 8px 0 10px;
+  padding-left: 18px;
+}
+.oldkcal li {
+  margin: 3px 0;
+}

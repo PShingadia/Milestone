@@ -579,6 +579,41 @@ const TESTS = [
     }
   },
   {
+    name: 'calories: walks logged with the old formula can be updated to active calories, once, with Undo',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      // Sunday's hike as logged before (755, the old formula at 71 kg), a watch's own number, and one already active
+      await run(() => {
+        localStorage.setItem('milestone-weight', '71');
+        localStorage.setItem(
+          'milestone-done',
+          JSON.stringify([
+            {id: 'a', name: 'Hike', act: 'hike', date: '2026-11-29', mi: 6.7, mins: 134, ft: 373, kcal: 755, sent: false, at: 3},
+            {id: 'b', name: 'Watch walk', act: 'hike', date: '2026-11-28', mi: 3, mins: 60, ft: 0, kcal: 420, sent: false, at: 2},
+            {id: 'c', name: 'New walk', act: 'hike', date: '2026-11-27', mi: 3, mins: 60, ft: 0, kcal: 195, sent: false, at: 1, active: true}
+          ])
+        );
+        renderDone();
+      });
+      const ask = await page.evaluate(() => [...document.querySelectorAll('.oldkcal li')].map(l => l.textContent));
+      check(ask.length === 1 && /Hike/.test(ask[0]) && /755 → 595 kcal/.test(ask[0]), 'it offers only the walk worked out the old way: 755 → 595', ask);
+      await run(() => document.querySelector('[data-oldkcal="1"]').click());
+      await page.waitForTimeout(300);
+      const after = await page.evaluate(() => ({a: getDone().find(r => r.id === 'a'), b: getDone().find(r => r.id === 'b').kcal, gone: !document.querySelector('.oldkcal')}));
+      check(after.a.kcal === 595 && after.a.active && after.b === 420 && after.gone, 'Update: 595 kcal; the watch’s number untouched; not offered again', after);
+      await run(() => document.querySelector('#status .undo').click());
+      await page.waitForTimeout(300);
+      const undone = await page.evaluate(() => ({kcal: getDone().find(r => r.id === 'a').kcal, offered: !!document.querySelector('.oldkcal')}));
+      check(undone.kcal === 755 && undone.offered, 'Undo puts 755 back', undone);
+      await run(() => document.querySelector('[data-oldkcal="0"]').click());
+      await page.waitForTimeout(300);
+      const left = await page.evaluate(() => ({kcal: getDone().find(r => r.id === 'a').kcal, offered: !!document.querySelector('.oldkcal')}));
+      check(left.kcal === 755 && !left.offered, 'Leave as they are: kept, and not asked again', left);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'battery: every repeating timer skips its work while the screen is hidden; GPS only for Follow me',
     async run() {
       const dir = path.join(__dirname, '..', 'js'),

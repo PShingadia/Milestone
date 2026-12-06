@@ -58,4 +58,4 @@ coach › Code › Deploy.
 - Tags and new branches are refused (403): use commit hashes as restore points.
 - Restore points: `526b104` (before the Activity work), `82b6f7b` (v62, the finished app on 2 Dec 2026), `6d5ff5b`
   (v64, before the loop fix), `0819e46` (v65, round routes without dead-end branches, 4 Dec), `b648d48` (v66, before the delete safety net), `815d9e2` (v67, before the Undo fixes of 4 Dec),
-  `703a422` (v70, before the one-time tips and tidy-up), `be77a42` (v71, before the simpler Plan your trip), `a4df1cc` (v72, before the setting-off and search fixes of 5 Dec), `f18b112` (v73, before the battery work), `7199d2b` (v74, before Pocket mode).
+  `703a422` (v70, before the one-time tips and tidy-up), `be77a42` (v71, before the simpler Plan your trip), `a4df1cc` (v72, before the setting-off and search fixes of 5 Dec), `f18b112` (v73, before the battery work), `7199d2b` (v74, before Pocket mode), `f96c983` (v76, before the one-time update of older walks to active calories).
