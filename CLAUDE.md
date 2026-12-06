@@ -31,6 +31,17 @@ Both are worked on in one chat, "App Development", for refinements and fixes.
 - Plan your trip asks three things (start, walk or ride, how far); everything else is under More choices, whose
   folded line says what's chosen (`moreSum` in `src/setup.ts`). Keep new options in there, not on the card.
 
+## After every update: the quality check (Pravin asked, 6 Dec 2026)
+Before committing, go through the change and say in the reply that it was done:
+- **Optimised:** nothing runs that doesn't need to (no polling, no work while hidden, nothing recomputed on every
+  redraw that could be worked out once); no needless network calls; the battery tests pass.
+- **Clean:** no duplicated logic (share a helper instead), no dead or commented-out code, no leftovers from the old
+  way; names say what things are; one statement per line.
+- **Documented:** each new file and function starts with a comment saying what it does and why; the README file
+  table and "where to look" list, and this briefing, are up to date.
+- **Checked:** the full tests pass with zero failures, a new check covers the new feature, and the screens were
+  looked at at phone width (320–430 px).
+
 ## Battery
 Pravin wants the least battery use possible. Follow me is the costly part: GPS is watched only while it's on
 (`js/export.js`), every fix is recorded, but the map moves only when you near the edge of the view (`followMove`),

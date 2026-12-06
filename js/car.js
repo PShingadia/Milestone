@@ -39,8 +39,9 @@ function carRoute() {
   if (!co || co.length < 2) return null;
   const step = Math.ceil(co.length / CAR_PTS);
   const out = co.filter((_, i) => i % step === 0).map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]);
-  const end = co[co.length - 1];
-  if (out[out.length - 1][0] !== +end[0].toFixed(5)) out.push([+end[0].toFixed(5), +end[1].toFixed(5)]);
+  const end = [+co[co.length - 1][0].toFixed(5), +co[co.length - 1][1].toFixed(5)],
+    tail = out[out.length - 1];
+  if (tail[0] !== end[0] || tail[1] !== end[1]) out.push(end); // always keep the finish
   return out;
 }
 /* Where to head back to: the saved car, else the start of the planned route. */
