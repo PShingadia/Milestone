@@ -356,6 +356,147 @@ const TESTS = [
     }
   },
   {
+    name: 'battery: Follow me records every fix but redraws little; nothing runs while the screen is hidden',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      await run(() => setStart({lat: 51.29, lon: -0.75}, 'Farnborough'), null, 600);
+      await run(() => {
+        choose({trip: 'round', miles: 10});
+        plan();
+      }, null, 3500);
+      // stand-ins that count what costs battery: GPS, keeping the screen on, map moves and panel redraws
+      await run(() => {
+        const B = (window.__bat = {watch: 0, clear: 0, wakeOn: 0, wakeOff: 0, draws: 0, fix: null});
+        window.__moves0 = __mapMoves;
+        Object.defineProperty(navigator, 'geolocation', {
+          configurable: true,
+          value: {
+            watchPosition: ok => {
+              B.watch++;
+              B.fix = ok;
+              return 7;
+            },
+            clearWatch: () => B.clear++,
+            getCurrentPosition: () => {}
+          }
+        });
+        Object.defineProperty(navigator, 'wakeLock', {
+          configurable: true,
+          value: {
+            request: async () => {
+              B.wakeOn++;
+              return {release: () => B.wakeOff++, addEventListener() {}};
+            }
+          }
+        });
+        const rt = renderTrip;
+        renderTrip = () => {
+          B.draws++;
+          return rt();
+        };
+        window.__hidden = false;
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => window.__hidden});
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => (window.__hidden ? 'hidden' : 'visible')
+        });
+        // walking the route: a GPS fix every 5 metres, about what a phone gives at walking pace
+        const steps = [];
+        for (let i = 1; i < last.coords.length && steps.length < 400; i++) {
+          const [a, b] = [last.coords[i - 1], last.coords[i]],
+            n = Math.max(1, Math.round(hav({lat: a[0], lon: a[1]}, {lat: b[0], lon: b[1]}) / 0.005));
+          for (let k = 0; k < n; k++) steps.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+        }
+        window.__walk = (from, n) =>
+          steps.slice(from, from + n).forEach((c, i) =>
+            B.fix({coords: {latitude: c[0], longitude: c[1], altitude: null, accuracy: 5}, timestamp: Date.now() + (from + i) * 4000})
+          );
+        window.__vis = hidden => {
+          window.__hidden = hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+      });
+      const idle = await page.evaluate(() => ({
+        gps: __bat.watch,
+        loops: document.getAnimations().filter(a => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity).length
+      }));
+      check(idle.gps === 0 && idle.loops === 0, 'at rest: no GPS and no endless animations', idle);
+      await run(() => {
+        setGo('going');
+        if (followId == null) follow();
+      }, null, 600);
+      const on = await page.evaluate(() => ({...__bat, fix: undefined, blur: getComputedStyle($('#dock')).backdropFilter}));
+      check(on.watch === 1 && on.wakeOn === 1, 'Follow me: one GPS watch, screen kept on', on);
+      check(on.blur === 'none', 'Follow me: no frosted glass over the moving map', on.blur);
+      await run(() => __walk(0, 60));
+      const w = await page.evaluate(() => ({setView: __mapMoves - __moves0, draws: __bat.draws, pts: OUT.pts.length, bar: !!$('#tripCard .tprog')}));
+      check(w.pts >= 30, 'every fix is recorded (300 m walked)', w.pts);
+      check(w.setView === 1, '300 m walked moves the map once, not 60 times', w.setView);
+      check(w.draws <= 2 && w.bar, 'the trip panel redraws at most every 5 seconds, and shows your progress', w);
+      // the radar loop playing (stand-in frames), then the screen goes off
+      await run(() => {
+        RADAR.frames = [{time: 1}, {time: 2}, {time: 3}];
+        RADAR.layers = RADAR.frames.map(() => ({setOpacity() {}}));
+        radarToggle();
+      });
+      await run(() => __vis(true), null, 200);
+      const hid = await page.evaluate(
+        () =>
+          new Promise(done => {
+            const before = {setView: __mapMoves, draws: __bat.draws, pts: OUT.pts.length};
+            let changes = 0;
+            const mo = new MutationObserver(m => (changes += m.length));
+            mo.observe(document.body, {subtree: true, childList: true, attributes: true, characterData: true});
+            __walk(60, 40);
+            setTimeout(() => {
+              mo.disconnect();
+              done({
+                changes,
+                moves: __mapMoves - before.setView,
+                draws: __bat.draws - before.draws,
+                recorded: OUT.pts.length - before.pts,
+                radar: !!RADAR.timer
+              });
+            }, 1500);
+          })
+      );
+      check(hid.recorded > 0, 'screen off: fixes are still recorded', hid);
+      check(!hid.changes && !hid.moves && !hid.draws, 'screen off: no map moves, redraws or page changes', hid);
+      check(!hid.radar, 'screen off: the rain radar loop pauses', hid);
+      await run(() => __vis(false), null, 300);
+      const back = await page.evaluate(() => ({draws: __bat.draws, radar: !!RADAR.timer}));
+      check(back.draws === w.draws + 1 && back.radar, 'screen back on: one redraw, and the radar plays again', back);
+      await run(() => {
+        radarStop();
+        follow();
+      });
+      const off = await page.evaluate(() => ({clear: __bat.clear, wakeOff: __bat.wakeOff, following: document.body.classList.contains('following'), id: followId}));
+      check(off.clear === 1 && off.wakeOff === 1 && !off.following && off.id == null, 'Stop: GPS off, screen allowed to sleep', off);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
+    name: 'battery: every repeating timer skips its work while the screen is hidden; GPS only for Follow me',
+    async run() {
+      const dir = path.join(__dirname, '..', 'js'),
+        bad = [],
+        gps = [];
+      for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'planner.js')) {
+        const lines = fs.readFileSync(path.join(dir, f), 'utf8').split('\n');
+        lines.forEach((l, i) => {
+          if (/watchPosition\(/.test(l)) gps.push(f);
+          if (!/setInterval\(/.test(l)) return;
+          // the next few lines must check the screen, or a "battery:" note must say how it's paused
+          const near = lines.slice(Math.max(0, i - 1), i + 4).join('\n');
+          if (!/visibilityState|document\.hidden|battery:/.test(near)) bad.push(f + ':' + (i + 1));
+        });
+      }
+      check(!bad.length, 'every setInterval checks the screen is showing (or notes how it pauses)', bad);
+      check(gps.join() === 'export.js', 'the only GPS watch is Follow me (export.js)', gps);
+    }
+  },
+  {
     name: 'setting off on a later day',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

@@ -159,8 +159,22 @@ function tripLive(ll) {
   TRIP.off = bd;
   TRIP.live = true;
   TRIP.pos = {lat: ll[0], lon: ll[1], t: Date.now()};
+  tripDraw();
+}
+/* Redrawing the trip panel is the costly part of a GPS fix: at most every 5 seconds, never while the screen is
+   hidden, and straight away when you come back to it. */
+let tripDrawn = -1e9;
+function tripDraw() {
+  if (document.hidden || performance.now() - tripDrawn < 5000) return;
+  tripDrawn = performance.now();
   renderTrip();
 }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && TRIP.live) {
+    tripDrawn = performance.now();
+    renderTrip();
+  }
+});
 document.addEventListener('click', e => {
   if (e.target.closest('#tripTrack')) {
     if (followId == null) follow();

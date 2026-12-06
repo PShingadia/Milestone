@@ -22,7 +22,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | `js/form.js` | Plan your trip: the choices, their hints, saving and restoring them. (Days, nights and Day 1 are in `src/setup.ts`.) |
 | `js/plan.js` | `plan()` plans a route from the choices; `render()` draws it and fills every section; routing via named places. |
 | `js/go.js` | The bottom button (Plan my route → Review & continue → Let's go → Done it), the Let's go sheet, Stop, New route. |
-| `js/export.js` | GPX (whole route, Day 1 or Day 2), sharing to Komoot and other apps, Follow me. |
+| `js/export.js` | GPX (whole route, Day 1 or Day 2), sharing to Komoot and other apps, Follow me (light on battery: the map moves only near the edge of the view, nothing redraws while hidden). |
 | `js/saved.js` | Clearing the route or start, resetting options, the start prompt, saved routes. |
 | `js/search.js` | Finding your start: My location, the search box and its suggestions. |
 | `js/startup.js` | Wires up the Plan card's buttons, then restores your last choices and draws. |

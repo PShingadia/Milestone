@@ -82,6 +82,7 @@ function radarToggle() {
   let i = 0,
     pause = 0;
   radarShow(0);
+  // battery: paused while the screen is hidden (the visibilitychange listener below radarStop)
   RADAR.timer = setInterval(() => {
     if (i === RADAR.frames.length - 1) {
       if (++pause < 3) return;
@@ -92,6 +93,16 @@ function radarToggle() {
   }, 500);
   radarLabel();
 }
+/* The radar loop is paused while the screen is hidden and picks up again when you come back. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && RADAR.timer) {
+    radarStop();
+    RADAR.resume = true;
+  } else if (!document.hidden && RADAR.resume) {
+    RADAR.resume = false;
+    radarToggle();
+  }
+});
 function radarStop() {
   clearInterval(RADAR.timer);
   RADAR.timer = null;

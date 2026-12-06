@@ -3849,3 +3849,12 @@ body.v-act #readyStep {
   font: 700 12.5px Inter, sans-serif;
   cursor: pointer;
 }
+
+/* Follow me: no frosted glass over the moving map (each blur is redrawn as the map moves), solid panels instead */
+html body.following .dock,
+html body.following .mapback:not([hidden]),
+html body.following .mapstop:not([hidden]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--card);
+}

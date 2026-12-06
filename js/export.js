@@ -69,12 +69,20 @@ async function shareGpx(part) {
     if (e.name !== 'AbortError') dl(part);
   }
 }
-/* Follow me: shows your live position on the route, keeps the screen awake, and updates the trip summary. */
+/* Follow me: shows your live position on the route, keeps the screen awake, and updates the trip summary.
+   Battery: every fix is recorded, but the screen is only redrawn while it's showing, and the map (whose tiles are
+   the costly part) only moves when you near the edge of the view. tests/battery.js holds it to that. */
+let followCentred = false;
+function followMove(ll) {
+  return !followCentred || !map.getBounds().pad(-0.3).contains(ll);
+}
 function follow() {
   const b = $('#followBtn');
   if (followId != null) {
     navigator.geolocation.clearWatch(followId);
     followId = null;
+    followCentred = false;
+    document.body.classList.remove('following');
     b.classList.remove('on');
     b.lastChild.textContent = 'Follow me';
     try {
@@ -88,28 +96,34 @@ function follow() {
   if (!navigator.geolocation) return statusMsg('Location isn’t available in this browser.', 'err');
   b.classList.add('on');
   b.lastChild.textContent = 'Stop';
+  document.body.classList.add('following');
   try {
     wakeOn();
   } catch (e) {}
   followId = navigator.geolocation.watchPosition(
     p => {
       const ll = [p.coords.latitude, p.coords.longitude];
+      recPoint(p); // while you're out: what you actually walk or ride, screen showing or not
+      try {
+        tripLive(ll);
+      } catch (e) {}
+      if (document.hidden) return;
       if (!youMarker)
         youMarker = L.marker(ll, {
           icon: L.divIcon({className: '', html: '<div class="you"></div>', iconSize: [20, 20], iconAnchor: [10, 10]})
         }).addTo(map);
       else youMarker.setLatLng(ll);
-      map.setView(ll, Math.max(map.getZoom(), 15));
-      try {
-        tripLive(ll);
-      } catch (e) {}
-      recPoint(p); // while you're out: what you actually walk or ride
+      if (followMove(ll)) {
+        map.setView(ll, Math.max(map.getZoom(), 15), {animate: false});
+        followCentred = true;
+      }
     },
     e => {
       statusMsg('Couldn’t get your location: ' + e.message, 'err');
       b.classList.remove('on');
       b.lastChild.textContent = 'Follow me';
       followId = null;
+      document.body.classList.remove('following');
     },
     {enableHighAccuracy: true, maximumAge: 5000}
   );

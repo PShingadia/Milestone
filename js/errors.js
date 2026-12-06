@@ -95,7 +95,9 @@
     setSender: function (fn) {
       sender = fn;
       flush();
-      setInterval(flush, 60000);
+      setInterval(() => {
+        if (!document.hidden) flush(); // sent when the app is showing, not in the background
+      }, 60000);
     }
   };
 })();
