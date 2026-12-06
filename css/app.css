@@ -2033,7 +2033,7 @@ body.sheet-mode .leaflet-bottom {
 
 .viewsw {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 4px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -2054,6 +2054,13 @@ body.sheet-mode .leaflet-bottom {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  /* three buttons on a small phone: words only */
+  .viewsw .ic {
+    display: none;
+  }
 }
 .viewsw button[aria-pressed='true'] {
   background: var(--soft);
@@ -2075,6 +2082,103 @@ body.v-act #aiSec {
 }
 body:not(.v-act) #doneSec {
   display: none;
+}
+/* the Car screen (js/car.js): only Your car and the status line */
+body.v-car .side > section:not(#carSec),
+body.v-car .side > .npstep,
+body.v-car .dockrow,
+body:not(.v-car) #carSec {
+  display: none !important;
+}
+.carwhen {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--mute);
+}
+.carwhen:empty {
+  display: none;
+}
+.carplace {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 14px;
+  color: var(--mute);
+}
+.carplace b {
+  color: var(--ink);
+  font-size: 16px;
+}
+.carnote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.carnote input {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  padding: 0 10px;
+  font: 16px Inter, sans-serif;
+}
+.carpick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+.carpick.hot {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+.carpick span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.carpick small {
+  font-size: 13px;
+  color: var(--mute);
+}
+.carpick em {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand);
+  white-space: nowrap;
+}
+.carpick em .ic {
+  width: 16px;
+  height: 16px;
+}
+#carBody .pills {
+  margin-top: 12px;
+}
+#carBody .go {
+  width: 100%;
+  margin-top: 8px;
+}
+#carBody > .note:first-child {
+  margin-top: 4px;
 }
 .actper {
   display: grid;

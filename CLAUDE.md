@@ -22,6 +22,12 @@ Both are worked on in one chat, "App Development", for refinements and fixes.
 - Pravin wants it to open clean: the panel lowered (`SHEET.state` 'peek' in `js/phone.js`) and the map buttons
   tucked under the tools button (`#mPanel.shut`). One-time tips (`js/tips.js`) say where things went; tests mark them
   as seen unless a test passes `{tips: true}`.
+- Park here / Car (`js/car.js`), the third button beside Plan and Activity: Pravin plans here, sends the GPX to
+  Komoot and follows it there, so Milestone isn't running on the walk. Park here takes one GPS fix and keeps the car
+  on the phone (`milestone-car`, with a thinned copy of the planned route); Back to car opens Google Maps walking
+  directions, the quickest way or "the way I came" (3 route points in reverse: a Google Maps link opened on a phone
+  keeps at most 3 waypoints). No car saved: the route's start stands in. Forgotten after 24 hours; Done it asks to
+  clear it (`carAfterWalk`). The street and postcode come from `placeOf()` in `js/where.js`, shared with Where am I.
 - Plan your trip asks three things (start, walk or ride, how far); everything else is under More choices, whose
   folded line says what's chosen (`moreSum` in `src/setup.ts`). Keep new options in there, not on the card.
 
@@ -43,7 +49,7 @@ checks `document.hidden` / `visibilityState` (or carries a `battery:` note). The
 
 ## Tests
 `CHROME_PATH=/usr/bin/google-chrome NODE_PATH=$(npm root -g) npm test` runs the type check and built-file check,
-the trip-model tests and about 180 browser tests (stand-in map and services, so offline and repeatable), including
+the trip-model tests and about 260 browser checks (stand-in map and services, so offline and repeatable), including
 a snapshot of 16 planned trips. `node tests/run.js "<name>"` runs one test; after an intended change to what the app
 shows, `node tests/run.js snapshot --update` re-records the snapshot (check the diff).
 
@@ -58,4 +64,4 @@ coach › Code › Deploy.
 - Tags and new branches are refused (403): use commit hashes as restore points.
 - Restore points: `526b104` (before the Activity work), `82b6f7b` (v62, the finished app on 2 Dec 2026), `6d5ff5b`
   (v64, before the loop fix), `0819e46` (v65, round routes without dead-end branches, 4 Dec), `b648d48` (v66, before the delete safety net), `815d9e2` (v67, before the Undo fixes of 4 Dec),
-  `703a422` (v70, before the one-time tips and tidy-up), `be77a42` (v71, before the simpler Plan your trip), `a4df1cc` (v72, before the setting-off and search fixes of 5 Dec), `f18b112` (v73, before the battery work), `7199d2b` (v74, before Pocket mode), `f96c983` (v76, before the one-time update of older walks to active calories).
+  `703a422` (v70, before the one-time tips and tidy-up), `be77a42` (v71, before the simpler Plan your trip), `a4df1cc` (v72, before the setting-off and search fixes of 5 Dec), `f18b112` (v73, before the battery work), `7199d2b` (v74, before Pocket mode), `f96c983` (v76, before the one-time update of older walks to active calories), `0897488` (v77, before Park here and Back to car).

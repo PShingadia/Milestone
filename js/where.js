@@ -172,6 +172,43 @@ async function waW3W(g) {
   }
   WA.w3wBusy = false;
 }
+/* The street and postcode at a position (OpenStreetMap and postcodes.io): {addr, pc, pcDist}, blank when unknown.
+   Used by Where am I and by Park here (car.js). */
+async function placeOf(g) {
+  const out = {addr: '', pc: '', pcDist: 0};
+  const [a, pc] = await Promise.allSettled([
+    getJSON(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${g.lat}&lon=${g.lon}`,
+      {},
+      12000
+    ),
+    getJSON(
+      `https://api.postcodes.io/postcodes?lon=${g.lon}&lat=${g.lat}&limit=1&radius=2000&widesearch=true`,
+      {},
+      12000
+    )
+  ]);
+  if (a.status === 'fulfilled' && a.value && a.value.address) {
+    const d = a.value.address;
+    const first = [d.house_number, d.road || d.pedestrian || d.footway || d.path || d.track].filter(Boolean).join(' ');
+    const town = d.village || d.town || d.city || d.hamlet || d.suburb || '';
+    out.addr = [
+      d.amenity || d.shop || d.leisure || '',
+      first,
+      d.hamlet && d.hamlet !== town ? d.hamlet : '',
+      town,
+      d.county || ''
+    ]
+      .filter((x, i, arr) => x && arr.indexOf(x) === i)
+      .join(', ');
+    if (d.postcode) out.pc = d.postcode;
+  }
+  if (pc.status === 'fulfilled' && pc.value && pc.value.result && pc.value.result[0]) {
+    out.pc = pc.value.result[0].postcode;
+    out.pcDist = Math.round(pc.value.result[0].distance || 0);
+  }
+  return out;
+}
 /* Gets your position for Where am I and fills in the grid reference, address and what3words. */
 async function waLocate() {
   WA.g = null;
@@ -218,37 +255,10 @@ async function waLocate() {
     else WA.mk.setLatLng([g.lat, g.lon]);
   } catch (e) {}
   const w3p = waW3W(g).then(waRender);
-  const [a, pc] = await Promise.allSettled([
-    getJSON(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${g.lat}&lon=${g.lon}`,
-      {},
-      12000
-    ),
-    getJSON(
-      `https://api.postcodes.io/postcodes?lon=${g.lon}&lat=${g.lat}&limit=1&radius=2000&widesearch=true`,
-      {},
-      12000
-    )
-  ]);
-  if (a.status === 'fulfilled' && a.value && a.value.address) {
-    const d = a.value.address;
-    const first = [d.house_number, d.road || d.pedestrian || d.footway || d.path || d.track].filter(Boolean).join(' ');
-    const town = d.village || d.town || d.city || d.hamlet || d.suburb || '';
-    WA.addr = [
-      d.amenity || d.shop || d.leisure || '',
-      first,
-      d.hamlet && d.hamlet !== town ? d.hamlet : '',
-      town,
-      d.county || ''
-    ]
-      .filter((x, i, arr) => x && arr.indexOf(x) === i)
-      .join(', ');
-    if (!WA.pc && d.postcode) WA.pc = d.postcode;
-  }
-  if (pc.status === 'fulfilled' && pc.value && pc.value.result && pc.value.result[0]) {
-    WA.pc = pc.value.result[0].postcode;
-    WA.pcDist = Math.round(pc.value.result[0].distance || 0);
-  }
+  const pl = await placeOf(g);
+  WA.addr = pl.addr;
+  WA.pc = pl.pc;
+  WA.pcDist = pl.pcDist;
   WA.addrBusy = false;
   waRender();
   await w3p;

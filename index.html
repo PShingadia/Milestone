@@ -45,6 +45,7 @@
 <symbol id="i-chevup" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
 <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14v-4l-2-5a2 2 0 0 0-1.9-1.3H8.9A2 2 0 0 0 7 8l-2 5zM5 17v2M19 17v2M5 13h14"/><circle cx="8.5" cy="15" r=".5"/><circle cx="15.5" cy="15" r=".5"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-cafe" viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></symbol>
 <symbol id="i-pub" viewBox="0 0 24 24"><path d="M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5ZM5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></symbol>
@@ -74,7 +75,8 @@
 
 <aside class="side">
   <div class="sheet-grab" aria-label="Drag up or down"><i></i></div>
-  <div class="viewsw" role="group" aria-label="Screen"><button type="button" id="vPlan" aria-pressed="true"><svg class="ic"><use href="#i-route"/></svg>Plan</button><button type="button" id="vAct" aria-pressed="false"><svg class="ic"><use href="#i-flag"/></svg>Activity</button></div>
+  <div class="viewsw" role="group" aria-label="Screen"><button type="button" id="vPlan" aria-pressed="true"><svg class="ic"><use href="#i-route"/></svg>Plan</button><button type="button" id="vAct" aria-pressed="false"><svg class="ic"><use href="#i-flag"/></svg>Activity</button><button type="button" id="vCar" aria-pressed="false"><svg class="ic"><use href="#i-car"/></svg>Park here</button></div>
+  <section id="carSec"><div class="card"><div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-car"/></svg>Your car</p><p class="secdesc">Where you parked, and Google Maps walking directions back to it</p></div><div id="carBody"></div></div></section>
   <section id="planSec">
   <div class="card" id="planCard">
     <div class="sechead"><p class="seclbl"><svg class="ic"><use href="#i-compass"/></svg>Plan your trip</p><p class="secdesc">Where you start, walk or ride, and how far</p></div>
@@ -328,6 +330,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 <script src="js/activity.js"></script>
 <script src="js/phone.js"></script>
 <script src="js/where.js"></script>
+<script src="js/car.js"></script>
 <script src="js/pubs.js"></script>
 <script src="js/trip.js"></script>
 <script src="js/pocket.js"></script>

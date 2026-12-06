@@ -660,6 +660,7 @@ document.addEventListener('submit', async e => {
   const stx = $('#status');
   if (stx && !document.body.classList.contains('v-act'))
     stx.insertAdjacentHTML('beforeend', ' <button type="button" class="pill" data-goact>See Activity</button>');
+  if (GOSTATE !== 'going') carAfterWalk(); // back from the walk: offer to clear the car (car.js)
 });
 const ACTPER_KEY = 'milestone-act-period';
 /* ---- Goals: miles to aim for in a week, month or year (each optional), shown against the period you're viewing ---- */
@@ -911,13 +912,16 @@ document.addEventListener('click', async e => {
   );
 });
 /* ---- Plan | Activity screens ---- */
+/* v: 'plan', 'act' or 'car' (car.js) */
 function setView(v) {
   const act = v === 'act';
   document.body.classList.toggle('v-act', act);
-  $('#vPlan').setAttribute('aria-pressed', String(!act));
+  document.body.classList.toggle('v-car', v === 'car');
+  $('#vPlan').setAttribute('aria-pressed', String(v === 'plan'));
   $('#vAct').setAttribute('aria-pressed', String(act));
+  $('#vCar').setAttribute('aria-pressed', String(v === 'car'));
   try {
-    localStorage.setItem('milestone-view', act ? 'act' : 'plan');
+    localStorage.setItem('milestone-view', v);
   } catch (e) {}
   if (act) renderDone();
   btnUi();

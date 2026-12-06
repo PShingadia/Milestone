@@ -1803,6 +1803,131 @@ const TESTS = [
     }
   },
   {
+    name: 'Back to car: Park here, Google Maps back the quickest way or the way you came, clear',
+    async run(b) {
+      const {page, errors, ctx, run} = await openApp(b);
+      // count GPS use: Park here and Back to car each take one fix, and nothing watches your position
+      await run(() => {
+        window.__fix = 0;
+        window.__watch = 0;
+        const g = navigator.geolocation,
+          one = g.getCurrentPosition.bind(g),
+          watch = g.watchPosition.bind(g);
+        g.getCurrentPosition = (...a) => (window.__fix++, one(...a));
+        g.watchPosition = (...a) => (window.__watch++, watch(...a));
+      });
+      const lbl0 = await page.textContent('#vCar');
+      check(lbl0.trim() === 'Park here', 'a Park here button sits beside Plan and Activity', lbl0);
+      await page.click('#vCar');
+      await page.waitForTimeout(800);
+      const saved = await page.evaluate(() => ({
+        car: JSON.parse(localStorage.getItem('milestone-car')),
+        view: document.body.classList.contains('v-car'),
+        card: getComputedStyle($('#carSec')).display !== 'none',
+        plan: getComputedStyle($('#planSec')).display,
+        lbl: $('#vCar').textContent.trim(),
+        text: $('#carBody').textContent,
+        undo: !!document.querySelector('#status .undo'),
+        mark: !!CAR.mk,
+        fix: __fix
+      }));
+      check(
+        saved.car && saved.car.lat === 51.35 && saved.car.lon === -0.72 && saved.fix === 1,
+        'one tap saves where you are, from one GPS fix',
+        saved
+      );
+      check(saved.car.addr === 'Farnborough' && /^SU/.test(saved.car.grid), 'with the street or town and the grid reference', saved.car);
+      check(saved.view && saved.card && saved.plan === 'none' && saved.lbl === 'Car', 'the Car screen opens; the button now says Car', saved);
+      check(/Farnborough/.test(saved.text) && /51\.35000, -0\.72000/.test(saved.text) && saved.mark, 'it shows the place, the coordinates and a car on the map', saved.text);
+      check(saved.undo, 'saving offers Undo', saved.undo);
+      await page.fill('#carNote', 'By the church gate');
+      await page.dispatchEvent('#carNote', 'change');
+      const note = await page.evaluate(() => JSON.parse(localStorage.getItem('milestone-car')).note);
+      check(note === 'By the church gate', 'a note is kept with the car', note);
+      // no route yet: the quickest way only
+      await page.click('[data-carback]');
+      await page.waitForTimeout(500);
+      const q = await page.evaluate(() => [...document.querySelectorAll('.carpick')].map(a => a.href));
+      check(
+        q.length === 1 && q[0].startsWith('https://www.google.com/maps/dir/?api=1&destination=51.35,-0.72&travelmode=walking'),
+        'Back to car: Google Maps walking directions to the car',
+        q
+      );
+      // a planned round walk from the car; part way round, the way back follows it in reverse
+      await run(() => setStart({lat: 51.35, lon: -0.72}, 'Car park'), null, 600);
+      await run(() => {
+        choose({trip: 'round', miles: 10});
+        plan();
+      }, null, 3500);
+      const mid = await page.evaluate(() => last.coords[Math.floor(last.coords.length * 0.6)]);
+      await ctx.setGeolocation({latitude: mid[0], longitude: mid[1]});
+      await page.click('#vPlan');
+      await page.click('#vCar');
+      await page.waitForTimeout(300);
+      await page.click('[data-carback]');
+      await page.waitForTimeout(500);
+      const way = await page.evaluate(() => {
+        const a = [...document.querySelectorAll('.carpick')].map(x => x.href);
+        const u = new URL(a[1] || 'http://x');
+        const vias = (u.searchParams.get('waypoints') || '').split('|').filter(Boolean).map(s => s.split(',').map(Number));
+        const at = v => nearestOn(last.coords, {lat: v[0], lon: v[1]});
+        return {
+          n: a.length,
+          dest: u.searchParams.get('destination'),
+          vias: vias.length,
+          onRoute: vias.every(v => at(v).d < 0.05),
+          backwards: vias.map(v => at(v).i).every((i, k, arr) => !k || i < arr[k - 1]),
+          beforeMe: vias.every(v => at(v).i < last.coords.length * 0.6),
+          mi: CAR.back.mi,
+          text: $('#carBody').textContent
+        };
+      });
+      check(way.n === 2 && way.dest === '51.35,-0.72', 'two choices: the quickest way and the way I came', way);
+      check(way.vias === 3 && way.onRoute && way.backwards && way.beforeMe, 'the way I came: 3 points of the route behind you, in reverse', way);
+      check(way.mi > 0 && /mi away as the crow flies/.test(way.text), 'it says how far the car is', way.text);
+      // clearing asks first, has Undo, and the route's start stands in (the panel pulled up to reach it)
+      await run(() => sheetTo('full'), null, 400);
+      await page.click('[data-carclear]');
+      await page.waitForTimeout(200);
+      await page.click('.cfm [data-cf="1"]');
+      await page.waitForTimeout(300);
+      const cleared = await page.evaluate(() => ({
+        car: localStorage.getItem('milestone-car'),
+        lbl: $('#vCar').textContent.trim(),
+        text: $('#carBody').textContent,
+        undo: !!document.querySelector('#status .undo')
+      }));
+      check(!cleared.car && cleared.lbl === 'Park here' && cleared.undo, 'Clear the car asks first and offers Undo', cleared);
+      check(/Start of your route/.test(cleared.text), 'no car saved: the start of the planned route stands in', cleared.text);
+      await page.click('#status .undo');
+      await page.waitForTimeout(200);
+      const back = await page.evaluate(() => (carGet() || {}).note);
+      check(back === 'By the church gate', 'Undo brings the car back', back);
+      // after Done it, once back, it offers to clear the car
+      await run(() => carAfterWalk(), null, 900);
+      const ask = await page.evaluate(() => (document.querySelector('.cfm p') || {}).textContent);
+      check(ask === 'You’re back. Clear the car?', 'after Done it it asks to clear the car', ask);
+      await page.click('.cfm [data-cf="0"]');
+      // forgotten after 24 hours
+      const old = await page.evaluate(() => {
+        const c = carGet();
+        c.at -= 25 * 3600e3;
+        localStorage.setItem('milestone-car', JSON.stringify(c));
+        return carGet();
+      });
+      check(old === null, 'a car saved over 24 hours ago is forgotten', old);
+      const bat = await page.evaluate(() => ({fix: __fix, watch: __watch, loops: document.getAnimations().filter(a => a.playState === 'running').length}));
+      check(bat.fix === 3 && bat.watch === 0 && bat.loops === 0, 'battery: one GPS fix per tap, nothing watching, nothing moving', bat);
+      // a 320 px phone: the three buttons fit
+      await page.setViewportSize({width: 320, height: 640});
+      await page.waitForTimeout(200);
+      const fit = await page.evaluate(() => [...document.querySelectorAll('.viewsw button')].every(x => x.scrollWidth <= x.clientWidth));
+      check(fit, 'Plan, Activity and Park here fit on a 320 px phone', fit);
+      check(!errors.length, 'no errors', errors);
+      await ctx.close();
+    }
+  },
+  {
     name: 'snapshot of planned trips',
     async run(b) {
       const {page, errors, ctx, run} = await openApp(b);

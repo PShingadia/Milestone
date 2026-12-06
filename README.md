@@ -31,6 +31,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | `js/activity.js` | Activity screen: Done it (recorded or planned figures; two-day trips a day at a time), GPX import, history, goals, Do it again, sending to Momentum, backup and Restore from Momentum. |
 | `js/phone.js` | The draggable bottom sheet on phones, and the full-screen map while you're out (with Stop). |
 | `js/where.js` | Where am I (grid reference, address, what3words). |
+| `js/car.js` | Park here and Back to car: one tap keeps where you parked (street, postcode, grid reference, coordinates, a note) with a car on the map; mid-walk, Google Maps walking directions back to it, the quickest way or back along the planned route. Forgotten after 24 hours; Done it asks to clear it. |
 | `js/pubs.js` | Pubs and cafés along the route; add them as stops. |
 | `js/trip.js` | Your progress while tracking (miles done and to go, next stop), and Find a bed near me. |
 | `js/stay.js` | Places to stay (OpenStreetMap, with a Photon backup) for the nights in Your trip, and Day 1 / Day 2 timing taken from it. |
@@ -42,7 +43,7 @@ All scripts share one global scope and load in the order listed at the bottom of
 | `milestone-ai-setup.sql` | One-off Supabase setup for Ask Claude (tables and limits). |
 
 A change usually touches one row of this table. Where something lives, by what you see on screen:
-Plan your trip → `js/form.js` + `src/setup.ts`; Your route and the map → `js/plan.js`; Your trip (days, nights,
+Plan your trip → `js/form.js` + `src/setup.ts`; Car (Park here, Back to car) → `js/car.js`; Your route and the map → `js/plan.js`; Your trip (days, nights,
 hotels) → `src/itinerary.ts`; Ready to go → `src/ready.ts`; the bottom button and Let's go → `js/go.js`.
 
 ### TypeScript (`src/`)

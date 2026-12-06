@@ -4,7 +4,7 @@
    - Libraries, fonts, icons: cached after first use.
    - Map tiles: cached as you view them (no bulk downloading, per OpenStreetMap's tile policy), capped in size.
    - Routing, search, trains, pubs: always live (they need signal). */
-const VERSION = 'milestone-v77';
+const VERSION = 'milestone-v78';
 const SHELL = VERSION + '-shell';
 const TILES = 'milestone-tiles';
 const MAX_TILES = 1500;
@@ -30,6 +30,7 @@ const CODE = [
   './js/activity.js',
   './js/phone.js',
   './js/where.js',
+  './js/car.js',
   './js/pubs.js',
   './js/trip.js',
   './js/pocket.js',
